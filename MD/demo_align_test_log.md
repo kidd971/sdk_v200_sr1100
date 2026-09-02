@@ -51,6 +51,17 @@ demo 的 `app_mode.c` 有四個 app mode，wireless / audio 設定各自獨立�
 
 ## 2. 逐值比對：demo mode 1 vs 目前的 W240
 
+### 2.0 原則：只對齊，不調高
+
+每一格都填 demo 的原值，**包含比現況低的那些**。
+
+stage 01 的 fallback rung 2 就是這種：demo 是 11，這裡原本是 13，照樣往下改。
+高的補上去、低的留著不動，得到的不是一份對齊的組態，是一份更兇的組態 ——
+而它就再也不能拿來跟 demo 比了，因為每一次差異都可能是那些沒跟著降的格子造成的。
+
+要調高是另一件事，那屬於「超出參考值的實驗」，開自己的 stage、在備註寫清楚理由。
+
+
 ### 2.1 已經一致的（不要再動）
 
 | 項目 | 值 | 來源 |
@@ -95,15 +106,15 @@ demo 的 `app_mode.c` 有四個 app mode，wireless / audio 設定各自獨立�
 ```
 bin/demo-align/<NN>-<slug>/
     MANIFEST.txt
-    single-radio/    puretone_unidirectional_coordinator.bin / .elf
-                     puretone_unidirectional_node.bin        / .elf
-    HS-dual-radio/   puretone_unidirectional_node.bin        / .elf
+    puretone_unidirectional_coordinator.bin / .elf
+    puretone_unidirectional_node.bin        / .elf
 ```
 
-每一階都建兩個 preset：`unidir-u5a5-rjf-single-radio`（兩個角色都出）與
-`unidir-u5a5-rjf-HS-dual-radio`（只出 node）。實測配對是 **HS-dual-radio 的 node ＋
-single-radio 的 coordinator**，因為總帳記錄近端是靠雙天線在 ISI 1 守住的；single-radio 那組
-成對留著，是因為總帳較早的量測跑在它上面。
+**整個系列只編 single radio**，preset 固定 `unidir-u5a5-rjf-single-radio`（兩個角色都出）。
+一次只動一個變數，而 demo 的參考組態就是 single radio。
+
+> 這跟總帳記錄的現行實務不同 —— 總帳把近端守住歸功於 ISI 1 ＋ 雙天線。
+> 所以**這個系列的近端結果不能跟總帳的直接比**；未解的遠端問題則不受影響。
 
 > 檔名用 `puretone_unidirectional_coordinator` / `_node`，不是舊 MANIFEST 裡的
 > `puretone_unidir_dongle` / `_headset` —— 中途改過名，以建置產物實際輸出的為準。
@@ -125,7 +136,7 @@ single-radio 的 coordinator**，因為總帳記錄近端是靠雙天線在 ISI 
 
 | # | 目錄 | 改動 | commit | 狀態 | 近端遮擋 | 遠端掉線距離 | 備註 |
 |---|---|---|---|---|---|---|---|
-| 00 | `00-baseline` | 無，分支點 | `e3c6dbd` | **已建** | — | — | 對照基準。single-radio 兩角色＋HS-dual-radio 的 node |
+| 00 | `00-baseline` | 無，分支點 | `e3c6dbd` | **已建** | — | — | 對照基準，single radio 兩角色 |
 | 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已建** | — | — | 兩個常數都只被 coord.c 用到。byte diff 證實 **只有 coordinator 有功能性改動（5 bytes）**，node 兩版都只差建置時間戳 → node 可不重燒 |
 | 03 | `03-fbk-threshold` | §2.2 C：階梯 payload 對齊 182/154/60/47 | — | 規劃 | — | — | 要連 sample count 與 acc 一起改，非單值 |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
