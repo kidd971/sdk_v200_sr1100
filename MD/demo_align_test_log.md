@@ -126,7 +126,7 @@ single-radio 的 coordinator**，因為總帳記錄近端是靠雙天線在 ISI 
 | # | 目錄 | 改動 | commit | 狀態 | 近端遮擋 | 遠端掉線距離 | 備註 |
 |---|---|---|---|---|---|---|---|
 | 00 | `00-baseline` | 無，分支點 | `e3c6dbd` | **已建** | — | — | 對照基準。single-radio 兩角色＋HS-dual-radio 的 node |
-| 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `COMMIT_01` | **已建** | — | — | 兩個常數都只被 coord.c 用到。byte diff 證實 **只有 coordinator 有功能性改動（5 bytes）**，node 兩版都只差建置時間戳 → node 可不重燒 |
+| 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已建** | — | — | 兩個常數都只被 coord.c 用到。byte diff 證實 **只有 coordinator 有功能性改動（5 bytes）**，node 兩版都只差建置時間戳 → node 可不重燒 |
 | 03 | `03-fbk-threshold` | §2.2 C：階梯 payload 對齊 182/154/60/47 | — | 規劃 | — | — | 要連 sample count 與 acc 一起改，非單值 |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
 
