@@ -16,7 +16,10 @@
 /* **** Main Channel Settings. **** */
 
 #define MAIN_CHANNEL_SAMPLE_RATE_HZ 96000
-#define MAIN_CHANNEL_SAMPLE_COUNT   40
+/* 2026-09-02: 36, the demo's mode 1 base. Was 40. Every rung below is derived from this, so it
+ * moves the whole ladder -- see MD/demo_align_test_log.md stage 02. Both derived counts still
+ * divide exactly, which is required: 36 x 26/9 / 2 = 52 and 36 x 40/10 / 4 = 36. */
+#define MAIN_CHANNEL_SAMPLE_COUNT   36
 #define MAIN_CHANNEL_CHANNEL_COUNT  2
 #define MAIN_CHANNEL_BIT_DEPTH      24
 /* Maximum Latency. */
@@ -39,9 +42,12 @@
 #define MAIN_CHANNEL_FBK_3_LATENCY_MS 40
 #define MAIN_CHANNEL_FBK_4_LATENCY_MS 40
 /* Fallback modes sample count. */
-#define MAIN_CHANNEL_FBK_0_SAMPLE_COUNT 40
-#define MAIN_CHANNEL_FBK_1_SAMPLE_COUNT 34
-#define MAIN_CHANNEL_FBK_2_SAMPLE_COUNT 34
+/* 2026-09-02: aligned to the demo's mode 1 -- 36 / 30 / 38. Note rung 2 goes UP, 34 -> 38, while
+ * rung 1 goes down: the demo's ladder is not uniformly smaller, and only taking the reductions
+ * would stop it being the demo's ladder. */
+#define MAIN_CHANNEL_FBK_0_SAMPLE_COUNT 36
+#define MAIN_CHANNEL_FBK_1_SAMPLE_COUNT 30
+#define MAIN_CHANNEL_FBK_2_SAMPLE_COUNT 38
 
 /* **** Bottom rungs (modes 3 and 4) knobs **** */
 /* Accumulator ratio, as mul/div. This is the retransmission-headroom knob, and the only one: the
@@ -66,8 +72,15 @@
  * keeping mode 4 below mode 3 requires acc4 < 2 x acc3 -- at exactly 2x the two rungs land on the
  * same size and the SWC thresholds stop descending, which is an assert at init. 46/10 is that 2x
  * boundary. 40/10 sits under it. */
-#define MAIN_CHANNEL_FBK_3_ACC_MUL 23
-#define MAIN_CHANNEL_FBK_3_ACC_DIV 10
+/* 2026-09-02: 26/9, the demo's mode 1 rung 3, replacing 23/10. Retransmission headroom on this
+ * rung goes 2.3x -> 2.89x and the rung grows from 54 B to 60 B.
+ *
+ * This raises the payload that ISI has to fit in a 250 us slot, which is the thing that crashed at
+ * 100 B under level 2. At 60 B against the 54 B that was already safe, and at ISI level 1 rather
+ * than 2, there is margin -- but this is the change in stage 02 that could bite, so if long-range
+ * obstruction starts crashing again, look here first and not at the sample counts. */
+#define MAIN_CHANNEL_FBK_3_ACC_MUL 26
+#define MAIN_CHANNEL_FBK_3_ACC_DIV 9
 #define MAIN_CHANNEL_FBK_4_ACC_MUL 40
 #define MAIN_CHANNEL_FBK_4_ACC_DIV 10
 /* Resampler ratio for mode 3: 2 puts it at 48 kHz. */

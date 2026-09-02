@@ -1,7 +1,7 @@
 # 逐階對齊 demo —— 每一階的 bin 與測試結果
 
 > 對象：`app/example/puretone_unidirectional`｜Quasar U5A5 + SR1100
-> 對照組：**`SPARK_AUDIO_DEMO` 原始碼，`APP_MODE_HEADPHONE`（24-bit 單向）**
+> 對照組：**`SPARK_AUDIO_DEMO` 原始碼，`APP_MODE_HEADPHONE`（24-bit 單向）｜single radio ＋ ISI 1｜遠近皆優**
 > branch：`v240-demo-align`（分自 `v240-dev` @ `774f8b8`，帶著未提交的 SINE 變更）
 > demo 樹：`d:/w_audio_demo_v140` @ `5758618`
 > 相關：[link_dropout_arms_ledger.md](link_dropout_arms_ledger.md)、[unidir_port_todo.md](unidir_port_todo.md)、
@@ -72,7 +72,8 @@ stage 01 的 fallback rung 2 就是這種：demo 是 11，這裡原本是 13，�
 | audio TX power（monopole） | width `1/1/1/1`、gain `5/5/4/2` | 總帳已記錄 |
 | node ACK power | width `5`、gain `1` 四個 band | 總帳已記錄 |
 | `SR1100_PULSE_COUNT` | **1** | demo `wireless_common.c:16`，全樹唯一定義 |
-| ISI mitigation | level 1 | 兩邊相同 |
+| ISI mitigation | **level 1** | demo `dongle.c:1178`、`headset.c:1165`，各一處、非 mode 相關 |
+| radio 數 | **single** | demo `Quasar-R1` preset 為 `SINGLE_TRANSCEIVER` |
 | 階梯階數 | 5 階 | 相同 |
 | main audio CCA `retry_time_pll` | 96（4.688 µs） | 相同 |
 
@@ -137,8 +138,9 @@ bin/demo-align/<NN>-<slug>/
 | # | 目錄 | 改動 | commit | 狀態 | 近端遮擋 | 遠端掉線距離 | 備註 |
 |---|---|---|---|---|---|---|---|
 | 00 | `00-baseline` | 無，分支點 | `e3c6dbd` | **已建** | — | — | 對照基準，single radio 兩角色 |
-| 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已建** | — | — | 兩個常數都只被 coord.c 用到。byte diff 證實 **只有 coordinator 有功能性改動（5 bytes）**，node 兩版都只差建置時間戳 → node 可不重燒 |
-| 03 | `03-fbk-threshold` | §2.2 C：階梯 payload 對齊 182/154/60/47 | — | 規劃 | — | — | 要連 sample count 與 acc 一起改，非單值 |
+| 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已驗 — NG** | 未改善 | 未改善 | 符合預期。CCA 這條線本來就被 `cca_fail = 0` 關掉了，這一階把它從「論證排除」變成「量測排除」。數值待補 |
+| 02 | `02-ladder-align` | §2.2 C：階梯 payload 對齊。base 40 → 36、FBK_1 34 → 30、FBK_2 34 → **38（往上）**、FBK_3 acc 23/10 → 26/9 | `COMMIT_02` | **已建** | — | — | 得到 182/154/60，與 demo 逐值相同。rung 4 為 44（仍是 24k stereo，D 未做）。**node 這次有功能性改動，兩顆都要燒** |
+| 03 | `03-fbk-latency` | 底部兩階 latency 40/40 ms → demo 的 10/15 ms | — | 規劃 | — | — | **與總帳直接衝突**，見 §5。不含在 C 裡，因為 latency 不進 threshold |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
 
 ### 每一階要填的欄位
@@ -153,6 +155,10 @@ bin/demo-align/<NN>-<slug>/
 
 - **A、B、C 全部預期無效。**（A 與 B 合併為 stage 01 一起建，因為兩者都只動 coordinator 的 CCA，分開燒兩次沒有辨別力。） 總帳 §1 量到兩種失效的 `cca_fail` 都是 0，CCA 這條線已經關掉；
   §5 也記錄發射設定逐值對齊後距離仍然輸。所以這三階的價值是**排除**，不是修復。
+- **latency 是目前最值得看的一格。** 底部兩階這裡是 40/40 ms，demo mode 1 是 10/15 ms —— 只有四分之一。
+  而 40 ms 正是總帳 §2 列為「四項缺一不可」之一（30 ms 不夠、近端斷音會回來）。
+  **demo 用四分之一的 buffer、single radio、ISI 1，近端和遠端都不斷音。** 這兩件事不可能都對，
+  除非 demo 有別的東西在做那份工。這是 stage 03，也是這整個調查目前最尖銳的問題。
 - **真正的差異可能不在 `app_mode.c` 裡。** demo 與 W240 的無線參數對齊到這個程度之後仍有距離差，
   下一個該看的是兩邊 SWC 函式庫本身的版本差異，以及 demo 有而 unidir 沒有的執行期行為
   （階梯遲滯、連線優先權、pairing 後的參數）。這需要在 demo 樹上插樁量測，
