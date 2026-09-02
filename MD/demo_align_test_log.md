@@ -139,7 +139,7 @@ bin/demo-align/<NN>-<slug>/
 |---|---|---|---|---|---|---|---|
 | 00 | `00-baseline` | 無，分支點 | `e3c6dbd` | **已建** | — | — | 對照基準，single radio 兩角色 |
 | 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已驗 — NG** | 未改善 | 未改善 | 符合預期。CCA 這條線本來就被 `cca_fail = 0` 關掉了，這一階把它從「論證排除」變成「量測排除」。數值待補 |
-| 02 | `02-ladder-align` | §2.2 C：階梯 payload 對齊。base 40 → 36、FBK_1 34 → 30、FBK_2 34 → **38（往上）**、FBK_3 acc 23/10 → 26/9 | `COMMIT_02` | **已建** | — | — | 得到 182/154/60，與 demo 逐值相同。rung 4 為 44（仍是 24k stereo，D 未做）。**node 這次有功能性改動，兩顆都要燒** |
+| 02 | `02-ladder-align` | §2.2 C：階梯 payload 對齊。base 40 → 36、FBK_1 34 → 30、FBK_2 34 → **38（往上）**、FBK_3 acc 23/10 → 26/9 | `5732157` | **已建** | — | — | 得到 182/154/60，與 demo 逐值相同。rung 4 為 44（仍是 24k stereo，D 未做）。**node 這次有功能性改動，兩顆都要燒** |
 | 03 | `03-fbk-latency` | 底部兩階 latency 40/40 ms → demo 的 10/15 ms | — | 規劃 | — | — | **與總帳直接衝突**，見 §5。不含在 C 裡，因為 latency 不進 threshold |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
 
