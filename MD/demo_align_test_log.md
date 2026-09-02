@@ -95,9 +95,18 @@ demo 的 `app_mode.c` 有四個 app mode，wireless / audio 設定各自獨立�
 ```
 bin/demo-align/<NN>-<slug>/
     MANIFEST.txt
-    puretone_unidir_dongle.bin / .elf
-    puretone_unidir_headset.bin / .elf
+    single-radio/    puretone_unidirectional_coordinator.bin / .elf
+                     puretone_unidirectional_node.bin        / .elf
+    HS-dual-radio/   puretone_unidirectional_node.bin        / .elf
 ```
+
+每一階都建兩個 preset：`unidir-u5a5-rjf-single-radio`（兩個角色都出）與
+`unidir-u5a5-rjf-HS-dual-radio`（只出 node）。實測配對是 **HS-dual-radio 的 node ＋
+single-radio 的 coordinator**，因為總帳記錄近端是靠雙天線在 ISI 1 守住的；single-radio 那組
+成對留著，是因為總帳較早的量測跑在它上面。
+
+> 檔名用 `puretone_unidirectional_coordinator` / `_node`，不是舊 MANIFEST 裡的
+> `puretone_unidir_dongle` / `_headset` —— 中途改過名，以建置產物實際輸出的為準。
 
 `bin/` 在 `.gitignore` 裡，跟既有的 `bin/v240-*` 一樣不進 git —— **這份文件是唯一進版控的紀錄**，
 所以每一階的 commit hash 一定要填回 §4 的表，bin 才找得回它是從哪個原始碼建出來的。
@@ -116,9 +125,8 @@ bin/demo-align/<NN>-<slug>/
 
 | # | 目錄 | 改動 | commit | 狀態 | 近端遮擋 | 遠端掉線距離 | 備註 |
 |---|---|---|---|---|---|---|---|
-| 00 | `00-baseline` | 無，分支點 | — | 規劃 | — | — | 對照基準，先燒一次確認跟 v2.4.0 行為一致 |
-| 01 | `01-cca-try-4` | §2.2 A：main audio CCA `try_count` 2 → 4 | — | 規劃 | — | — | 一行。總帳量到遠端 `cca_fail = 0`，預期無效；做它是為了把 demo 唯一沒對齊的 SWC 數值清掉 |
-| 02 | `02-fbk-cca` | §2.2 B：fallback CCA → 8/11/13/15 | — | 規劃 | — | — | 同樣預期無效，同樣是為了對齊 |
+| 00 | `00-baseline` | 無，分支點 | `e3c6dbd` | **已建** | — | — | 對照基準。single-radio 兩角色＋HS-dual-radio 的 node |
+| 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `COMMIT_01` | **已建** | — | — | 兩個常數都只被 coord.c 用到。byte diff 證實 **只有 coordinator 有功能性改動（5 bytes）**，node 兩版都只差建置時間戳 → node 可不重燒 |
 | 03 | `03-fbk-threshold` | §2.2 C：階梯 payload 對齊 182/154/60/47 | — | 規劃 | — | — | 要連 sample count 與 acc 一起改，非單值 |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
 
@@ -132,7 +140,7 @@ bin/demo-align/<NN>-<slug>/
 
 ## 5. 已知的空白
 
-- **A、B、C 全部預期無效。** 總帳 §1 量到兩種失效的 `cca_fail` 都是 0，CCA 這條線已經關掉；
+- **A、B、C 全部預期無效。**（A 與 B 合併為 stage 01 一起建，因為兩者都只動 coordinator 的 CCA，分開燒兩次沒有辨別力。） 總帳 §1 量到兩種失效的 `cca_fail` 都是 0，CCA 這條線已經關掉；
   §5 也記錄發射設定逐值對齊後距離仍然輸。所以這三階的價值是**排除**，不是修復。
 - **真正的差異可能不在 `app_mode.c` 裡。** demo 與 W240 的無線參數對齊到這個程度之後仍有距離差，
   下一個該看的是兩邊 SWC 函式庫本身的版本差異，以及 demo 有而 unidir 沒有的執行期行為

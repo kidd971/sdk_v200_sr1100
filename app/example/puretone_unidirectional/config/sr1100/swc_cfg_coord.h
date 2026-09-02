@@ -248,10 +248,20 @@
         TX_AUDIO_FB_L4_GAIN_B4,\
     }
 
-/* CCA settings. */
-#define SWC_CCA_AUDIO_FBK_1_TRY_COUNT 7
-#define SWC_CCA_AUDIO_FBK_2_TRY_COUNT 13
-#define SWC_CCA_AUDIO_FBK_3_TRY_COUNT 14
-#define SWC_CCA_AUDIO_FBK_4_TRY_COUNT 14
+/* CCA settings, per fallback rung.
+ *
+ * 2026-09-02: aligned to the demo's APP_MODE_HEADPHONE (mode 1), the unidirectional counterpart
+ * to this application. Was 7/13/14/14, which was read off mode 0 -- the bidirectional headset --
+ * and so never described this configuration. Mode 1 asks 8/11/13/15.
+ *
+ * Note rung 2 goes DOWN, from 13 to 11. Aligning is not the same as raising, and this is the one
+ * entry where the reference is less aggressive than what was here.
+ *
+ * Expected to change nothing, for the reason in swc_cfg.h beside the main audio try count: the
+ * channel was never measured busy at either failure distance. See MD/demo_align_test_log.md. */
+#define SWC_CCA_AUDIO_FBK_1_TRY_COUNT 8
+#define SWC_CCA_AUDIO_FBK_2_TRY_COUNT 11
+#define SWC_CCA_AUDIO_FBK_3_TRY_COUNT 13
+#define SWC_CCA_AUDIO_FBK_4_TRY_COUNT 15
 
 #endif /* SWC_CFG_COORD_H_ */

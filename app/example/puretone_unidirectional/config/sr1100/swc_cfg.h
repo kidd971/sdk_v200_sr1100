@@ -113,12 +113,16 @@
  * At 2 tries the whole assessment lasts about 9 us, so a channel that is busy for longer than
  * that costs an audio packet.
  *
- * MEASURED AND RULED OUT as the cause of the close-range dropouts, so this is back at the SDK
- * example's 2 rather than the 14 SPARK's own audio demo runs. Do not re-run this experiment
- * without a reason: raising it was tried precisely because 2 looked out of place beside the
- * fallback levels in swc_cfg_coord.h, which ask for 7 / 13 / 14 / 14, and because the demo uses
- * 14. The statistics settled it -- under close-range obstruction the node's rx_rej climbs, not
- * the coordinator's cca_fail.
+ * MEASURED AND RULED OUT as the cause of the close-range dropouts. Do not re-run that
+ * experiment without a reason: raising it was tried precisely because the SDK example's 2 looked
+ * out of place beside the fallback levels in swc_cfg_coord.h, and because the demo appeared to
+ * use 14. The statistics settled it -- under close-range obstruction the node's rx_rej climbs,
+ * not the coordinator's cca_fail.
+ *
+ * Two numbers in that paragraph were wrong and are corrected below: the demo's 14 and the
+ * fallback levels' 7/13/14/14 were both read off mode 0, the bidirectional headset. Neither
+ * described this application. The measurement stands regardless -- it was about which counter
+ * moves, not about how large the try count is.
  *
  * That distinction is the useful part. CCA is about the channel being occupied and its failure
  * drops the packet before it is sent; a rejected packet was sent, arrived, and could not be
@@ -128,10 +132,20 @@
  * It also explains why every retransmission increase left the near field unchanged: each retry
  * of a smeared packet is smeared the same way.
  *
- * Overridable, so putting 14 back for a comparison costs no edit. */
+ * Overridable, so putting 2 or 14 back for a comparison costs no edit.
+ *
+ * 2026-09-02: now 4, which is the demo's value for the mode this application actually
+ * corresponds to. The 14 quoted above is APP_MODE_HEADSET, mode 0, which is bidirectional; the
+ * unidirectional counterpart is APP_MODE_HEADPHONE, mode 1, and its main audio connection asks
+ * for 4 with the same 96 retry time already set here. So the gap to the reference was two steps,
+ * not twelve, and the earlier reading overstated it.
+ *
+ * Expected to change nothing. cca_fail was measured at 0 at both failure distances, which closes
+ * this line before the change is made -- it is being aligned so the difference is ruled out by
+ * measurement rather than left as an argument. See MD/demo_align_test_log.md. */
 #define MAIN_CHANNEL_SWC_CCA_AUDIO_RETRY_TIME 96 /* 4.688 us CCA intervals. */
 #ifndef MAIN_CHANNEL_SWC_CCA_AUDIO_TRY_COUNT
-#define MAIN_CHANNEL_SWC_CCA_AUDIO_TRY_COUNT 2
+#define MAIN_CHANNEL_SWC_CCA_AUDIO_TRY_COUNT 4
 #endif
 
 #define MAIN_CHANNEL_SWC_CCA_DATA_RETRY_TIME  160 /* 7.813 us CCA intervals. */
