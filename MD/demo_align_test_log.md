@@ -1,0 +1,140 @@
+# 逐階對齊 demo —— 每一階的 bin 與測試結果
+
+> 對象：`app/example/puretone_unidirectional`｜Quasar U5A5 + SR1100
+> 對照組：**`SPARK_AUDIO_DEMO` 原始碼，`APP_MODE_HEADPHONE`（24-bit 單向）**
+> branch：`v240-demo-align`（分自 `v240-dev` @ `774f8b8`，帶著未提交的 SINE 變更）
+> demo 樹：`d:/w_audio_demo_v140` @ `5758618`
+> 相關：[link_dropout_arms_ledger.md](link_dropout_arms_ledger.md)、[unidir_port_todo.md](unidir_port_todo.md)、
+> [fallback_mono_rung_rationale.md](fallback_mono_rung_rationale.md)
+> 建立：2026-09-02
+
+---
+
+## 0. 這份文件跟總帳的分工
+
+[link_dropout_arms_ledger.md](link_dropout_arms_ledger.md) 記的是**假說與排除**：哪條機制被證實、哪條被推翻。
+這份記的是**逐階搬移的施工紀錄**：每一階改了什麼、bin 放哪、上機結果如何。
+
+一階一列，bin 一律留著，任何一階都能燒回去重測。
+
+---
+
+## 1. 先修正兩件事
+
+### 1.1 demo 的原始碼現在建得出可測的 bin
+
+總帳 §0 的前言寫「那包只能讀、build 不出可測的 bin」。**這句話已經過時。**
+
+`d:/w_audio_demo_v140` 現在建得起來也出得了聲：vendor drop 的 analog backend 被接在 Eastech 外接
+codec 上（I2S mux 被切到 `QUASAR_SELECT_EXT_CODEC`、`max98091_init()` 從未被呼叫），改成板載
+MAX98091 之後，`Quasar-R1` 同時產出 `dongle.elf` 與 `headset.elf`，實機出聲。
+
+**這代表對照組不再只有 v1.4.0 的 binary，而是一份可改、可插樁、可逐值實驗的原始碼。**
+「向 SPARK 確認 v1.4.0 的 binary 是否就是這個 code base」這個待確認項因此值錢很多 ——
+如果是，任何在 demo 樹上做的實驗都能直接對應到那顆已知好用的 binary。
+
+### 1.2 對照組是 mode 1 不是 mode 0
+
+demo 的 `app_mode.c` 有四個 app mode，wireless / audio 設定各自獨立：
+
+| app mode | audio idx | wireless idx | 方向 |
+|---|---|---|---|
+| `APP_MODE_HEADSET` | 0 | 0 | 雙向（有 mic 回程） |
+| **`APP_MODE_HEADPHONE`** | **1** | **1** | **單向 ← 這個才是對照組** |
+| `APP_MODE_HEADSET_20BIT` | 2 | 2 | 雙向 |
+| `APP_MODE_HEADPHONE_20BIT` | 3 | 3 | 單向 |
+
+兩者的無線設定差很多，拿錯會得到完全相反的結論。實例：mode 0 的 schedule 是 9 slots
+（coord 7 : node 2），mode 1 是 **21 slots（coord 20 : node 1）**。
+
+---
+
+## 2. 逐值比對：demo mode 1 vs 目前的 W240
+
+### 2.1 已經一致的（不要再動）
+
+| 項目 | 值 | 來源 |
+|---|---|---|
+| schedule | 21 slots × 250 µs，coord 20 : node 1 | demo `app_mode.c` mode 1 `.network` |
+| modulation / FEC / chip rate | `SWC_MOD_IOOK` / `SWC_FEC_1_2_5_0` / `20.48 MHz` | 兩邊逐值相同 |
+| channel freq / sequence | `{164,174,184,194}` / `{0,1,2,3}` | 相同 |
+| audio TX power（monopole） | width `1/1/1/1`、gain `5/5/4/2` | 總帳已記錄 |
+| node ACK power | width `5`、gain `1` 四個 band | 總帳已記錄 |
+| `SR1100_PULSE_COUNT` | **1** | demo `wireless_common.c:16`，全樹唯一定義 |
+| ISI mitigation | level 1 | 兩邊相同 |
+| 階梯階數 | 5 階 | 相同 |
+| main audio CCA `retry_time_pll` | 96（4.688 µs） | 相同 |
+
+> `SR1100_PULSE_COUNT` 這格把總帳 §5 留下的兩個候選關掉了一個：demo 也跑 1，
+> 調到 2 或 3 是**超出**參考值而不是對齊它。另一個候選（ACK power）本來就已經一致。
+
+### 2.2 仍然不同的（施工清單）
+
+| # | 項目 | demo mode 1 | W240 目前 |
+|---|---|---|---|
+| A | main audio CCA `try_count` | **4** | **2** |
+| B | fallback 各階 CCA try count | **8 / 11 / 13 / 15** | 7 / 13 / 14 / 14 |
+| C | fallback 各階 threshold（payload B） | **182 / 154 / 60 / 47** | 由 sample count 算出，mode 3 為 54 |
+| D | 底部階格式 | 48k ADPCM **mono** | 24k ADPCM **stereo** |
+
+> **注意 A**：總帳 §1 寫「demo 是 15，差這一格不用管」，那讀的是 **mode 0** 的值。
+> 單向的 mode 1 主聲道只要 `try_count = 4`。W240 的 2 距離它只差兩格，不是十幾格。
+>
+> **注意 C**：threshold 是那一階的 payload 大小，由 sample count 與 accumulator 推導，
+> 不能單獨填。要對齊得連 `MAIN_CHANNEL_FBK_*_SAMPLE_COUNT` 與 acc 比例一起看。
+> 總帳把 mode 3 縮回 **54** B 是照 mode 0 的值；mode 1 對應的是 **60** B。
+>
+> **注意 D**：D 不是設定搬移。W240 的 `core/audio/processing/` 沒有 `sac_mode_conversion.c`，
+> `sac_compression.h` 也沒有 `sac_compression_stereo_mono_process()`。而且兩者空中位元率相同
+> （24k×2×4 = 48k×1×4 = 192 kbit/s），換過去買不到 link budget。排最後，或不做。
+
+---
+
+## 3. bin 留存規則
+
+```
+bin/demo-align/<NN>-<slug>/
+    MANIFEST.txt
+    puretone_unidir_dongle.bin / .elf
+    puretone_unidir_headset.bin / .elf
+```
+
+`bin/` 在 `.gitignore` 裡，跟既有的 `bin/v240-*` 一樣不進 git —— **這份文件是唯一進版控的紀錄**，
+所以每一階的 commit hash 一定要填回 §4 的表，bin 才找得回它是從哪個原始碼建出來的。
+
+`<NN>` 兩位數，遞增，永不重用；一階一個目錄，**改動疊加**（NN 含前面所有階的改動）。
+`00-baseline` 是分支點，之後每一階都能單獨燒回去跟它比。
+
+`MANIFEST.txt` 照 `bin/v240-u5a5-sine/` 的格式：建置時間、commit、preset、這一階改了什麼、
+檔案大小與 sha256 前 16 碼、以及**預期看到什麼**。沒上機的一律在結尾寫明「NOT VERIFIED」。
+
+---
+
+## 4. 施工與結果
+
+狀態：`規劃` → `已建` → `已驗` / `已推翻`
+
+| # | 目錄 | 改動 | commit | 狀態 | 近端遮擋 | 遠端掉線距離 | 備註 |
+|---|---|---|---|---|---|---|---|
+| 00 | `00-baseline` | 無，分支點 | — | 規劃 | — | — | 對照基準，先燒一次確認跟 v2.4.0 行為一致 |
+| 01 | `01-cca-try-4` | §2.2 A：main audio CCA `try_count` 2 → 4 | — | 規劃 | — | — | 一行。總帳量到遠端 `cca_fail = 0`，預期無效；做它是為了把 demo 唯一沒對齊的 SWC 數值清掉 |
+| 02 | `02-fbk-cca` | §2.2 B：fallback CCA → 8/11/13/15 | — | 規劃 | — | — | 同樣預期無效，同樣是為了對齊 |
+| 03 | `03-fbk-threshold` | §2.2 C：階梯 payload 對齊 182/154/60/47 | — | 規劃 | — | — | 要連 sample count 與 acc 一起改，非單值 |
+| — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
+
+### 每一階要填的欄位
+
+- **近端遮擋**：身體遮擋下是否斷音；同時記 node 的 `rx_rej` 走勢
+- **遠端掉線距離**：公尺；同時記掉線當下的 `lm` 與 coord 的 `cca_fail`
+- **備註**：跟預期不符的地方寫在這裡，這比符合預期的結果有價值
+
+---
+
+## 5. 已知的空白
+
+- **A、B、C 全部預期無效。** 總帳 §1 量到兩種失效的 `cca_fail` 都是 0，CCA 這條線已經關掉；
+  §5 也記錄發射設定逐值對齊後距離仍然輸。所以這三階的價值是**排除**，不是修復。
+- **真正的差異可能不在 `app_mode.c` 裡。** demo 與 W240 的無線參數對齊到這個程度之後仍有距離差，
+  下一個該看的是兩邊 SWC 函式庫本身的版本差異，以及 demo 有而 unidir 沒有的執行期行為
+  （階梯遲滯、連線優先權、pairing 後的參數）。這需要在 demo 樹上插樁量測，
+  而那現在做得到了 —— 見 §1.1。
