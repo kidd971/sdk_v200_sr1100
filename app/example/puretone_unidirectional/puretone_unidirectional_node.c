@@ -522,7 +522,18 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
         .name = "RX Audio Connection",
         .source_address = remote_address,
         .destination_address = local_address,
+#if (FALLBACK_PIN_MODE >= 0) && FALLBACK_PIN_SHRINK_PAYLOAD
+        /* 2026-09-03: must move WITH the coordinator's. max_payload_size is half of a pair -- the
+         * first attempt shrank only the transmitting side and the two ends stopped linking at
+         * all, which both boards reported as "stored pair did not answer" while each sat there
+         * with its core running. See FALLBACK_PIN_SHRINK_PAYLOAD in sac_cfg.h.
+         *
+         * The same macro on both sides rather than the coordinator's fallback_thresholds[0],
+         * which this role does not have: the ladder is registered on the TX connection only. */
+        .max_payload_size = MAIN_CHANNEL_FBK_1_PAYLOAD_SIZE,
+#else
         .max_payload_size = MAIN_CHANNEL_SWC_PAYLOAD_SIZE + sizeof(sac_header_t),
+#endif
         .queue_size = SWC_QUEUE_SIZE,
         .timeslot_id = rx_timeslots,
         .timeslot_count = ARRAY_SIZE(rx_timeslots),

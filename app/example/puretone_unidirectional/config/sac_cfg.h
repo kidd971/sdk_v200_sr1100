@@ -324,9 +324,16 @@
  *  which is why ISI level 3 fails as audible corruption at the top of the ladder rather than as
  *  an error at init.
  *
- *  Pinned to one rung, that reservation is for a packet that will never be sent. Handing the
- *  connection the pinned rung's size instead gives the preamble the rest of the slot back,
- *  which is the headroom a higher ISI level needs.
+ *  Pinned to one rung, mode 0's reservation is for a packet that will never be sent. Handing the
+ *  connection the largest FALLBACK payload instead gives the preamble the difference back, which
+ *  is the headroom a higher ISI level needs.
+ *
+ *  It cannot go lower than that. The four-rung ladder is registered on the same connection with
+ *  thresholds of 206 / 138 / 54 / 48, and a connection declaring a maximum below its own largest
+ *  rung is rejected -- SWC_ERR_PAYLOAD_TOO_BIG. Handing it the pinned rung's 48 B stopped the
+ *  coordinator from coming up at all, which the node reported as "stored pair did not answer".
+ *  fallback_thresholds[0] is the floor, and it happens to sit under the demo's 218 B, so it is
+ *  still enough to answer the question.
  *
  *  Set to 0 to keep the full-size connection while still pinning, if a build stops linking or
  *  the init assert fires -- that isolates the payload change from the pin.

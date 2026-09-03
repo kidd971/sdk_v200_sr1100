@@ -619,21 +619,29 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
     } else {
         /* Change the connection's max payload size to match the certification mode. */
         if (certification_mode == FACADE_CERTIF_AUDIO_48k_24_BIT) {
-            tx_audio_conn_cfg.max_payload_size = fallback_thresholds[0];
+            tx_audio_conn_cfg.max_payload_size = MAIN_CHANNEL_FBK_1_PAYLOAD_SIZE;
         } else if (certification_mode == FACADE_CERTIF_AUDIO_48k_16_BIT) {
             tx_audio_conn_cfg.max_payload_size = fallback_thresholds[1];
         } else if (certification_mode == FACADE_CERTIF_AUDIO_48k_ADPCM) {
             tx_audio_conn_cfg.max_payload_size = fallback_thresholds[2];
         }
-#if (FALLBACK_PIN_MODE >= 1) && FALLBACK_PIN_SHRINK_PAYLOAD
-        /* Pinned to one rung, so hand the connection that rung's size rather than the top of the
-         * ladder's -- see FALLBACK_PIN_SHRINK_PAYLOAD in sac_cfg.h. The preamble is sized from
-         * this, so the reservation for a packet that will never be sent is what a higher ISI
-         * level would otherwise have to fit around.
+#if (FALLBACK_PIN_MODE >= 0) && FALLBACK_PIN_SHRINK_PAYLOAD
+        /* Hand the connection the largest FALLBACK payload rather than mode 0's, so the preamble
+         * has the difference back -- see FALLBACK_PIN_SHRINK_PAYLOAD in sac_cfg.h.
          *
-         * Mode 0 is excluded because its size IS max_payload_size; there is nothing to shrink.
-         * The thresholds array is indexed from mode 1, hence the -1. */
-        tx_audio_conn_cfg.max_payload_size = fallback_thresholds[FALLBACK_PIN_MODE - 1];
+         * 2026-09-03: this used to hand it the PINNED rung's size, which is 48 B at rung 4, and
+         * that stopped the coordinator coming up. swc_connection_set_fallback_cfg() is called
+         * just below with thresholds of 206 / 138 / 54 / 48, so a connection declaring a 48 B
+         * maximum was being asked to register a 206 B rung -- SWC_ERR_PAYLOAD_TOO_BIG is defined
+         * as exactly that, "the configured payload size exceeds the maximum value for the current
+         * connection configuration". The node saw it as "stored pair did not answer".
+         *
+         * fallback_thresholds[0] is the largest legal shrink while the four-rung ladder is still
+         * registered, and it is the value the certification branch above already uses, so it is
+         * a known-good pattern rather than a guess. It takes the reservation from 242 B to 206 B,
+         * which also puts it under the demo's 218 B -- enough to test whether over-reserving at
+         * ISI 2 costs anything, which is the whole point of the switch. */
+        tx_audio_conn_cfg.max_payload_size = MAIN_CHANNEL_FBK_1_PAYLOAD_SIZE;
 #endif
         tx_audio_conn = swc_connection_init(tx_audio_conn_cfg, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
