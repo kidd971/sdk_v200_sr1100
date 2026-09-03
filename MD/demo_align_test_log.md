@@ -774,6 +774,46 @@ SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE,
   所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
   所以**放在前面反而會被清掉**。
 
+#### 鏈路起來了，但音訊連線是零；並修掉起始階層
+
+SAI 修好之後兩個角色都走完 `app_init()` 並進主迴圈，**資料連線健康**：
+收包率 99.2%、`Link Margin Block Average` 約 310（coord 313 / node 309）。
+
+但 node 的音訊連線是完全零：
+
+```
+<<< RX Audio Connection >>>
+RX Timeslot Occurrence:   418346
+  Packet Successfully Received:   0 (00.00%)
+  No Packet Reception:       418346 (100.00%)
+Packet Rejected:                0
+```
+
+`Rejected = 0` ＋ `No Packet Reception = 100%` ＝ **不是收到後拒收，是根本沒有封包到**。
+node 的 consumer 也在 underflow（85 次），符合預期。
+
+Codec 側查過沒問題：`max98091_init` 在 `record_enabled` 下會選 LINE A/B、開兩個 ADC，
+而且把 codec 設成 **I2S master**（`master_mode.bit.mas = 0b1`），
+配上 SAI 的 `SLAVE_MODE_MCLK` 是正確的時鐘安排。SAI 啟動鏈路也完整
+（`sac_pipeline_start` → endpoint `start` → `quasar_audio_sai_start_read_non_blocking`）。
+
+**但 node 的統計露出另一個 bug：`Mode: [1] 48kHz 16-bit`** —— 階梯停在 fallback 階而不是 mode 0。
+原因在 `sac_fallback_add_mode` 的結尾：
+
+```c
+/* Fallback starts on last mode. */
+instance->_internal.current_mode = mode;
+```
+
+每次 add 都把 current 指向剛加的那個，所以加完兩階就停在最後一階。
+w240 版的同一支範例後面有一行明確的 `sac_fallback_set_current_mode(..., 0, ...)`，
+**我補階層註冊時漏了它**。已加上 `sac_fallback_set_fallback_mode(&inst, 0, &status)`。
+
+> 這是否就是零音訊的原因還不知道 —— 兩端都在同一階，理論上仍該通。
+> 要分辨還缺一個數字：**coordinator 的 `<<< TX Audio Connection >>>`**。
+> 它是 0 就是 coordinator 沒在產生／送出（SAI RX 側）；
+> 它在送而 node 收 0，就是兩個角色的音訊連線在無線層不對盤 —— 那會是更有意思的發現。
+
 #### 找到了：SAI 停在 master mode，codec 沒有時鐘
 
 追蹤一次就定位：`[STAGE] 1 2 3 4` 然後白燈 —— `app_init()` 走到
