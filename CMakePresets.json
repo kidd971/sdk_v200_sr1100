@@ -795,6 +795,13 @@
             }
         },
         {
+            "name": "core-ab-v240-audio-unidir",
+            "inherits": [
+                "audio-unidirectional-quasar"
+            ],
+            "description": "CORE A/B, v2.4.0 side. The SDK's own audio_unidirectional example, unmodified, on Quasar u5a5 single radio. Its counterpart is the same example built from the v1.4.0 SDK at d:/w_audio_demo_v140/lib/sdk. Both trees ship this app, so it is the one comparison where the application is held constant and only the wireless core differs -- see MD/demo_align_test_log.md section 6.1. Exists only to make the hidden vendor preset selectable; it adds nothing to it."
+        },
+        {
             "name": "unidir-u5a5-lock24k-all",
             "inherits": [
                 "base",

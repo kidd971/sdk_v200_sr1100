@@ -678,3 +678,55 @@ QSPI access mode、non-blocking transfer IRQ、begin/end transfer 拆分。所�
 > **一個不是工程量的限制。** 出貨在 v1.4.0 上等於放棄 v2.4.0 的所有修正
 > （程式碼註解裡提到的 TDMA re-sync fix 等）以及原廠往後的支援。
 > 這是產品決定，不是只有工時。
+
+### 6.5 §6.1 已經建出來了
+
+兩邊都建好，bin 在 `bin/demo-align/core-ab/`（`v240/` 與 `v140/`，含 MANIFEST）。
+
+```
+v2.4.0：cd d:/w240              && cmake --preset core-ab-v240-audio-unidir
+v1.4.0：cd d:/w_audio_demo_v140/lib/sdk && cmake --preset audio-unidirectional-quasar
+```
+
+兩邊 configure 都報 `SWC_RADIO_COUNT = 1` 與 `STM32U5A5xx`。組態逐值相同：
+13 samples / 2ch / 24-bit / 78 B、1 階 16-bit fallback、pool 6000+10000、
+`DATA_TX_PERIOD_MS` 10、schedule 200 µs × 50、channels `{163,171,179,187,195}`、
+CCA 204 / 4 / 6 / 6。
+
+**已知還差一格：發射功率。** 巨集在改版時被改名，哪個餵給哪條連線要讀 `.c` 才知道，還沒查。
+差一級 gain 遠小於在追的 4–6 dB，不影響第一次量測 —— 但如果兩邊結果接近，這是第一個要先釐清的。
+
+#### 兩件當初沒預料到的事
+
+**一、v1.4.0 的 SDK 建不出自己的範例。** `lib/sdk` 不是乾淨的 release ——
+它的 audio core 和 Quasar BSP 都往前走了，範例被留在後面。修了 15 處，全是 API 形狀、沒有行為改動：
+
+| 舊 | 新 |
+|---|---|
+| `sac_fallback_get_defaults()` ＋ `instance.cca_max_try_count` | 每階宣告成 `sac_fallback_mode_t`、用 `sac_fallback_add_mode` 註冊並掛上處理級 |
+| `sac_fallback_gate_is_fallback_on` / `_off` | 都變成 `sac_fallback_gate_is_process_active` |
+| `sac_fallback_is_active()` | `sac_fallback_get_current_mode_index()` |
+| `sac_error_handler(status)` | 多了 `func`、`line` 兩個參數 |
+| `quasar_audio_init()` / `_deinit()` | 拆成 I2C 與 SAI 兩半（照同棵樹裡能跑的 `app_analog_backend.c`） |
+
+**SWC 呼叫一個都沒動** —— 那正是重點：範例本來就講 v1.4.0 的無線 API，不碰它才能讓無線 core 當唯一變數。
+
+**二、兩邊的 audio core 也不完全相同。** 這修正了我先前的說法。
+v1.4.0 的 `sac_fallback` 用 mode 指標模型、v2.4.0 用 index 模型；`sac_error_handler` 簽章不同；
+puretone 用到的 SAC API 裡 20 個相同、8 個簽章不同、3 個沒有對應。
+
+所以這**不是嚴格的「同 app、單一變數」**，而是「相同的應用邏輯 ＋ 相同的空中組態，
+底下兩個世代的 audio core ＋ 兩個世代的 wireless core」。
+
+> **對「量距離」而言這可以接受**：link budget 由 radio、wireless core 與空中組態決定，
+> 而空中組態逐值相同。audio core 決定 sample 是什麼，不決定它傳多遠。
+> 但這對音質或延遲的比較就不成立。
+
+#### 兩個結果各代表什麼
+
+| | 意義 |
+|---|---|
+| **v140 明顯較遠** | wireless core 就是差異，應用層對齊工作到此為止。這是前四階一直指向、但無法證明的結論 |
+| **兩邊一樣遠** | core 被洗清，差異回到應用層或其組態 —— 那表示 ledger §2.1「已經對齊」清單裡又有東西是錯的 |
+
+**兩邊都要成對燒（v240 coordinator 不會跟 v140 node 通）**，走跟 5 m / 8 m 同一條路線、同一個朝向。
