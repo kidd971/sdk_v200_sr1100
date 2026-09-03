@@ -97,19 +97,9 @@ stage 01 的 fallback rung 2 就是這種：demo 是 11，這裡原本是 13，�
 | F | fallback L1–L3 TX power | **L1 `3/5·3/5·3/4·3/2`**<br>**L2 `5/5·5/5·5/4·5/2`**<br>**L3 `6/2·6/2·6/1·6/0`** | L1 `2/5·2/5·2/4·2/3`<br>L2 `3/4·3/4·3/3·4/3`<br>L3 `3/1·3/1·4/0·5/0` |
 | G | node audio ACK power | **`5/0` 四個 band** | `7/1`（`TX_PULSE_WIDTH_MAX=1` 把 5 拉成 7） |
 
-> 格式為 `width/gain`，四個 band 依序 164 / 174 / 184 / 194。gain **0 是最大振幅**（0 dB），數字越大越弱。
+> E、F、G 的格式為 `width/gain`，四個 band 依序 164 / 174 / 184 / 194。
+> gain **0 是最大振幅**（0 dB），數字越大越弱。
 >
-> **注意 E、F、G**：這三項是 2026-09-03 才發現的 —— §2.1 原本把它們列為「已經一致」，
-> 依據是 mode 0 的值。E 與 F 的差距集中在階梯中段：demo 的 L2 是 width 5、L3 是 width 6，
-> 這裡卻還停在 3 到 5，也就是 **demo 在鏈路開始劣化時把功率拉得更早更猛**。
->
-> F 有一半是往**下**改的：L2、L3 的 band 1–3 gain 反而弱一格（4→5、1→2、0→1），
-> 因為 demo 在那兩階是用脈寬而不是振幅買 margin。照 §2.0 一起照抄。
->
-> **注意 G**：`TX_PULSE_WIDTH_MAX` 預設是 1，它同時把 L4 的 width 從 6 拉到 7、
-> 把 node ACK 的 width 從 5 拉到 7。**只要它是 1，這兩格就永遠到不了 demo 的值**，
-> 所以 stage 03 一併把它的預設關成 0。這是個 raise，本來就不屬於對齊系列。
-
 > **注意 A**：總帳 §1 寫「demo 是 15，差這一格不用管」，那讀的是 **mode 0** 的值。
 > 單向的 mode 1 主聲道只要 `try_count = 4`。W240 的 2 距離它只差兩格，不是十幾格。
 >
@@ -129,6 +119,17 @@ stage 01 的 fallback rung 2 就是這種：demo 是 11，這裡原本是 13，�
 > **注意 D**：D 不是設定搬移。W240 的 `core/audio/processing/` 沒有 `sac_mode_conversion.c`，
 > `sac_compression.h` 也沒有 `sac_compression_stereo_mono_process()`。而且兩者空中位元率相同
 > （24k×2×4 = 48k×1×4 = 192 kbit/s），換過去買不到 link budget。排最後，或不做。
+>
+> **注意 E、F、G**：這三項是 2026-09-03 才發現的 —— §2.1 原本把它們列為「已經一致」，
+> 依據是 mode 0 的值。E 與 F 的差距集中在階梯中段：demo 的 L2 是 width 5、L3 是 width 6，
+> 這裡卻還停在 3 到 5，也就是 **demo 在鏈路開始劣化時把功率拉得更早更猛**。
+>
+> F 有一半是往**下**改的：L2、L3 的 band 1–3 gain 反而弱一格（4→5、1→2、0→1），
+> 因為 demo 在那兩階是用脈寬而不是振幅買 margin。照 §2.0 一起照抄。
+>
+> **注意 G**：`TX_PULSE_WIDTH_MAX` 預設是 1，它同時把 L4 的 width 從 6 拉到 7、
+> 把 node ACK 的 width 從 5 拉到 7。**只要它是 1，這兩格就永遠到不了 demo 的值**，
+> 所以 stage 03 一併把它的預設關成 0。這是個 raise，本來就不屬於對齊系列。
 
 ---
 
@@ -174,8 +175,8 @@ bin/demo-align/<NN>-<slug>/
 | 00 | `00-baseline` | 無，分支點 | `e3c6dbd` | **已建** | — | — | 對照基準，single radio 兩角色 |
 | 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已驗 — NG** | 未改善 | 未改善 | 符合預期。CCA 這條線本來就被 `cca_fail = 0` 關掉了，這一階把它從「論證排除」變成「量測排除」。數值待補 |
 | 02 | `02-ladder-align` | §2.2 C：階梯 payload 對齊。base 40 → 36、FBK_1 34 → 30、FBK_2 34 → **38（往上）**、FBK_3 acc 23/10 → 26/9 | `5732157` | **已建** | — | — | 得到 182/154/60，與 demo 逐值相同。rung 4 為 44（仍是 24k stereo，D 未做）。**node 這次有功能性改動，兩顆都要燒** |
-| 02a | `02a-acc-fix` | 補完 02：rung 1 acc 17/10 → **5/3**、rung 2 17/10 → **19/9**，兩階的 sample count 改為推導 | — | **已建** | — | — | 不是新變數，是 02 沒收尾。02 只搬了 sample count 與 rung 3 的 acc，rung 1、2 留在 mode 0 的 17/10，導致 rung 2 宣告 38 卻只產出約 30 —— node 內插直接丟包，整階靜音。**先確認 rung 2 出得了聲，再往下疊**，見 §2.2 注意 C |
-| 03 | `03-power-align` | §2.2 **E＋F＋G**：base、fallback L1–L3、node ACK 全部填 demo mode 1 的值；`TX_PULSE_WIDTH_MAX` 預設 1 → 0 | — | **已建** | — | — | §2.1 原本說這些「已經一致」，那是 mode 0 的值。E、F、G 只動功率，是同一個變數（這條鏈路的發射功率），故合為一階。**兩顆都要燒**（G 在 node 端） |
+| 02a | `02a-acc-fix` | 補完 02：rung 1 acc 17/10 → **5/3**、rung 2 17/10 → **19/9**，兩階的 sample count 改為推導 | `61e152b` | **已建** | — | — | 不是新變數，是 02 沒收尾。02 只搬了 sample count 與 rung 3 的 acc，rung 1、2 留在 mode 0 的 17/10，導致 rung 2 宣告 38 卻只產出約 30 —— node 內插直接丟包，整階靜音。**先確認 rung 2 出得了聲，再往下疊**，見 §2.2 注意 C |
+| 03 | `03-power-align` | §2.2 **E＋F＋G**：base、fallback L1–L3、node ACK 全部填 demo mode 1 的值；`TX_PULSE_WIDTH_MAX` 預設 1 → 0 | `658a743` | **已建** | — | — | §2.1 原本說這些「已經一致」，那是 mode 0 的值。E、F、G 只動功率，是同一個變數（這條鏈路的發射功率），故合為一階。**兩顆都要燒**（G 在 node 端） |
 | 04 | `04-fbk-latency` | 底部兩階 latency 40/40 ms → demo 的 10/15 ms | — | 規劃 | — | — | **與總帳直接衝突**，見 §5。不含在 C 裡，因為 latency 不進 threshold。原本編為 03，未建出 bin 前讓位給功率對齊 |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
 
