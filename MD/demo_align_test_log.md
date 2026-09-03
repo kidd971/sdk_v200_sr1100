@@ -96,6 +96,15 @@ stage 01 的 fallback rung 2 就是這種：demo 是 11，這裡原本是 13，�
 > 不能單獨填。要對齊得連 `MAIN_CHANNEL_FBK_*_SAMPLE_COUNT` 與 acc 比例一起看。
 > 總帳把 mode 3 縮回 **54** B 是照 mode 0 的值；mode 1 對應的是 **60** B。
 >
+> 這句話在 stage 02 被違反了一半，補在 **02a**：02 搬了 sample count 與 rung 3 的 acc，
+> 但 rung 1、2 的 acc 留在 mode 0 的 17/10。accumulator 是對 producer payload 以**位元組**運算的
+> （288 B ＝ 36 × 2ch × 32-bit I2S），17/10 收 489 B ＝ 61.125 個 stereo frame，不是整數格，
+> 除以 2 之後也不是宣告的 30 與 38 —— rung 2 宣告 38、實際約 30。
+> 而 `sac_fallback` 把 mode 的 `sample_count` 寫進 `current_sample_count`，node 的內插路徑拿它比對
+> 收到的封包（`sac_src_cmsis.c`，不合就回 `SAC_ERR_INVALID_PACKET_SIZE`），
+> 所以那一階不是變難聽，是**整階靜音**。demo mode 1 的 5/3 與 19/9 在這個 base 下整除：
+> 288 × 5/3 ＝ 480 B ＝ 60 格、288 × 19/9 ＝ 608 B ＝ 76 格。
+>
 > **注意 D**：D 不是設定搬移。W240 的 `core/audio/processing/` 沒有 `sac_mode_conversion.c`，
 > `sac_compression.h` 也沒有 `sac_compression_stereo_mono_process()`。而且兩者空中位元率相同
 > （24k×2×4 = 48k×1×4 = 192 kbit/s），換過去買不到 link budget。排最後，或不做。
@@ -126,6 +135,10 @@ bin/demo-align/<NN>-<slug>/
 `<NN>` 兩位數，遞增，永不重用；一階一個目錄，**改動疊加**（NN 含前面所有階的改動）。
 `00-baseline` 是分支點，之後每一階都能單獨燒回去跟它比。
 
+> 帶字母的編號（`02a`）是唯一的例外，保留給「把前一階補完」的修正：它不引入新變數，
+> 只讓前一階真的等於它宣稱的東西。要是給它一個新的兩位數，表上看起來就像多了一個變數，
+> 而它沒有。已經建出 bin 的兩位數編號一律不動。
+
 `MANIFEST.txt` 照 `bin/v240-u5a5-sine/` 的格式：建置時間、commit、preset、這一階改了什麼、
 檔案大小與 sha256 前 16 碼、以及**預期看到什麼**。沒上機的一律在結尾寫明「NOT VERIFIED」。
 
@@ -140,6 +153,7 @@ bin/demo-align/<NN>-<slug>/
 | 00 | `00-baseline` | 無，分支點 | `e3c6dbd` | **已建** | — | — | 對照基準，single radio 兩角色 |
 | 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已驗 — NG** | 未改善 | 未改善 | 符合預期。CCA 這條線本來就被 `cca_fail = 0` 關掉了，這一階把它從「論證排除」變成「量測排除」。數值待補 |
 | 02 | `02-ladder-align` | §2.2 C：階梯 payload 對齊。base 40 → 36、FBK_1 34 → 30、FBK_2 34 → **38（往上）**、FBK_3 acc 23/10 → 26/9 | `5732157` | **已建** | — | — | 得到 182/154/60，與 demo 逐值相同。rung 4 為 44（仍是 24k stereo，D 未做）。**node 這次有功能性改動，兩顆都要燒** |
+| 02a | `02a-acc-fix` | 補完 02：rung 1 acc 17/10 → **5/3**、rung 2 17/10 → **19/9**，兩階的 sample count 改為推導 | — | **已建** | — | — | 不是新變數，是 02 沒收尾。02 只搬了 sample count 與 rung 3 的 acc，rung 1、2 留在 mode 0 的 17/10，導致 rung 2 宣告 38 卻只產出約 30 —— node 內插直接丟包，整階靜音。**先確認 rung 2 出得了聲，再往下疊**，見 §2.2 注意 C |
 | 03 | `03-fbk-latency` | 底部兩階 latency 40/40 ms → demo 的 10/15 ms | — | 規劃 | — | — | **與總帳直接衝突**，見 §5。不含在 C 裡，因為 latency 不進 threshold |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
 
