@@ -148,7 +148,8 @@ stage 02 違反了這個順序 —— 它是第 2 類，卻排在功率（第 1 
 | # | 項目 | demo mode 1 | W240 目前 | stage |
 |---|---|---|---|---|
 | H | fallback 各階 latency | **4 / 6 / 8 / 10 / 15 ms**<br>`latency_max` **15 ms** | 5 / 7 / 10 / **40 / 40** ms<br>`MAX_LATENCY` 40 ms | 04 |
-| I | radio saved calibration | **true** | false | 05 |
+| ~~I~~ | ~~radio saved calibration~~ | true | false | ~~05~~ **已測掉** |
+| O | 資料連線傳送週期 `DATA_TX_PERIOD_MS` | **3 ms** | 10 ms | 05 |
 | J | coord 資料 TX 功率 | **`6/0` 四個 band** | `6/2 · 6/2 · 6/1 · 6/0` | 06 |
 | J | coord 資料 ACK 功率 | **`6/1` 四個 band** | `6/2 · 6/2 · 6/1 · 6/0` | 06 |
 | J | node 資料 TX 功率 | **`4/1` 四個 band** | `6/2 · 6/2 · 6/1 · 6/0` | 06 |
@@ -172,6 +173,18 @@ stage 02 違反了這個順序 —— 它是第 2 類，卻排在功率（第 1 
 > **注意 N**：demo `dongle.c` 的 `PRODUCER_QUEUE_BUFFERING` 是 3，且對 analog dongle 無條件生效；
 > W240 只在 `USB_AUDIO_ENABLED` 時才加。demo 另有 `tx_queue_buffering = 1`，
 > W240 管線沒有對應設定，先不動。
+>
+> **注意 O（2026-09-03 新增）**：這一格之前整個漏掉了。node 的 link margin 是搭在資料連線上回來的，
+> 而兩邊的資料連線送出週期不同：demo 用 `DATA_TX_RATE_MS = 3` 起一個 app timer，
+> W240 用 `DATA_TX_PERIOD_MS = 10`。**coordinator 收到 link margin 的頻率差 3.3 倍**
+> （100 次/秒 對 333 次/秒），而 ladder 的升降就是靠這個訊號。
+> 改小是安全的：W240 那個常數的註解說它的上限是 10 ms（要讓兩個 data frame 塞進 node 的
+> 21 ms sync-loss timeout），3 ms 在限制之內。兩個角色都要改。
+>
+> **注意 I —— 這一項已經被總帳測掉了，不要重做。**
+> [link_dropout_arms_ledger.md](link_dropout_arms_ledger.md) §3 第 10 條：
+> `RADIO_USE_SAVED_CALIB=true`，**完全無影響**（`bin/v240-unidir-calib-isi1`）。
+> 它曾是「消去法剩下的首選」，實測沒有差別。原本排的 stage 05 讓給 O。
 
 #### 2.2.2 第 2 類 —— 牽動衍生值，後做
 
@@ -212,6 +225,31 @@ stage 02 違反了這個順序 —— 它是第 2 類，卻排在功率（第 1 
 > 附帶差異是這一階的重傳機會（demo acc `14/3` 給 6.67 次，W240 acc `40/10` 給 6.35 次）。
 > 排最後，或不做。
 
+
+#### 2.2.4 第 4 類 —— W240 有而 demo 沒有的東西
+
+前三類問的都是「demo 有什麼我們沒抄」。這一類反過來：**W240 自己多做的機制，demo 沒有。**
+它們同樣是差異來源，而且因為不在對齊清單上，逐值比對永遠不會發現它們。
+
+| # | 機制 | W240 | demo |
+|---|---|---|---|
+| Q | ladder 凍結（`s_ladder_frozen`） | 對方不在、或連線建立未滿 `LADDER_SETTLE_MS` **2 秒**時，`sac_fallback_set_manual_mode(true)` 把 ladder 鎖住 | 無 |
+| R | ladder 釘底（`s_ladder_pinned`，`FALLBACK_PIN_AT_BOTTOM`） | 一旦踩進最底階就鎖在那裡，除非對方靜默超過 `NODE_RESTART_SILENCE_MS` 3 秒 | 無 |
+| S | `sac_fallback_gate` | 有一層 gate 決定處理級是否作用 | 無 |
+
+> **注意 Q**：連線剛建立的 2 秒內 ladder 是**鎖死的**。這段時間如果鏈路真的差，
+> 它會停在頂階不下降。這個機制存在的理由寫在 `LADDER_SETTLE_MS` 的註解裡並且是對的
+> —— 剛開機時 transmit queue 裡塞的是暖機而不是無線品質，`is_link_bad()` 會誤判成鏈路差、
+> 一次從 1 走到 4。但**代價是每次重連後有 2 秒的 ladder 盲區**，而 demo 沒有這段。
+> 走遠測距離時如果中途掉線又重連，這 2 秒會落在最需要降階的時候。
+>
+> **注意 R**：釘底之後 ladder **不會自己爬回去**。demo 沒有這個行為 ——
+> 它的階梯是雙向的，`cca_good_time_sec` 與 `link_margin_good_time_sec` 就是爬回去用的門檻。
+> 這對「走遠再走近」的測法影響很大：W240 走遠掉到底階之後，走回來也還在底階。
+>
+> **這一類不是「要不要抄 demo」的問題，是「這些機制有沒有在幫倒忙」。**
+> 驗證方式跟前三類不同：不是填值，是用 `-D` 關掉它們再測一次。
+> `FALLBACK_PIN_AT_BOTTOM` 本來就是編譯期開關；Q 需要把 `LADDER_SETTLE_MS` 設成 0 才能繞過。
 
 ---
 
@@ -282,14 +320,18 @@ bin/demo-align/<NN>-<slug>/
 | CCA | 01 —— **NG** | 有。總帳 §1 量到兩種失效的 `cca_fail` 都是 0 |
 | 發射功率 | 03 —— **NG** | **沒有。03 是第一次真的測它** |
 
-**03 的結果比 01 重要得多。** 01 只是把一條已經有旁證的線從論證變成量測；
-功率沒有旁證 —— 總帳當年判定「發射設定已對齊」時比對的是 demo 的 **mode 0**，
-而 mode 0 的階梯中段比 mode 1 窄 2 到 3 格。也就是說在 stage 03 之前，
-**發射功率從來沒有被真正排除過**，它一直是清單上最像答案的一項。
+**修正一個說法。** 這裡原本寫「發射功率沒有旁證，03 是第一次真的測它」——**不完全對**。
+總帳 §3 已經有三條功率臂全部無效：第 3 條（level 4 對齊 demo）、第 4 條（level 4 拉到天花板
+width 7 gain 0）、第 5 條（node ACK 拉到天花板）。所以功率不是完全沒測過。
 
-現在它被排除了：把 demo mode 1 的功率表逐值抄過來 —— base、fallback 四階、node ACK 全部 ——
-遠近都沒有改善。總帳 §5「發射設定逐值對齊後距離仍然輸」這句話到現在才第一次為真，
-而且是對正確的對照組為真。
+03 補上的是**階梯中段**：第 3、4 條只動 level 4，第 5 條只動 ACK，
+**level 1 到 3 從來沒有被改過** —— 而總帳的「已比對、不是差異來源」表把
+「fallback 輸出功率 level 1–3 逐值相同」列為相同，那是拿 mode 0 比的，
+而 mode 0 與 mode 1 差最多的正是中段（L2 width 3 對 5、L3 width 3–5 對 6）。
+
+所以正確的說法是：**功率這條路先前走了四分之三，03 走完最後四分之一，結論不變。**
+總帳 §3 那句「發射端這條路已經走到底」現在是五次確認而不是四次，
+而且「level 1–3 逐值相同」那一列要改掉 —— 它當時不成立。
 
 > 待補：03 的近端遮擋表現與遠端掉線距離的實測數字，以及掉線當下的 `lm` 與 `cca_fail`。
 
@@ -341,3 +383,26 @@ bin/demo-align/<NN>-<slug>/
 前提是要先確認的那一項：**v1.4.0 的 binary 是不是就是這份 code base**。
 如果是，在 demo 樹上做的任何實驗都能直接對應到那顆已知好用的 binary；
 如果不是，demo 樹的好表現本身就要先重新驗證。
+
+### 5.5 「把 ladder 鎖在 24 kHz 不 fallback 來測」—— 已經測過了
+
+[link_dropout_arms_ledger.md](link_dropout_arms_ledger.md) §3 第 9 條：
+**自由跑 vs 鎖 mode 4，兩者掉線距離相同。** 總帳並且註明這一條同時排除了整條 ladder 的門檻調整。
+前一世代（`puretone_headset`）也測過把底階縮到 24 kHz／31 B，同樣無改善。
+
+**而且這個測法在遠端邊界上本來就分辨不出東西。** 走到掉線距離時，自由跑的 ladder
+**早就已經降到底階了** —— 鎖 mode 4 和自由跑在那個距離是同一組組態，
+所以它不可能量出差別。第 9 條會得到「相同」是結構決定的，不是巧合。
+
+有鑑別力的是**反過來鎖在頂階**：
+
+| 鎖在哪 | 掉線距離若「不變」 | 掉線距離若「明顯縮短」 |
+|---|---|---|
+| **96 kHz（頂階）** | ladder 對距離**完全沒有貢獻** —— 鏈路在降階能幫上忙之前就死了。這會把整個階梯（含項目 C、D）從遠端問題的候選名單上劃掉 | ladder 確實在買距離，問題變成「為什麼買到的比 demo 少」，而 C、D 重新變成有價值的實驗 |
+| 24 kHz（底階） | 什麼都不知道 —— 自由跑在那個距離已經在底階 | 不會發生 |
+
+鎖頂階要的是 `FALLBACK_96K_24BIT_UNCOMPRESSED`，`change_fallback_state()` 已經支援，
+不需要改程式。**這是目前成本最低、鑑別力最高的一次測量。**
+
+> 順帶：鎖階也會繞過 §2.2.4 的 Q 與 R —— `fallback_hold_handler()` 在
+> `fallback_state != FALLBACK_AUTO` 時直接 return。所以鎖頂階同時測掉了「凍結與釘底有沒有幫倒忙」。
