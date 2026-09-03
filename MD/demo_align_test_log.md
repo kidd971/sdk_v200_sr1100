@@ -774,7 +774,37 @@ SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE,
   所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
   所以**放在前面反而會被清掉**。
 
-#### 結果：板子沒當，是這支範例不自己產生音源
+#### 更正：紫燈**不是**「初始化完成」，是「初始化開始」
+
+我先前說紫燈代表 `app_init()` 跑完了 —— **那是錯的**。看配對成功那段的順序：
+
+```c
+facade_notify_pairing_successful();   /* 紫燈在這裡設 */
+app_init();                            /* 卡在這 */
+device_pairing_state = DEVICE_PAIRED;  /* 沒跑到 */
+```
+
+後續回報「USER_1 沒作用、紫燈長亮、CDC 無輸出」—— **三個症狀是同一個原因**：
+`device_pairing_state` 從沒變成 `DEVICE_PAIRED`，所以主迴圈走 unpaired 分支
+（USER_1 綁的是 `enter_pairing_mode()` 而不是 `unpair_device()`，按了看起來沒反應），
+`print_stats()` 也不會跑，CDC 因此沒有輸出。
+
+`app_init()` 開頭有兩個**裸的 `while(1)`**，不設燈也不印訊息：
+
+```c
+app_swc_core_init(&addr, &swc_err);  if (swc_err != SWC_ERR_NONE) { while (1) {}; }
+swc_connect(&swc_err);               if (swc_err != SWC_ERR_NONE) { while (1) {}; }
+```
+
+兩處都改成先印出**是哪個呼叫失敗、`swc_error_t` 是多少**，再卡住。
+`facade_print_error_string()` 會把 RGB 轉紅 —— 所以**紅燈取代紫燈**就代表失敗在這兩處，
+不需要接 USB 也判斷得出來。TinyUSB 是中斷驅動的（IRQ 裡 `tud_int_handler`、
+timer callback 呼叫 `tud_task`），所以卡在 `while(1)` 裡訊息仍然送得出去，前提是主機端開著那個埠。
+
+> **注意這是 SWC 的失敗路徑，而讓這支範例能編譯的過程中我一行 SWC 都沒改。**
+> 如果真的是這裡，那是原廠範例自己的無線設定在 v1.4.0 的 core 上失敗。
+
+#### 前一個判讀（保留，因為那個修正是真的）：這支範例不自己產生音源
 
 實測回報「紫燈、沒有輸出」。**紫燈是 `facade_notify_pairing_successful()`** ——
 配對成功的正常指示，不是錯誤。而且它在 `app_init()` **之後**才維持著：
