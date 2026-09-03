@@ -1143,3 +1143,69 @@ preamble 是照這個保留值算的、必須連同最大 payload 一起塞進 2
 >
 > 另一個仍未測的是「兩顆 core 在 **ISI 2** 下有沒有差異」—— core A/B 刻意讓兩邊跑 preset 0，
 > 所以那個缺口還在。但第 16 條已經讓它變得不太可能。
+
+---
+
+## 9. 移植 mono 之前：先問 8 m 是不是真的來自那一階
+
+### 9.0 我上一節的話造成了誤解，先修正
+
+§8 結尾我寫「該做了 —— 消去法把它逼成唯一解」，然後說「`sac_mode_conversion` 在 v1.4.0
+那棵樹裡有現成原始碼」。**我沒有寫清楚要搬去哪裡**，兩個目的地被我混成一句話。使用者的反問
+「可以八米那個 case 現在用的同一個 core，不同 app 就不同，所以還能怎麼移植？搬 mono 到 v140
+的 unidir app？」是這句話沒寫清楚的直接結果。
+
+三個可能的目的地，成本差很多：
+
+| 目的地 | 那棵樹已經有的 | 要補的 | 判斷 |
+|---|---|---|---|
+| `d:\w240` puretone_unidirectional | accumulator、1:2 與 1:4 resampler、ADPCM、五階梯 | stereo→mono 一級 | 真要移植是往這裡，這是產品 |
+| `w_audio_demo_v140` 的 SDK 範例 `audio_unidirectional` | 只有 24-bit / 16-bit 打包 | ADPCM、accumulator、resampler、mono，幾乎整條管線 | **最貴**，而且它跑 ISI 0、每包 1.33 次嘗試，本來就是個爛宿主 |
+| demo app 本身（改它，不是搬進它） | 全部都有，階層是 `app_mode.c` 裡的一張表 | 什麼都不用寫 | 見下 |
+
+所以使用者猜的那個方向（搬進 v140 範例）是三者中最貴的一個，不是最省的。
+
+### 9.1 這一階免費就能判死活
+
+demo 自己就有一階 48 kHz ADPCM **stereo**：`APP_MODE_HEADPHONE` 的 mode 3。而 8 m 是釘在
+mode 4（mono）量到的。
+
+| | mode 4（量到 8 m） | mode 3（這一版） |
+|---|---|---|
+| 格式 | 48 kHz ADPCM **mono** | 48 kHz ADPCM **stereo** |
+| sample count | 84 | 52 |
+| payload | 47 B | 60 B |
+| accumulator | 14/3 | 26/9 |
+| 封包率 | 571 /s | 923 /s |
+| 重傳嘗試 | 6.67 | 4.13 |
+
+改一個數字就能編出來，不用寫任何新程式碼。
+
+**這個測試只在一個方向上決定性，而那正好是省錢的那個方向：**
+
+- **還是 8 m** → 兩個 channel 數不同、payload 不同、嘗試次數不同的階層都到得了 8 m，那 8 m
+  就不是那一階帶來的，成因在階層之上。**mono 移植不必付**。
+- **掉到 5 m** → rung 4 的組態真的在做事。仍然不知道是三個差異中的哪一個，但移植才有依據。
+
+不是乾淨的單變數實驗（三個差異一起動），我不假裝它是。它convict不了 mono，只能exonerate
+mono —— 而 exonerate 剛好是能取消最多後續工作的那個結果。
+
+### 9.2 這一版
+
+`D:\w_audio_demo_v140\bin_local\lock-headphone-rung3-stereo\`
+dongle `137388d0…` / headset `d29c3499…`，兩邊都要燒。
+
+demo 那棵樹加了 `TEST_PIN_RUNG`（`app_cfg.h`、`dongle.c`、`headset.c`、`CMakeLists.txt`），
+預設 0 ＝ 維持釘最底階的舊行為，所以沒設它的 build 跟 8 m 那顆等價。`apply_fallback_mode()`
+的參數是 0 ＝ 自動、1..count ＝ 指定階，索引等於值減一，所以 `TEST_PIN_RUNG=4` 釘的是
+index 3。
+
+`bin_local/lock-headphone-bottom`（8 m 那顆）已經不在磁碟上了，要重出只需把
+`TEST_PIN_RUNG` 留空。
+
+### 9.3 還有一個沒關掉的縫
+
+§7 的 core A/B 為了公平，兩邊都設 preset 0 —— 也就是**刻意排除了兩個 core 唯一不共有的東西**。
+「兩個 core 在 ISI 2 下有沒有差」從來沒測過。`arm-lock24k-phy`（v2.4.0 釘第四階 + ISI 2）量到
+5 m，而 demo 釘第四階 + preset 1（＝ ISI 2）量到 8 m，這兩顆其實已經是 ISI 2 下的頭對頭，
+只是 app 也不同，所以還是兩個變數綁在一起。§9.1 的結果會決定要不要回頭拆這一縫。
