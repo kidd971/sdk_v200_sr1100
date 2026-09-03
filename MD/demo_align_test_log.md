@@ -200,7 +200,7 @@ bin/demo-align/<NN>-<slug>/
 | 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已驗 — NG** | 未改善 | 未改善 | 符合預期。CCA 這條線本來就被 `cca_fail = 0` 關掉了，這一階把它從「論證排除」變成「量測排除」。數值待補 |
 | 02 | `02-ladder-align` | §2.2 C：階梯 payload 對齊。base 40 → 36、FBK_1 34 → 30、FBK_2 34 → **38（往上）**、FBK_3 acc 23/10 → 26/9 | `5732157` | **已退回 — 延後** | — | — | 未上機就退回。它是 §2.0.1 的第 2 類（牽動衍生值），不該排在功率之前，而 §5 本來就預期它無效。代價是頂階重傳機會 1.59 → 1.43、rung 3 從 54 B 長到 60 B。commit 保留，第 1 類做完後 cherry-pick 回來即可 |
 | 02a | `02a-acc-fix` | 補完 02：rung 1 acc 17/10 → **5/3**、rung 2 17/10 → **19/9**，兩階 sample count 改為推導 | `61e152b` | **已退回 — 隨 02** | — | — | 只在 02 存在時才有意義。**02 要是重做，這個必須一起帶回來** —— 沒有它 rung 2 宣告 38 卻只產出約 30，node 內插整階丟包，見 §2.2 注意 C |
-| 03 | `03-power-align` | §2.2 **E＋F＋G**：base、fallback L1–L3、node ACK 全部填 demo mode 1 的值；`TX_PULSE_WIDTH_MAX` 預設 1 → 0 | `658a743` ＋ 退回 | **已建** | — | — | **疊在 01 上，不含 02／02a** —— 階梯回到 242/206/138/54/48。純數值複製，只動兩個 header。§2.1 原本說這些「已經一致」，那是 mode 0 的值。**兩顆都要燒**（G 在 node 端） |
+| 03 | `03-power-align` | §2.2 **E＋F＋G**：base、fallback L1–L3、node ACK 全部填 demo mode 1 的值；`TX_PULSE_WIDTH_MAX` 預設 1 → 0 | `e195423` | **已建** | — | — | **疊在 01 上，不含 02／02a** —— 階梯回到 242/206/138/54/48。純數值複製，只動兩個 header。§2.1 原本說這些「已經一致」，那是 mode 0 的值。**兩顆都要燒**（G 在 node 端） |
 | 04 | `04-fbk-latency` | 底部兩階 latency 40/40 ms → demo 的 10/15 ms | — | 規劃 | — | — | 同樣是純數值複製，五個常數。**與總帳直接衝突**，見 §5 |
 | 05 | `05-saved-calib` | `RADIO_USE_SAVED_CALIB` false → true，兩個角色 | — | 規劃 | — | — | 一個 `-D`。直接對應量到的 rx_rej 失效模式 |
 | 06 | `06-data-power` | 資料連線四張功率表填 demo mode 1；node 資料 CCA 15 → 14 | — | 規劃 | — | — | 純數值複製。link margin 走資料連線，弱了會拖累階梯判斷 |
