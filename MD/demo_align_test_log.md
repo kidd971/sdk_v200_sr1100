@@ -583,3 +583,98 @@ bin 在 `d:/w_audio_demo_v140/bin_local/lock-headphone-bottom/`，含 MANIFEST�
 
 > 順帶：鎖階也會繞過 §2.2.4 的 Q 與 R —— `fallback_hold_handler()` 在
 > `fallback_state != FALLBACK_AUTO` 時直接 return。所以鎖頂階同時測掉了「凍結與釘底有沒有幫倒忙」。
+
+---
+
+## 6. 「把 demo 的 wps core 拿過來」可行性分析
+
+### 6.1 先講一個讓前面兩個選項都變次要的事實
+
+**兩棵樹都出貨了同一支 SDK 範例 `audio_unidirectional`**，檔名一模一樣
+（`audio_unidirectional_coord.c` / `_node.c`），v2.4.0 是 2645 行、v1.4.0 是 2355 行。
+而且 v1.4.0 的 SDK 自己就帶著 `audio-unidirectional-quasar` preset。
+
+所以有一個**零移植的 core 對 core 測試**：把原廠自己的單向範例在兩個 SDK 上各建一版，
+同一塊 Quasar EVK、把組態調成一樣，量距離。
+
+這把「應用程式」整個從比較裡拿掉。v1.4.0 的範例走得比 v2.4.0 的範例遠 →
+core 就被證實了，一個下午，不用寫任何一行程式。走得一樣遠 →
+差異回到我們的 app，而前面所有的對齊結論都要重新看。
+
+**這件事應該排在 6.2、6.3 之前做。** 它決定那兩個選項值不值得評估。
+
+### 6.2 方向 A：把 v1.4.0 的 core 搬進 W240
+
+**前提成立**：v2.4.0 的 core 只有 prebuilt `.a`（`core/wireless/prebuilt/`，七個變體），
+唯一的原始碼是 HAL facade；v1.4.0 的 core 是 51 個 `.c`、約 **35,110 行**全開源。
+
+**但這不是換 core，是換掉 app 底下的一切。** v2.4.0 把 `swc_node_t*` handle 整個拿掉、
+改成單例，所以幾乎每個呼叫的簽章都變了：
+
+```
+v240: swc_init(cfg, node_cfg, callback, err)        v140: swc_init(cfg, callback, err)
+v240: swc_connection_init(cfg, err)                 v140: swc_connection_init(node, cfg, err)
+v240: swc_setup(err)                                v140: swc_setup(node, err)
+```
+
+`puretone_unidirectional` 用到的 33 個 SWC API 裡：**只有 3 個簽章相同**
+（`swc_connection_get_payload_buffer`、`swc_connection_send`、`swc_get_status`），
+19 個簽章不同，11 個 v1.4.0 根本沒有（`swc_channel_list_init`、`swc_radio_module_calib`、
+`swc_connection_set_channels` / `_fallback_channels`、`swc_core_init`、三個 `swc_get_current_*` 等）。
+
+而且不只 app：
+
+| 元件 | 用到幾個 SWC API | 行數 |
+|---|---|---|
+| `module/spark_pairing` | 24 | 2,847 |
+| `core/audio` | 12 | 9,119 |
+| `app/common/at_cmd_core` | 5 | 1,861 |
+| `backend/.../wireless_core_backend` | **反方向的 46 個 `swc_hal_*`** | 410 |
+
+最後那一列是另一份合約：core 呼叫 BSP。**46 個裡有 22 個 v1.4.0 不存在** ——
+QSPI access mode、non-blocking transfer IRQ、begin/end transfer 拆分。所以無線 BSP 膠水層也要重寫。
+
+**淨結果**：要換掉 core、audio core、pairing、radio HAL —— app 底下的每一層。
+不是「借他們的 core」，是「把整個 SDK 降版、只留 app」，
+而 app 本身還要重寫成舊 API。約 12,000 行既有程式改寫 ＋ 35,000 行 core 搬進來
+＋ 一份少了一半符號的 HAL 合約。
+
+### 6.3 方向 B：把 W240 的 app 搬進 v1.4.0 那棵樹
+
+**成本低很多，而且風險完全不同。**
+
+`d:/w_audio_demo_v140/lib/sdk/` 不是只有 core —— 它是**一套完整的 SPARK SDK v1.4.0**：
+`app / backend / bsp / core / driver / library / middleware / module / third-party / toolchain`，
+外加自己的 `CMakePresets.json`。**而且它已經在這塊硬體上跑起來了** ——
+`Quasar-R1` 建得出 dongle/headset 並實機出聲。
+
+所以 core、HAL、BSP、driver、pairing、audio core **全部免費，而且已經驗證過**。
+
+要搬的（約 10,600 行）：
+
+| | 行數 |
+|---|---|
+| `puretone_unidirectional`（含 config、facade） | 6,377 |
+| `at_cmd_core` | 1,861 |
+| backend 膠水層 | 1,336 |
+| `at_module` | 560 |
+| `link_data` ＋ `reconnect_store` | 473 |
+
+要改寫的：33 個 SWC 呼叫（存活 3 個）、34 個 SAC 呼叫
+（20 個相同、8 個簽章不同、3 個真的缺 —— `sac_fallback_set_current_mode` /
+`_get_current_mode` / `_mode_set_active_state`，v1.4.0 有對應功能但名字不同）。
+而 `lib/sdk/app/example/audio_unidirectional` 就是現成的骨架，已經接好 v1.4.0 的 API。
+
+**大約是方向 A 的三分之一，而且 app 底下什麼都不動。**
+
+### 6.4 建議順序
+
+1. **6.1 的 core 對 core 測試。** 零移植，一個下午，而且它決定後面兩項值不值得做。
+2. 若證實是 core → **走 B，不要走 A**。
+3. **不論結果如何都要找 SPARK。** 他們手上有 v2.4.0 的原始碼，
+   同一顆 SR1120、同樣 20.48 MHz ＋ ISI 2 ＋ 相同發射功率，接收餘裕少 4–6 dB
+   是他們的 bug，不是一萬行移植能解決的問題。
+
+> **一個不是工程量的限制。** 出貨在 v1.4.0 上等於放棄 v2.4.0 的所有修正
+> （程式碼註解裡提到的 TDMA re-sync fix 等）以及原廠往後的支援。
+> 這是產品決定，不是只有工時。
