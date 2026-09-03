@@ -774,7 +774,34 @@ SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE,
   所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
   所以**放在前面反而會被清掉**。
 
-#### 更正：紫燈**不是**「初始化完成」，是「初始化開始」
+#### 根因：`presets` 陣列變成必填，而範例沒跟上
+
+插樁後板子回報 **`SWC core init failed, err 3`**。
+v1.4.0 的 `swc_error_t` 是從 `SWC_ERR_NONE = 0` 開始的純序數，所以 3 ＝ **`SWC_ERR_NULL_PTR`**，
+來源是 `swc_connection_set_fallback_cfg()`：
+
+```c
+CHECK_ERROR(cfg->presets == NULL, err, SWC_ERR_NULL_PTR, return);
+```
+
+範例填了 `.enabled`、`.fallback_mode_count`、`.thresholds`、`.cca_try_count`，
+**就是沒填 `.presets`**。這個欄位在範例最後一次更新之後才變成必填 ——
+跟 audio core 那些呼叫是同一種脫節，只是這個發生在**無線層**，
+所以這支範例在它旁邊那顆 core 上從來就連不起來。
+
+> **卡住這件事的偏偏就是 `presets[]`，值得停一下。**
+> 那正是讓 SPARK audio demo 底兩階跑 `SWC_ISI_MITIG_2` 的陣列，
+> 也是 v2.4.0 從這個結構裡**刪掉**的欄位 —— §2.2.3 項目 P，新版 API 唯一表達不出來的那一格。
+
+修法是給一個單元素陣列 `{0}`，也就是 base PHY preset：
+preset 0 ＝ 連線的 modulation ＋ FEC ＋ `node_cfg.isi_mitig`，而**兩邊範例都沒設 `isi_mitig`**，
+所以兩邊都是 ISI 等級 0。
+
+**這裡填 0 而不是 1 才是對的**：v2.4.0 根本沒有 `presets[]`，
+它的 fallback 階只能跑 base PHY，兩邊對齊才能讓 wireless core 成為唯一變數。
+填 `{1}` 是「demo 式」的實驗臂，屬於另一個實驗。
+
+#### 之前的症狀，以及為什麼看起來像三個故障
 
 我先前說紫燈代表 `app_init()` 跑完了 —— **那是錯的**。看配對成功那段的順序：
 
