@@ -1350,3 +1350,48 @@ FEC 1.50 → 1.25，在這塊板、這個房間、同一條路線：**5 m → 3 
 `FALLBACK_PIN_SHRINK_PAYLOAD=0`，所以仍然預留 242 B 而第四階只送 48 B。撐爆的表現會是**可聽的破音**
 而不是 init 報錯（跟 ISI level 3 同一個形狀）。真的破音，下一組就是同比率配
 `FALLBACK_PIN_SHRINK_PAYLOAD=1`。
+
+---
+
+## 12. demo 跑的是 1.25，不是 1.50 —— 以及 fec150 起不來
+
+### 12.1 查證：8 米那顆用的是弱編碼
+
+問題是「v140 是不是跑 1.50，改成 1.25 會不會掉到 5 m」。**沒得做，它本來就是 1.25。**
+
+逐層確認過：
+
+- demo 的音訊連線確實走 `wireless_common_init_connection()`，該函式呼叫
+  `swc_connection_set_fec_ratio(connection, network.fec_ratio, err)`
+- `app_mode.c` 四個 mode 全部 `.fec_ratio = SWC_FEC_1_2_5_0`（1568 / 2173 / 2972 / 3576 行）
+- v1.4.0 的 `swc_fec_ratio_t` 列舉順序與 v2.4.0 逐項相同，同名同義
+- v1.4.0 的預設值註記也一樣：`Default SWC_FEC_1_5_0_0` / `Default SWC_MOD_IOOK`
+
+**所以 8 米那顆跑的是比較弱的那一級。** 這不推翻 §11.3，但把它收窄：FEC 是真的旋鈕
+（範例 1.50 → 1.25 掉了兩米），但**它不是 demo 拿到 8 m 的原因**。對 w240 仍然值得拿，
+拿到的是餘裕，不是那三米。
+
+順帶：demo 若把自己拉到 1.50 應該還能更遠。沒必要測，但那個方向是通的。
+
+### 12.2 `arm-lock24k-phy-fec150` 起不來
+
+manifest 裡預期過的失敗：1.50 的冗餘讓空中訊框變長，而那顆仍預留頂階的 **242 B**
+（`FALLBACK_PIN_SHRINK_PAYLOAD=0`），前導碼在 250 µs timeslot 裡擠不下。預留量跟著連線的
+`max_payload_size` 走，不是跟著釘住那階實際送的 48 B。
+
+**症狀還沒回報**，兩種形狀要分開：init 就報錯（紅燈／CDC 有 err）是訊框裝不下，
+連得上但破音是勉強擠下去了。
+
+### 12.3 兩條繞路
+
+| arm | FEC | 預留 | sha256 (coord / node) |
+|---|---|---|---|
+| `arm-lock24k-phy-fec150-shrink` | 1.50 | **206 B** | `c21c3dcd…` / `47096152…` |
+| `arm-lock24k-phy-fec1375` | **1.375** | 242 B | `f0dae914…` / `62174e5b…` |
+
+- **shrink** 把預留從 242 降到 206（`MAIN_CHANNEL_FBK_1_PAYLOAD_SIZE`），把 slot 還給前導碼。
+  206 是階梯註冊的門檻允許的最小值 —— 再低會是 `SWC_ERR_PAYLOAD_TOO_BIG`（§7.4 踩過）。
+- **fec1375** 只上一級而不是兩級，訊框比 1.50 短，預留維持 242 不動，對
+  `arm-lock24k-phy` 是單變數。1.50 根本擠不進去時這條還在。
+
+兩顆都要兩個角色一起燒。

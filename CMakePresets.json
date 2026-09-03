@@ -972,6 +972,42 @@
             }
         },
         {
+            "name": "unidir-u5a5-lock24k-phy-fec150-shrink",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "The 1.50 FEC arm with the connection's payload reservation shrunk from the top rung's 242 B to the second rung's 206 B, which is the smallest the ladder's registered thresholds allow. Higher FEC lengthens the on-air frame and the preamble has to fit what is left of the 250 us timeslot; that budget follows max_payload_size rather than the 48 B the pinned rung actually sends, so this returns most of it. Build this when the unshrunk 1.50 arm will not run.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "1",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "MAIN_CHANNEL_AUDIO_FEC_RATIO": "SWC_FEC_1_5_0_0"
+            }
+        },
+        {
+            "name": "unidir-u5a5-lock24k-phy-fec1375",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "One step of FEC instead of two: ratio 1.375 rather than 1.50, with the payload reservation left at the top rung's 242 B exactly as arm-lock24k-phy has it. A smaller frame than the 1.50 arm and a single variable against the build that measured 5 m, so it is the hedge for the case where 1.50 cannot fit the timeslot at all.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "MAIN_CHANNEL_AUDIO_FEC_RATIO": "SWC_FEC_1_3_7_5"
+            }
+        },
+        {
             "name": "unidir-u5a5-lock24k",
             "inherits": [
                 "base",
