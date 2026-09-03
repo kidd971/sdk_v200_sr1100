@@ -89,6 +89,16 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(RADIO_TAG="r${SWC_SINGLE_RADIO_ID}")
     endif()
 
+    # Which radio interface this binary drives, for the boot banner. A SPI build and a QSPI
+    # build are indistinguishable once flashed, and the QSPI one has never run anywhere, so
+    # its first symptom will be ambiguous by default: "the QSPI firmware is silent" and "the
+    # SPI firmware got flashed by mistake" look identical from the far end of a USB cable.
+    if (RADIO_INTERFACE_QSPI)
+        add_compile_definitions(IFACE_TAG="qspi")
+    else()
+        add_compile_definitions(IFACE_TAG="spi")
+    endif()
+
     if (DEFINED I2S_MASTER_MODE)
         add_compile_definitions(I2S_MASTER_MODE=${I2S_MASTER_MODE})
     endif()

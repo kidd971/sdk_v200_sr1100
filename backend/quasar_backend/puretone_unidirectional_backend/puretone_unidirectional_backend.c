@@ -13,6 +13,7 @@
 #include "quasar.h"
 #include "quasar_it.h" /* dual-radio HW counters + HardFault snapshot (u535 & u5a5) */
 #include "sac_cfg.h"
+#include "swc_hal_facade.h" /* radio interface self-check: raw IOCONFIG read */
 #include "tusb.h"  /* CONSOLE_ON_CDC: tud_cdc_* for the console */
 #include <string.h>
 
@@ -863,4 +864,43 @@ void facade_uwb_shutdown(void)
      * not use is harmless. */
     quasar_radio_1_set_shutdown_pin();
     quasar_radio_2_set_shutdown_pin();
+}
+
+
+/*! Radio register holding the hard disables and the IO configuration. 16 bits wide. */
+#define RADIO_REG_IOCONFIG      0x01
+/*! Bits [11:10] of RADIO_REG_IOCONFIG select how many data lines the radio drives. */
+#define RADIO_IOCONFIG_LINES_POS  10
+#define RADIO_IOCONFIG_LINES_MASK 0x3
+/*! Value of those bits once the radio has been switched to four-line QSPI. */
+#define RADIO_IOCONFIG_LINES_QSPI 0x2
+
+uint16_t facade_radio_read_ioconfig(void)
+{
+    uint16_t value = 0;
+
+#if RADIO_QSPI_ENABLED
+    /* Half duplex: the command goes in the address phase and the two data bytes come back
+     * clean, so there is no leading byte to discard. */
+    swc_hal_radio_1_begin_transfer();
+    swc_hal_radio_1_transfer_half_duplex_rx_blocking(RADIO_REG_IOCONFIG, (uint8_t *)&value, sizeof(value));
+    swc_hal_radio_1_end_transfer();
+#else
+    /* Full duplex: the command and the data share one stream, and rx[0] is whatever was on
+     * MISO while the command went out on MOSI. It is not data. */
+    uint8_t tx[3] = {RADIO_REG_IOCONFIG, 0, 0};
+    uint8_t rx[3] = {0, 0, 0};
+
+    swc_hal_radio_1_begin_transfer();
+    swc_hal_radio_1_transfer_full_duplex_blocking(tx, rx, sizeof(tx));
+    swc_hal_radio_1_end_transfer();
+    value = (uint16_t)(rx[1] | (rx[2] << 8));
+#endif
+
+    return value;
+}
+
+bool facade_radio_ioconfig_is_qspi(uint16_t ioconfig)
+{
+    return ((ioconfig >> RADIO_IOCONFIG_LINES_POS) & RADIO_IOCONFIG_LINES_MASK) == RADIO_IOCONFIG_LINES_QSPI;
 }

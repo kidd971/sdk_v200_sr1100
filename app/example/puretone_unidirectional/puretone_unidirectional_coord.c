@@ -411,9 +411,9 @@ int main(void)
      * silence, which looks like something else entirely.
      */
     {
-        char banner[112];
+        char banner[128];
 
-        snprintf(banner, sizeof(banner), "\r\n[BOOT] puretone_unidirectional coordinator " BOARD_NAME " " RADIO_TAG " " FW_VERSION_STRING " "
+        snprintf(banner, sizeof(banner), "\r\n[BOOT] puretone_unidirectional coordinator " BOARD_NAME " " RADIO_TAG " " IFACE_TAG " " FW_VERSION_STRING " "
                                          __DATE__ " " __TIME__ "\r\n");
         facade_print_string(banner);
     }
@@ -836,6 +836,29 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
     /* Wireless Core setup. */
     swc_setup(swc_err);
     ASSERT_SWC_STATUS(*swc_err);
+
+    /* Interface self-check, once and at a moment when nothing else is on the bus.
+     *
+     * Which interface the MCU drives is fixed at compile time, but the radio only enters
+     * four-line mode when the wireless core writes its IOCONFIG register during init. Nothing
+     * checks that the two agree, and a disagreement does not raise an error -- it just stops
+     * carrying traffic, which looks exactly like a dead antenna or a bad pairing. Reading the
+     * register back is the only way to tell those apart without a scope on pins that are not
+     * brought out on every board.
+     *
+     * Here rather than earlier: before swc_setup() the wireless core has not configured the
+     * radio yet, so the answer would always be "one line" and would mean nothing. Here rather
+     * than later: swc_connect() has not run, so this is the last point at which a raw transfer
+     * cannot collide with the core's own.
+     */
+    {
+        uint16_t ioconfig = facade_radio_read_ioconfig();
+        char line[96];
+
+        snprintf(line, sizeof(line), "[IFACE] built " IFACE_TAG ", radio IOCONFIG=0x%04X -> %s\r\n",
+                 ioconfig, facade_radio_ioconfig_is_qspi(ioconfig) ? "4 lines (qspi)" : "1 line (spi)");
+        facade_print_string(line);
+    }
 }
 
 /** @brief Callback function when a previously sent audio frame has been ACK'd.

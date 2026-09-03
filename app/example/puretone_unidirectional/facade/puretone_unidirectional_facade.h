@@ -278,6 +278,27 @@ bool facade_get_multi_radio_timer_regs(uint32_t *cr1, uint32_t *arr, uint32_t *c
  */
 bool facade_get_hardfault_snapshot(uint32_t *cfsr, uint32_t *hfsr, uint32_t *pc, uint32_t *lr);
 
+/** @brief Read the radio's IOCONFIG register, which says how many data lines it is driving.
+ *
+ *  The interface is a compile-time choice on the MCU side, but the radio only enters four-line
+ *  mode when the wireless core writes this register during its own init. The two halves can
+ *  therefore disagree, and when they do the symptom is silence rather than an error. Reading
+ *  the register back is the only way to see which of them is true from software.
+ *
+ *  Call once the wireless core has been set up and before it starts transacting.
+ *
+ *  @return Raw 16-bit register value. Bits [11:10] carry the line count.
+ */
+uint16_t facade_radio_read_ioconfig(void);
+
+/** @brief Decode whether an IOCONFIG value says the radio is in four-line QSPI mode.
+ *
+ *  @param[in] ioconfig  Value from facade_radio_read_ioconfig().
+ *  @retval true   Radio is driving four lines.
+ *  @retval false  Radio is driving one line.
+ */
+bool facade_radio_ioconfig_is_qspi(uint16_t ioconfig);
+
 #ifdef __cplusplus
 }
 #endif
