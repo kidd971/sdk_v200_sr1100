@@ -1346,10 +1346,19 @@ static void app_audio_core_init(void)
      * CCA against 10 -- because the 3<->4 boundary swaps resamplers and each crossing costs a
      * cold-FIR pop, so oscillating across it is worse than sitting on the lower rung a while. */
     mode_cfg = sac_fallback_mode_get_defaults();
+#if FBK4_THRESHOLDS_DEMO
+    /* demo mode 1 rung 4 -- see FBK4_THRESHOLDS_DEMO in sac_cfg.h. It sets three fields and
+     * leaves cca_good_fail_count_threshold_perc at the library default, so this branch does
+     * too; that omission is part of the configuration being copied. */
+    mode_cfg.cca_good_time_sec = 10;
+    mode_cfg.link_margin_threshold = 40;
+    mode_cfg.link_margin_good_time_sec = 2;
+#else
     mode_cfg.cca_good_fail_count_threshold_perc = 60;
     mode_cfg.cca_good_time_sec = 15;
     mode_cfg.link_margin_threshold = 30;
     mode_cfg.link_margin_good_time_sec = 3;
+#endif
     mode_cfg.sample_count = MAIN_CHANNEL_FBK_4_SAMPLE_COUNT;
     mode_index = sac_fallback_add_mode(&sac_fallback_instance, "24kHz ADPCM", mode_cfg, &sac_status);
     ASSERT_SAC_STATUS(sac_status);

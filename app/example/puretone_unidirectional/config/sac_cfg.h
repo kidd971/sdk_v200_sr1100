@@ -22,7 +22,12 @@
 /* Maximum Latency. */
 /* Caps every per-mode latency below, because the consumer endpoint queue is sized from it --
  * a mode asking for more than this wants a target the queue cannot physically hold. */
+/* Overridable together with the five per-mode values below: the cap and the values it caps have
+ * to move as a set, or a mode asks for more than the consumer queue was sized to hold. The
+ * demo's mode 1 runs 15 ms here. */
+#ifndef MAIN_CHANNEL_MAX_LATENCY_MS
 #define MAIN_CHANNEL_MAX_LATENCY_MS 40
+#endif
 /* Fallback modes Latency.
  *
  * Buffer depth is how long an outage the rung can ride out, and it is a different resource from
@@ -33,10 +38,20 @@
  * Only the bottom two widen. The cost -- 40 ms of audio delay -- is paid on the rung the link has
  * fallen to, never during normal playback, which is why modes 0-2 stay where they are. SPARK's
  * own ladder widens the same way on the way down. */
+/* All five are overridable so the demo's ladder (4 / 6 / 8 / 10 / 15 ms) can be copied as a set.
+ * Copying only the bottom rung's would leave rung 3 asking for 40 ms against a 15 ms cap. */
+#ifndef MAIN_CHANNEL_FBK_0_LATENCY_MS
 #define MAIN_CHANNEL_FBK_0_LATENCY_MS 5
+#endif
+#ifndef MAIN_CHANNEL_FBK_1_LATENCY_MS
 #define MAIN_CHANNEL_FBK_1_LATENCY_MS 7
+#endif
+#ifndef MAIN_CHANNEL_FBK_2_LATENCY_MS
 #define MAIN_CHANNEL_FBK_2_LATENCY_MS 10
+#endif
+#ifndef MAIN_CHANNEL_FBK_3_LATENCY_MS
 #define MAIN_CHANNEL_FBK_3_LATENCY_MS 40
+#endif
 /* Overridable so the demo's value (15 ms) can be tried without touching the shipped one.
  * demo mode 1 runs 4 / 6 / 8 / 10 / 15 across the five rungs; this is the last of those. */
 #ifndef MAIN_CHANNEL_FBK_4_LATENCY_MS
@@ -279,6 +294,20 @@
  */
 #ifndef MAIN_CHANNEL_I2S_PRODUCER_BUFFERING
 #define MAIN_CHANNEL_I2S_PRODUCER_BUFFERING 0
+#endif
+
+/** @brief Use the demo's mode 1 thresholds for rung 4's entry and recovery.
+ *
+ *  Ledger item M. Note what the demo does NOT set: it leaves
+ *  cca_good_fail_count_threshold_perc at sac_fallback_mode_get_defaults() on this rung, where
+ *  this application sets 60. Copying the three values it does set while leaving the fourth in
+ *  place would not be copying its configuration, so the switch skips that line entirely.
+ *
+ *  Dead while the ladder is pinned -- manual mode never evaluates entry or recovery -- so this
+ *  only matters to a build that is measured free-running.
+ */
+#ifndef FBK4_THRESHOLDS_DEMO
+#define FBK4_THRESHOLDS_DEMO 0
 #endif
 
 #ifndef FALLBACK_PIN_MODE

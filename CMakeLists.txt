@@ -218,6 +218,18 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(DATA_TX_PERIOD_MS=${DATA_TX_PERIOD_MS})
     endif()
 
+    foreach(_lat MAIN_CHANNEL_MAX_LATENCY_MS MAIN_CHANNEL_FBK_0_LATENCY_MS
+                 MAIN_CHANNEL_FBK_1_LATENCY_MS MAIN_CHANNEL_FBK_2_LATENCY_MS
+                 MAIN_CHANNEL_FBK_3_LATENCY_MS)
+        if (DEFINED ${_lat})
+            add_compile_definitions(${_lat}=${${_lat}})
+        endif()
+    endforeach()
+
+    if (DEFINED FBK4_THRESHOLDS_DEMO)
+        add_compile_definitions(FBK4_THRESHOLDS_DEMO=${FBK4_THRESHOLDS_DEMO})
+    endif()
+
     if (DEFINED MAIN_CHANNEL_FBK_4_LATENCY_MS)
         add_compile_definitions(MAIN_CHANNEL_FBK_4_LATENCY_MS=${MAIN_CHANNEL_FBK_4_LATENCY_MS})
     endif()
