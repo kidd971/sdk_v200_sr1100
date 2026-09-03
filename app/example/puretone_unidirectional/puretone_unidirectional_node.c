@@ -1730,8 +1730,35 @@ static void print_diagnostics(void)
         facade_print_string(line);
     }
 
-}
+    /* What the MAC actually ended up running, printed once.
+     *
+     * Every ISI and chip-rate discussion in MD/demo_align_test_log.md has so far been conducted
+     * from what the build was told to do. These three getters report what the core decided,
+     * and v2.4.0 exposes them while nothing in this tree had ever called them.
+     *
+     * The PHY mode is the one worth watching. swc_phy_mode_t combines chip rate with ISI level,
+     * and its own header says SWC_CHIP_RATE_20_48_ISI_2 is "20.48 MHz with ISI mitigation on
+     * preamble and payload (10.24 MHz effective)" -- halving the effective chip rate is energy
+     * per chip doubled, which is worth about 3 dB. Whether setting node_cfg.isi_mitig already
+     * puts the link there, or whether that needs dynamic_phy_mode_enabled and swc_set_phy_mode(),
+     * is not answerable from the headers. It is answerable from this line.
+     */
+    {
+        static bool printed;
 
+        if (!printed) {
+            swc_error_t e1 = SWC_ERR_NONE, e2 = SWC_ERR_NONE, e3 = SWC_ERR_NONE;
+            swc_chip_rate_t cr = swc_get_current_chip_rate(&e1);
+            swc_isi_mitig_t isi = swc_get_current_isi_mitig(&e2);
+            swc_phy_mode_t pm = swc_get_current_phy_mode(&e3);
+
+            snprintf(line, sizeof(line), "[PHY] chip_rate=%d isi=%d phy_mode=%d (err %d/%d/%d)\r\n",
+                     (int)cr, (int)isi, (int)pm, (int)e1, (int)e2, (int)e3);
+            facade_print_string(line);
+            printed = true;
+        }
+    }
+}
 /** @brief Callback sends the button state and link margin at the DATA_TX_PERIOD_MS interval.
  */
 static void data_callback(void)
