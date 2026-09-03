@@ -158,8 +158,8 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(NODE_ISI_MITIG=${NODE_ISI_MITIG})
     endif()
 
-    if (DEFINED MAIN_CHANNEL_AUDIO_FEC_RATIO)
-        add_compile_definitions(MAIN_CHANNEL_AUDIO_FEC_RATIO=${MAIN_CHANNEL_AUDIO_FEC_RATIO})
+    if (DEFINED CONN_FEC_RATIO)
+        add_compile_definitions(CONN_FEC_RATIO=${CONN_FEC_RATIO})
     endif()
 
     if (DEFINED MAIN_CHANNEL_SWC_CCA_AUDIO_TRY_COUNT)

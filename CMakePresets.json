@@ -950,7 +950,7 @@
                 "FALLBACK_PIN_MODE": "4",
                 "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
-                "MAIN_CHANNEL_AUDIO_FEC_RATIO": "SWC_FEC_1_5_0_0"
+                "CONN_FEC_RATIO": "SWC_FEC_1_5_0_0"
             }
         },
         {
@@ -968,7 +968,7 @@
                 "FALLBACK_PIN_MODE": "4",
                 "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
-                "MAIN_CHANNEL_AUDIO_FEC_RATIO": "SWC_FEC_1_8_7_5"
+                "CONN_FEC_RATIO": "SWC_FEC_1_8_7_5"
             }
         },
         {
@@ -986,7 +986,7 @@
                 "FALLBACK_PIN_MODE": "4",
                 "FALLBACK_PIN_SHRINK_PAYLOAD": "1",
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
-                "MAIN_CHANNEL_AUDIO_FEC_RATIO": "SWC_FEC_1_5_0_0"
+                "CONN_FEC_RATIO": "SWC_FEC_1_5_0_0"
             }
         },
         {
@@ -1004,7 +1004,7 @@
                 "FALLBACK_PIN_MODE": "4",
                 "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
-                "MAIN_CHANNEL_AUDIO_FEC_RATIO": "SWC_FEC_1_3_7_5"
+                "CONN_FEC_RATIO": "SWC_FEC_1_3_7_5"
             }
         },
         {

@@ -78,7 +78,7 @@
 #define NODE_ISI_MITIG SWC_ISI_MITIG_1
 #endif
 
-/* Forward error correction ratio for the AUDIO connection, both roles.
+/* Forward error correction ratio for every connection, both roles.
  *
  * 2026-09-03. This application has always passed SWC_FEC_1_2_5_0 -- ratio 1.25 -- to
  * swc_connection_set_fec_ratio() on every connection, inherited from the SDK example it was
@@ -108,11 +108,17 @@
  * expect there is audible corruption rather than an error at init -- the same shape ISI level 3
  * produced.
  *
- * Applies to the audio connection only. The data connection carries the link-margin reports and
- * keeps its own value, so this stays one variable.
+ * Applies to EVERY connection on both roles, and it has to. The first version of this knob moved
+ * the audio connection alone, to keep the arm to one variable; that build failed at init with
+ * SWC_ERR_NON_MATCHING_SAME_TIMESLOT_CONN_FIELD, error -44. The audio and data connections share
+ * the same timeslots -- both are handed the role's whole timeslot array -- and the core requires
+ * connections sharing a slot to agree on the frame fields, FEC among them. The SPARK audio demo
+ * never meets this because it applies network.fec_ratio to every connection it builds, through
+ * wireless_common_init_connection(). So "audio only" is not available here, and the data
+ * connection moves with it.
  */
-#ifndef MAIN_CHANNEL_AUDIO_FEC_RATIO
-#define MAIN_CHANNEL_AUDIO_FEC_RATIO SWC_FEC_1_2_5_0
+#ifndef CONN_FEC_RATIO
+#define CONN_FEC_RATIO SWC_FEC_1_2_5_0
 #endif
 
 /* Specifies the schedule configuration. */
