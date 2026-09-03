@@ -829,6 +829,16 @@
             }
         },
         {
+            "name": "unidir-u5a5-lock24k-phy-shrink",
+            "inherits": [
+                "unidir-u5a5-lock24k-phy"
+            ],
+            "description": "As unidir-u5a5-lock24k-phy but with FALLBACK_PIN_SHRINK_PAYLOAD=1, so the audio connection reserves the pinned rung's 48 B instead of the top rung's 242 B. One variable against that arm. The preamble is sized from the reservation and ISI 2 lengthens it, so 242 B may be sitting at the edge of the 250 us slot -- which would explain both the 6.7% rejection rate and the shorter range at once.",
+            "cacheVariables": {
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "1"
+            }
+        },
+        {
             "name": "unidir-u5a5-lock24k-phy",
             "inherits": [
                 "base",
