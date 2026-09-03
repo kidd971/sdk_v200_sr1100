@@ -10,19 +10,27 @@
 #define SWC_CFG_COORD_H_
 
 /* CONSTANTS ******************************************************************/
-/* Sets the output power configuration for transmitting audio data. */
+/* Sets the output power configuration for transmitting audio data -- the top rung, mode 0.
+ *
+ * 2026-09-03: the demo's mode 1, replacing width 1/1/1/1 gain 5/5/4/2. That old pair is the demo's
+ * mode 0 -- Headset 24-bit, a bidirectional mode on a 9-slot schedule -- and the alignment ledger
+ * had it filed under "already matching" on the strength of a reading taken before the comparand
+ * was corrected to mode 1. It never matched mode 1.
+ *
+ * Bands 1 and 2 gain 5 -> 4, one step louder, since the field runs 0 (max, 0 dB) to 3 (min).
+ * Band 3 is unchanged. Band 4 widens 1 -> 2 at the same gain. */
 #define TX_AUDIO_PULSE_WIDTH \
     {                        \
         1,                   \
         1,                   \
         1,                   \
-        1,                   \
+        2,                   \
     }
 
 #define TX_AUDIO_PULSE_GAIN \
     {                       \
-        5,                  \
-        5,                  \
+        4,                  \
+        4,                  \
         4,                  \
         2,                  \
     }
@@ -81,13 +89,17 @@
 /* Level 4 output power -- the 24 kHz rung's.
  *
  * Now defaults to what SPARK's own audio demo runs at its bottom rung: pulse width 6 across all
- * four bands at gain 1/1/1/0. Levels 1 to 3 of this table were already identical to theirs, value
- * for value; level 4 was the one entry with no counterpart, because it was filled in by copying
- * level 3 when the 24 kHz rung was added. Copying the reference removes the last place this table
- * diverges from a configuration that is known to work on this hardware.
+ * four bands at gain 1/1/1/0. Level 4 was the one entry with no counterpart, because it was filled
+ * in by copying level 3 when the 24 kHz rung was added. Copying the reference removes the last
+ * place this table diverges from a configuration that is known to work on this hardware.
  *
- * The node's audio ACK power needed no such change -- it is already width 5 gain 1 on every band,
- * which is exactly the demo's ack_power for this mode.
+ * 2026-09-03: this is the one rung where the demo's mode 0 and mode 1 agree, so correcting the
+ * comparand to mode 1 left the value here alone. Levels 1 to 3, which this comment used to claim
+ * were "already identical", were mode 0's and have been replaced -- see the fallback tables below.
+ *
+ * The node's audio ACK power is NOT covered by this switch and did need a change of its own:
+ * mode 1 asks for width 5 gain 0, against the width 5 gain 1 this application shipped -- and
+ * against the width 7 that TX_PULSE_WIDTH_MAX was forcing. See swc_cfg_node.h.
  *
  * Note the gain field runs backwards: swc_api.h defines 0 as maximum amplitude (0 dB) and 3 as
  * minimum (-1.8 dB), so smaller is louder. That is why the demo's level 4 is not uniformly louder
@@ -148,26 +160,31 @@
 
 /** @brief Widen level 4 -- the 24 kHz rung -- to the maximum pulse width on all four bands.
  *
- *  Level 4 ONLY. Levels 1 to 3 keep the table they share with SPARK's audio demo, so the
- *  ladder still steps power up as it degrades; this raises the top of that ramp rather than
- *  flattening it. That distinction is the point: a good link does not need the energy, and
+ *  2026-09-03: DEFAULT IS NOW 0, off. It was 1.
+ *
+ *  The demo-alignment series (MD/demo_align_test_log.md) fills every power cell with the demo's
+ *  mode 1 value, including the cells that come down. This switch is a raise, and while it is on,
+ *  two cells can never hold the demo's value: level 4's width sits at 7 against the demo's 6, and
+ *  -- through the twin of this switch in swc_cfg_node.h -- the node's audio ACK sits at 7 against
+ *  the demo's 5. A configuration that is aligned everywhere except where it is louder is not an
+ *  aligned configuration, and a difference measured against it cannot be attributed.
+ *
+ *  Turning it off costs little on the evidence: FBK4_TX_POWER_REF=2 is strictly louder than this
+ *  switch -- width 7 AND gain 0 on every band -- and moved the drop-out distance not at all, over
+ *  two runs, locked to mode 4 and free-running. If the distance regresses when this goes to 0,
+ *  that arm's result is what needs re-examining rather than this line.
+ *
+ *  What it does when set to 1, unchanged: widens level 4 ONLY, to width 7 on all four bands,
+ *  leaving the level-4 gains exactly as FBK4_TX_POWER_REF left them. Levels 1 to 3 are never
+ *  touched by it. That distinction is why it existed: a good link does not need the energy, and
  *  energy it does not need goes into near-field reflections, which is the condition the ISI
- *  mitigation work exists to survive. The bottom rung is where the link is already in
- *  trouble and near-field multipath is the least of it.
+ *  mitigation work exists to survive -- so the raise was confined to the rung where the link is
+ *  already in trouble and near-field multipath is the least of it.
  *
- *  Widens ONLY. The level-4 gains stay exactly as FBK4_TX_POWER_REF left them -- 1/1/1/0 at
- *  the default -- which is what separates this from FBK4_TX_POWER_REF=2, the lab arm that
- *  takes width to 7 AND gain to 0 on every band.
- *
- *  A product decision, not a measurement. FBK4_TX_POWER_REF=2 is strictly louder than this
- *  and moved the drop-out distance not at all, over two runs, locked to mode 4 and
- *  free-running. Nothing here is expected to change that number; if it does, that arm's
- *  result is what needs re-examining.
- *
- *  Set TX_PULSE_WIDTH_MAX to 0 to restore the widths FBK4_TX_POWER_REF selected.
+ *  Set TX_PULSE_WIDTH_MAX to 1 to put it back; the node header's copy has to move with it.
  */
 #ifndef TX_PULSE_WIDTH_MAX
-#define TX_PULSE_WIDTH_MAX 1
+#define TX_PULSE_WIDTH_MAX 0
 #endif
 
 #if TX_PULSE_WIDTH_MAX
@@ -182,68 +199,90 @@
 #endif
 
 /* Sets the offsets for output power configuration in fallback mode. One entry per SWC fallback
- * level, so each list carries SWC_FALLBACK_MODE_COUNT values. Levels 1 to 3 are identical to
- * SPARK's own audio demo; level 4 comes from the switch above. */
+ * level, so each list carries SWC_FALLBACK_MODE_COUNT values.
+ *
+ * 2026-09-03: levels 1 to 3 are now the demo's MODE 1 -- Headphone 24-bit, the single-directional
+ * mode this application actually corresponds to. They used to be the demo's mode 0, which is
+ * bidirectional and runs a 9-slot schedule; matching it value for value was how the ladder came
+ * to look aligned when it was not. Level 4 still comes from the switch above, and mode 0 and
+ * mode 1 agree there, so that rung is the same either way.
+ *
+ * Read down a column for one level across the four bands:
+ *
+ *   level 1   3/5 · 3/5 · 3/4 · 3/2      was  2/5 · 2/5 · 2/4 · 2/3
+ *   level 2   5/5 · 5/5 · 5/4 · 5/2      was  3/4 · 3/4 · 3/3 · 4/3
+ *   level 3   6/2 · 6/2 · 6/1 · 6/0      was  3/1 · 3/1 · 4/0 · 5/0
+ *
+ * The middle of the ladder is where the two tables diverge most: the demo takes level 2 to width 5
+ * and level 3 to width 6, while this table was still at 3 to 5. It ramps power up earlier and
+ * harder as the link degrades, which is the shape a range problem has.
+ *
+ * Note the gains do NOT all follow the widths up. Bands 1 to 3 at levels 2 and 3 are one step
+ * QUIETER here than what they replace -- gain 4 -> 5, 1 -> 2, 0 -> 1 -- because the demo buys its
+ * margin with pulse width rather than amplitude on those rungs. Those cells were copied down
+ * anyway, per the ledger's rule: taking only the increases produces a configuration that is
+ * louder than the demo rather than equal to it, and then no measured difference can be
+ * attributed. */
 #define TX_AUDIO_FB_BAND_1_PULSE_WIDTH \
     {                                  \
-        2,                             \
         3,                             \
-        3,                             \
+        5,                             \
+        6,                             \
         TX_AUDIO_FB_L4_WIDTH_B1,\
     }
 
 #define TX_AUDIO_FB_BAND_1_PULSE_GAIN \
     {                                  \
         5,                             \
-        4,                             \
-        1,                             \
+        5,                             \
+        2,                             \
         TX_AUDIO_FB_L4_GAIN_B1,\
     }
 
 #define TX_AUDIO_FB_BAND_2_PULSE_WIDTH \
     {                                  \
-        2,                             \
         3,                             \
-        3,                             \
+        5,                             \
+        6,                             \
         TX_AUDIO_FB_L4_WIDTH_B2,\
     }
 
 #define TX_AUDIO_FB_BAND_2_PULSE_GAIN \
     {                                  \
         5,                             \
-        4,                             \
-        1,                             \
+        5,                             \
+        2,                             \
         TX_AUDIO_FB_L4_GAIN_B2,\
     }
 
 #define TX_AUDIO_FB_BAND_3_PULSE_WIDTH \
     {                                  \
-        2,                             \
         3,                             \
-        4,                             \
+        5,                             \
+        6,                             \
         TX_AUDIO_FB_L4_WIDTH_B3,\
     }
 
 #define TX_AUDIO_FB_BAND_3_PULSE_GAIN \
     {                                  \
         4,                             \
-        3,                             \
-        0,                             \
+        4,                             \
+        1,                             \
         TX_AUDIO_FB_L4_GAIN_B3,\
     }
 
 #define TX_AUDIO_FB_BAND_4_PULSE_WIDTH \
     {                                  \
-        2,                             \
-        4,                             \
+        3,                             \
         5,                             \
+        6,                             \
         TX_AUDIO_FB_L4_WIDTH_B4,\
     }
 
 #define TX_AUDIO_FB_BAND_4_PULSE_GAIN \
     {                                  \
-        3,                             \
-        3,                             \
+        2,                             \
+        2,                             \
         0,                             \
         TX_AUDIO_FB_L4_GAIN_B4,\
     }

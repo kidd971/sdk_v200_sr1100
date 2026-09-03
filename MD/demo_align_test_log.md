@@ -69,8 +69,6 @@ stage 01 的 fallback rung 2 就是這種：demo 是 11，這裡原本是 13，�
 | schedule | 21 slots × 250 µs，coord 20 : node 1 | demo `app_mode.c` mode 1 `.network` |
 | modulation / FEC / chip rate | `SWC_MOD_IOOK` / `SWC_FEC_1_2_5_0` / `20.48 MHz` | 兩邊逐值相同 |
 | channel freq / sequence | `{164,174,184,194}` / `{0,1,2,3}` | 相同 |
-| audio TX power（monopole） | width `1/1/1/1`、gain `5/5/4/2` | 總帳已記錄 |
-| node ACK power | width `5`、gain `1` 四個 band | 總帳已記錄 |
 | `SR1100_PULSE_COUNT` | **1** | demo `wireless_common.c:16`，全樹唯一定義 |
 | ISI mitigation | **level 1** | demo `dongle.c:1178`、`headset.c:1165`，各一處、非 mode 相關 |
 | radio 數 | **single** | demo `Quasar-R1` preset 為 `SINGLE_TRANSCEIVER` |
@@ -78,7 +76,14 @@ stage 01 的 fallback rung 2 就是這種：demo 是 11，這裡原本是 13，�
 | main audio CCA `retry_time_pll` | 96（4.688 µs） | 相同 |
 
 > `SR1100_PULSE_COUNT` 這格把總帳 §5 留下的兩個候選關掉了一個：demo 也跑 1，
-> 調到 2 或 3 是**超出**參考值而不是對齊它。另一個候選（ACK power）本來就已經一致。
+> 調到 2 或 3 是**超出**參考值而不是對齊它。
+>
+> **2026-09-03 修正**：這張表原本還有兩列 ——「audio TX power width `1/1/1/1` gain `5/5/4/2`」與
+> 「node ACK power width `5` gain `1`」，註明「總帳已記錄」。**兩列都是 mode 0 的值**，
+> 跟 §1.2 修正掉的是同一個錯誤：總帳是在對照組被更正成 mode 1 之前讀的。
+> 它們已經移到 §2.2 的 E、F、G，並在 stage 03 施工。
+> 這也表示總帳 §5「發射設定逐值對齊後距離仍然輸」那個結論**沒有成立過** ——
+> 當時對齊的是 mode 0，而 mode 0 的功率階梯比 mode 1 保守得多。
 
 ### 2.2 仍然不同的（施工清單）
 
@@ -88,6 +93,22 @@ stage 01 的 fallback rung 2 就是這種：demo 是 11，這裡原本是 13，�
 | B | fallback 各階 CCA try count | **8 / 11 / 13 / 15** | 7 / 13 / 14 / 14 |
 | C | fallback 各階 threshold（payload B） | **182 / 154 / 60 / 47** | 由 sample count 算出，mode 3 為 54 |
 | D | 底部階格式 | 48k ADPCM **mono** | 24k ADPCM **stereo** |
+| E | base audio TX power | **`1/4 · 1/4 · 1/4 · 2/2`** | `1/5 · 1/5 · 1/4 · 1/2` |
+| F | fallback L1–L3 TX power | **L1 `3/5·3/5·3/4·3/2`**<br>**L2 `5/5·5/5·5/4·5/2`**<br>**L3 `6/2·6/2·6/1·6/0`** | L1 `2/5·2/5·2/4·2/3`<br>L2 `3/4·3/4·3/3·4/3`<br>L3 `3/1·3/1·4/0·5/0` |
+| G | node audio ACK power | **`5/0` 四個 band** | `7/1`（`TX_PULSE_WIDTH_MAX=1` 把 5 拉成 7） |
+
+> 格式為 `width/gain`，四個 band 依序 164 / 174 / 184 / 194。gain **0 是最大振幅**（0 dB），數字越大越弱。
+>
+> **注意 E、F、G**：這三項是 2026-09-03 才發現的 —— §2.1 原本把它們列為「已經一致」，
+> 依據是 mode 0 的值。E 與 F 的差距集中在階梯中段：demo 的 L2 是 width 5、L3 是 width 6，
+> 這裡卻還停在 3 到 5，也就是 **demo 在鏈路開始劣化時把功率拉得更早更猛**。
+>
+> F 有一半是往**下**改的：L2、L3 的 band 1–3 gain 反而弱一格（4→5、1→2、0→1），
+> 因為 demo 在那兩階是用脈寬而不是振幅買 margin。照 §2.0 一起照抄。
+>
+> **注意 G**：`TX_PULSE_WIDTH_MAX` 預設是 1，它同時把 L4 的 width 從 6 拉到 7、
+> 把 node ACK 的 width 從 5 拉到 7。**只要它是 1，這兩格就永遠到不了 demo 的值**，
+> 所以 stage 03 一併把它的預設關成 0。這是個 raise，本來就不屬於對齊系列。
 
 > **注意 A**：總帳 §1 寫「demo 是 15，差這一格不用管」，那讀的是 **mode 0** 的值。
 > 單向的 mode 1 主聲道只要 `try_count = 4`。W240 的 2 距離它只差兩格，不是十幾格。
@@ -154,7 +175,8 @@ bin/demo-align/<NN>-<slug>/
 | 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已驗 — NG** | 未改善 | 未改善 | 符合預期。CCA 這條線本來就被 `cca_fail = 0` 關掉了，這一階把它從「論證排除」變成「量測排除」。數值待補 |
 | 02 | `02-ladder-align` | §2.2 C：階梯 payload 對齊。base 40 → 36、FBK_1 34 → 30、FBK_2 34 → **38（往上）**、FBK_3 acc 23/10 → 26/9 | `5732157` | **已建** | — | — | 得到 182/154/60，與 demo 逐值相同。rung 4 為 44（仍是 24k stereo，D 未做）。**node 這次有功能性改動，兩顆都要燒** |
 | 02a | `02a-acc-fix` | 補完 02：rung 1 acc 17/10 → **5/3**、rung 2 17/10 → **19/9**，兩階的 sample count 改為推導 | — | **已建** | — | — | 不是新變數，是 02 沒收尾。02 只搬了 sample count 與 rung 3 的 acc，rung 1、2 留在 mode 0 的 17/10，導致 rung 2 宣告 38 卻只產出約 30 —— node 內插直接丟包，整階靜音。**先確認 rung 2 出得了聲，再往下疊**，見 §2.2 注意 C |
-| 03 | `03-fbk-latency` | 底部兩階 latency 40/40 ms → demo 的 10/15 ms | — | 規劃 | — | — | **與總帳直接衝突**，見 §5。不含在 C 裡，因為 latency 不進 threshold |
+| 03 | `03-power-align` | §2.2 **E＋F＋G**：base、fallback L1–L3、node ACK 全部填 demo mode 1 的值；`TX_PULSE_WIDTH_MAX` 預設 1 → 0 | — | **已建** | — | — | §2.1 原本說這些「已經一致」，那是 mode 0 的值。E、F、G 只動功率，是同一個變數（這條鏈路的發射功率），故合為一階。**兩顆都要燒**（G 在 node 端） |
+| 04 | `04-fbk-latency` | 底部兩階 latency 40/40 ms → demo 的 10/15 ms | — | 規劃 | — | — | **與總帳直接衝突**，見 §5。不含在 C 裡，因為 latency 不進 threshold。原本編為 03，未建出 bin 前讓位給功率對齊 |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
 
 ### 每一階要填的欄位
@@ -172,7 +194,11 @@ bin/demo-align/<NN>-<slug>/
 - **latency 是目前最值得看的一格。** 底部兩階這裡是 40/40 ms，demo mode 1 是 10/15 ms —— 只有四分之一。
   而 40 ms 正是總帳 §2 列為「四項缺一不可」之一（30 ms 不夠、近端斷音會回來）。
   **demo 用四分之一的 buffer、single radio、ISI 1，近端和遠端都不斷音。** 這兩件事不可能都對，
-  除非 demo 有別的東西在做那份工。這是 stage 03，也是這整個調查目前最尖銳的問題。
+  除非 demo 有別的東西在做那份工。這是 stage 04，也是這整個調查目前最尖銳的問題。
+- **E、F、G 不在「預期無效」那一列。** 上面第一點說 A、B、C 的價值是排除而不是修復，
+  那是因為它們對應的機制都已經被量測關掉了。功率不是 —— 總帳判定「發射設定已對齊」時
+  比對的是 mode 0，而 mode 1 的中段功率比 mode 0 寬 2 到 3 格。
+  **這是這個系列裡第一階有理由預期會動到遠端距離的改動。**
 - **真正的差異可能不在 `app_mode.c` 裡。** demo 與 W240 的無線參數對齊到這個程度之後仍有距離差，
   下一個該看的是兩邊 SWC 函式庫本身的版本差異，以及 demo 有而 unidir 沒有的執行期行為
   （階梯遲滯、連線優先權、pairing 後的參數）。這需要在 demo 樹上插樁量測，

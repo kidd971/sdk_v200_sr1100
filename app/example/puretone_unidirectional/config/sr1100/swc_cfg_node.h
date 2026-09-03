@@ -75,7 +75,9 @@
  *
  * ACK_TX_POWER_MAX=1 takes it to the rail: width 7, the widest the field allows, at gain 0, which
  * swc_api.h defines as maximum amplitude -- the field runs 0 (max, 0 dB) to 3 (min, -1.8 dB), so
- * smaller is more. Default stays at the shipped 5 / 1 and the arm is a -D.
+ * smaller is more. Default is now the demo's 5 / 0 -- see the table below -- and the arm is a -D.
+ * ACK_TX_POWER_MAX=1 is still a raise beyond the demo and so is still outside the alignment
+ * series; what changed is that the gap it would close is now one step of width, not two of gain.
  *
  * Why this is a candidate. The drop-out is reported as the link going outright rather than
  * degrading, at the same distance whether the audio ladder is locked to mode 4 or free-running.
@@ -113,8 +115,13 @@
  *
  *  Emissions compliance has not been assessed for this table.
  */
+/* 2026-09-03: DEFAULT IS NOW 0, off. It was 1. Must move together with the copy in
+ * swc_cfg_coord.h -- the two are the same switch spelled twice, and half of it is worse than
+ * neither half. Reason in full over there; in short, while it is on the node's audio ACK sits at
+ * width 7 against the demo's 5 and the coordinator's level 4 sits at 7 against the demo's 6, so
+ * the demo-alignment series cannot actually reach the demo's values. */
 #ifndef TX_PULSE_WIDTH_MAX
-#define TX_PULSE_WIDTH_MAX 1
+#define TX_PULSE_WIDTH_MAX 0
 #endif
 
 #ifndef ACK_TX_POWER_MAX
@@ -156,12 +163,18 @@
     }
 #endif
 
+/* 2026-09-03: gain 0, the demo's mode 1 ack_power, replacing 1 on every band.
+ *
+ * 0 is maximum amplitude (0 dB) in this field, so this is one step louder. Mode 1 is the only one
+ * of the demo's four modes that asks for 0 here -- the Headset modes use 1, which is where the
+ * value being replaced came from. Paired with TX_PULSE_WIDTH_MAX going to 0 above, the ACK now
+ * reads width 5 gain 0: narrower than what this application was transmitting, and louder. */
 #define TX_ACK_PULSE_GAIN \
     {                     \
-        1,                \
-        1,                \
-        1,                \
-        1,                \
+        0,                \
+        0,                \
+        0,                \
+        0,                \
     }
 #endif
 
