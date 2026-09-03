@@ -80,7 +80,29 @@ stage 02 違反了這個順序 —— 它是第 2 類，卻排在功率（第 1 
 （見 §2.2 注意 C）。它已經退回，改排在第 1 類做完之後。
 
 
-### 2.1 已經一致的（不要再動）
+### 2.1 已經對齊的（不要再動）
+
+分兩種：**已量測排除**的（照抄過去、上機測過、距離沒動），與**逐值相同、沒有可測差異**的。
+
+#### 已量測排除 —— 抄過去了，測過了，沒有用
+
+| 項目 | 值 | stage | 結果 |
+|---|---|---|---|
+| main audio CCA `try_count` | 4 | 01 | **NG**，遠近皆未改善 |
+| fallback 各階 CCA try count | 8 / 11 / 13 / 15 | 01 | **NG** |
+| base audio TX power | `1/4 · 1/4 · 1/4 · 2/2` | 03 | **NG** |
+| fallback L1 TX power | `3/5 · 3/5 · 3/4 · 3/2` | 03 | **NG** |
+| fallback L2 TX power | `5/5 · 5/5 · 5/4 · 5/2` | 03 | **NG** |
+| fallback L3 TX power | `6/2 · 6/2 · 6/1 · 6/0` | 03 | **NG** |
+| fallback L4 TX power | `6/1 · 6/1 · 6/1 · 6/0` | 03 | **NG** |
+| node audio ACK power | `5/0` 四個 band | 03 | **NG** |
+| `TX_PULSE_WIDTH_MAX` | 0（不再把 L4 與 ACK 拉到 width 7） | 03 | **NG** |
+
+> **這兩階把兩條線都關掉了。** CCA 本來就有旁證（`cca_fail` 在兩種失效距離都是 0），
+> 01 只是把它從論證變成量測。**發射功率沒有旁證，03 是第一次真的測它** ——
+> 而它也沒有用。這比 01 的結果重要得多，見 §5。
+
+#### 逐值相同（無可測差異）
 
 | 項目 | 值 | 來源 |
 |---|---|---|
@@ -88,72 +110,108 @@ stage 02 違反了這個順序 —— 它是第 2 類，卻排在功率（第 1 
 | modulation / FEC / chip rate | `SWC_MOD_IOOK` / `SWC_FEC_1_2_5_0` / `20.48 MHz` | 兩邊逐值相同 |
 | channel freq / sequence | `{164,174,184,194}` / `{0,1,2,3}` | 相同 |
 | `SR1100_PULSE_COUNT` | **1** | demo `wireless_common.c:16`，全樹唯一定義 |
-| ISI mitigation | **level 1** | demo `dongle.c:1178`、`headset.c:1165`，各一處、非 mode 相關 |
+| ISI mitigation（`node_cfg`） | **level 1** | demo `dongle.c:1178`、`headset.c:1165`，非 mode 相關 |
 | radio 數 | **single** | demo `Quasar-R1` preset 為 `SINGLE_TRANSCEIVER` |
+| concurrency mode | `HIGH_PERFORMANCE` | 相同 |
+| sleep level / SPI mode / outimped | `IDLE` / `FAST` / `OUTIMPED_2` | W240 用預設，值與 demo 顯式設定的相同 |
+| tx / rx pulse count | 1 / 1（上限 3） | 相同 |
+| connection priority | audio 0 / data 1 | 相同 |
 | 階梯階數 | 5 階 | 相同 |
 | main audio CCA `retry_time_pll` | 96（4.688 µs） | 相同 |
+| CCA `fail_action` | `SWC_CCA_ABORT_TX` | 相同 |
+| coord 資料 CCA | try 15 / retry 160 | 相同 |
+| rung 0–2 的 CCA bad 門檻 | 2 % / 5 % / 60 %，皆 0.1 s | 相同 |
+| rung 1–3 的 link margin 門檻 | 60/5 s、40/4 s、40/2 s | 相同 |
+| rung 1–2 的 CCA good 門檻 | 5 % / 60 %，皆 30 s | 相同 |
+| rung 0–2 的 buffer load 門檻 | 33 / 40 / 48 | 相同 |
+| ADPCM 解析度與標頭 | 4 bit/sample、3 B × 聲道數 | 相同 |
+| `sac_header_t` | 2 B | 相同 |
+| SWC payload 佇列 | 2 | 相同 |
 
 > `SR1100_PULSE_COUNT` 這格把總帳 §5 留下的兩個候選關掉了一個：demo 也跑 1，
-> 調到 2 或 3 是**超出**參考值而不是對齊它。
+> 調到 2 或 3 是**超出**參考值而不是對齊它。另一個候選是 ACK power，已由 stage 03 測掉。
 >
-> **2026-09-03 修正**：這張表原本還有兩列 ——「audio TX power width `1/1/1/1` gain `5/5/4/2`」與
-> 「node ACK power width `5` gain `1`」，註明「總帳已記錄」。**兩列都是 mode 0 的值**，
-> 跟 §1.2 修正掉的是同一個錯誤：總帳是在對照組被更正成 mode 1 之前讀的。
-> 它們已經移到 §2.2 的 E、F、G，並在 stage 03 施工。
-> 這也表示總帳 §5「發射設定逐值對齊後距離仍然輸」那個結論**沒有成立過** ——
-> 當時對齊的是 mode 0，而 mode 0 的功率階梯比 mode 1 保守得多。
+> **2026-09-03 修正**：§2.1 原本把 audio TX power 與 node ACK power 列在這裡，
+> 註明「總帳已記錄」。**兩列都是 mode 0 的值**，跟 §1.2 修正掉的是同一個錯誤。
+> 它們移到 §2.2 施工，成為 stage 03。
+> 這也表示總帳 §5「發射設定逐值對齊後距離仍然輸」那個結論**當時沒有成立** ——
+> 它比對的是 mode 0。stage 03 之後這句話才第一次為真，而且是對 mode 1 為真。
 
-### 2.2 仍然不同的（施工清單）
+### 2.2 仍然不同的，依改動性質分三類
+
+排序原則見 §2.0.1。以下每一項都標了它屬於哪一類，以及對應的 stage。
+
+#### 2.2.1 第 1 類 —— 純數值複製，先做
+
+改常數，沒有衍生效應。一次一格，燒了就量，答案直接歸因。
+
+| # | 項目 | demo mode 1 | W240 目前 | stage |
+|---|---|---|---|---|
+| H | fallback 各階 latency | **4 / 6 / 8 / 10 / 15 ms**<br>`latency_max` **15 ms** | 5 / 7 / 10 / **40 / 40** ms<br>`MAX_LATENCY` 40 ms | 04 |
+| I | radio saved calibration | **true** | false | 05 |
+| J | coord 資料 TX 功率 | **`6/0` 四個 band** | `6/2 · 6/2 · 6/1 · 6/0` | 06 |
+| J | coord 資料 ACK 功率 | **`6/1` 四個 band** | `6/2 · 6/2 · 6/1 · 6/0` | 06 |
+| J | node 資料 TX 功率 | **`4/1` 四個 band** | `6/2 · 6/2 · 6/1 · 6/0` | 06 |
+| J | node 資料 ACK 功率 | **`5/0` 四個 band** | `6/3 · 6/3 · 6/2 · 7/2` | 06 |
+| K | node 資料 CCA try count | **14** | 15 | 06 |
+| L | rung 3 的 CCA bad 門檻 | **60 % / 0.1 s** | 未設（用預設） | 07 |
+| L | rung 3 的 buffer load 門檻 | **48** | 未設（用預設） | 07 |
+| M | rung 4 的 link margin 門檻 | **40 / 2 s** | 30 / 3 s | 07 |
+| M | rung 4 的 CCA good 時間 | **10 s** | 15 s | 07 |
+| N | producer 佇列額外緩衝 | **`SAC_MIN` + 3** | `SAC_MIN` + 0（I2S 路徑） | 07 |
+
+> **注意 H**：這是第 1 類裡最值得看的一格，而且**與總帳直接衝突**。
+> 底部兩階這裡是 40/40 ms，demo 是 10/15 ms —— 只有四分之一。
+> 而 40 ms 正是總帳 §2 列為「四項缺一不可」之一（30 ms 不夠、近端斷音會回來）。
+> demo 用四分之一的 buffer、單 radio、ISI 1，遠近都不斷音。兩件事不可能都對。
+> 照 §2.0，連 rung 0–2 的 5/7/10 → 4/6/8 也一起抄，不只抄底部兩階。
+>
+> **注意 K**：W240 的 `MAIN_CHANNEL_SWC_CCA_DATA_TRY_COUNT` 被 coordinator 與 node 共用，
+> demo 的 `dongle_data` 15 / `headset_data` 14 是分開的。要對齊得先把那個巨集拆成兩個。
+>
+> **注意 N**：demo `dongle.c` 的 `PRODUCER_QUEUE_BUFFERING` 是 3，且對 analog dongle 無條件生效；
+> W240 只在 `USB_AUDIO_ENABLED` 時才加。demo 另有 `tx_queue_buffering = 1`，
+> W240 管線沒有對應設定，先不動。
+
+#### 2.2.2 第 2 類 —— 牽動衍生值，後做
+
+改一個數字，底下的 payload、封包率、accumulator 全部跟著動。
 
 | # | 項目 | demo mode 1 | W240 目前 |
 |---|---|---|---|
-| A | main audio CCA `try_count` | **4** | **2** |
-| B | fallback 各階 CCA try count | **8 / 11 / 13 / 15** | 7 / 13 / 14 / 14 |
-| C | fallback 各階 threshold（payload B） | **182 / 154 / 60 / 47** | 由 sample count 算出，mode 3 為 54 |
-| D | 底部階格式 | 48k ADPCM **mono** | 24k ADPCM **stereo** |
-| E | base audio TX power | **`1/4 · 1/4 · 1/4 · 2/2`** | `1/5 · 1/5 · 1/4 · 1/2` |
-| F | fallback L1–L3 TX power | **L1 `3/5·3/5·3/4·3/2`**<br>**L2 `5/5·5/5·5/4·5/2`**<br>**L3 `6/2·6/2·6/1·6/0`** | L1 `2/5·2/5·2/4·2/3`<br>L2 `3/4·3/4·3/3·4/3`<br>L3 `3/1·3/1·4/0·5/0` |
-| G | node audio ACK power | **`5/0` 四個 band** | `7/1`（`TX_PULSE_WIDTH_MAX=1` 把 5 拉成 7） |
+| C | 階梯 payload | **218 / 182 / 154 / 60 / 47 B**<br>samples 36 / 30 / 38 / 52 / 84<br>acc 1 / `5/3` / `19/9` / `26/9` / `14/3` | 242 / 206 / 138 / 54 / 48 B<br>samples 40 / 34 / 34 / 46 / 40<br>acc 1 / `17/10` / `17/10` / `23/10` / `40/10` |
 
-> E、F、G 的格式為 `width/gain`，四個 band 依序 164 / 174 / 184 / 194。
-> gain **0 是最大振幅**（0 dB），數字越大越弱。
+> **注意 C**：已經做過又退回（stage 02 ＋ 02a）。回復方式是
+> **cherry-pick `5732157` 然後 `61e152b`，兩個必須一起** ——
+> 沒有 02a 的 accumulator 修正，rung 2 宣告 38 samples 卻只送約 30，
+> node 的內插路徑（`sac_src_cmsis.c`）一律回 `SAC_ERR_INVALID_PACKET_SIZE`，整階靜音。
 >
-> **注意 A**：總帳 §1 寫「demo 是 15，差這一格不用管」，那讀的是 **mode 0** 的值。
-> 單向的 mode 1 主聲道只要 `try_count = 4`。W240 的 2 距離它只差兩格，不是十幾格。
+> 代價要先知道：頂階每包重傳機會從 **1.59 掉到 1.43**（base 40 → 36 讓封包變多變短），
+> rung 3 從 54 B 長到 60 B —— 而 100 B 版本的 rung 3 正是 ISI 2 下長距離遮擋會 crash 的那個組態。
+> 60 B 在 ISI 1 下有餘裕，但長距離遮擋要是開始 crash，先看這裡。
 >
-> **注意 C**：threshold 是那一階的 payload 大小，由 sample count 與 accumulator 推導，
-> 不能單獨填。要對齊得連 `MAIN_CHANNEL_FBK_*_SAMPLE_COUNT` 與 acc 比例一起看。
-> 總帳把 mode 3 縮回 **54** B 是照 mode 0 的值；mode 1 對應的是 **60** B。
+> rung 4 的 47 B 要等第 3 類的 D 做完才到得了；只做 C 的話 rung 4 是 44 B。
+
+#### 2.2.3 第 3 類 —— 要動程式碼或 API 沒有，最後考慮
+
+| # | 項目 | demo mode 1 | W240 目前 | 障礙 |
+|---|---|---|---|---|
+| P | 每階 PHY preset | **`{0, 0, 1, 1}`**<br>preset 1 ＝ preset 0 ＋ `SWC_ISI_MITIG_2`<br>→ rung 3、4 跑 ISI 等級 2 | 全階共用 `node_cfg.isi_mitig` ＝ 等級 1 | **v2.4.0 的 `swc_connection_fallback_cfg_t` 沒有 `presets[]` 欄位**，應用層拿不到 |
+| D | 底部階格式 | **48k ADPCM mono**，84 samples，47 B | 24k ADPCM stereo，40 samples，48 B | 需移植 `sac_mode_conversion`；`sac_compression.h` 也沒有 `sac_compression_stereo_mono_process()` |
+
+> **注意 P**：這是唯一一項在 API 層面就做不到的。v140 的 `swc_api.c` 裡寫死
+> `preset 1 = preset 0 + SWC_ISI_MITIG_2`，demo 用 `presets[] = {0,0,1,1}` 讓底部兩階跑等級 2、
+> 上面三階跑等級 1。W240 的 `swc_cfg.h` 那段長註解描述的兩難 ——
+> 等級 2 近場有效但雙 radio 掛掉、等級 3 前導碼塞不進 250 µs —— demo 根本不用面對：
+> 它只在 payload 小到 47–60 B 的底階才開，前導碼當然放得下。
+> **要向 SPARK 問 v2.4.0 有沒有替代的 API。** 全域切等級 2 不等於 demo 的做法，
+> 但在單 radio 組態下是目前唯一能逼近的手段，可以先當一個「超出參考值」的實驗臂做。
 >
-> **C 重做時必須連 accumulator 一起搬，否則 rung 2 是靜音的。** stage 02 就是這樣翻車的：
-> 它搬了 sample count 與 rung 3 的 acc，卻把 rung 1、2 的 acc 留在 mode 0 的 17/10。
-> accumulator 是對 producer payload 以**位元組**運算的（base 36 時是 288 B ＝ 36 × 2ch × 32-bit I2S），
-> 17/10 收 489 B ＝ 61.125 個 stereo frame，不是整數格，除以 2 之後也不是宣告的 30 與 38 ——
-> rung 2 宣告 38、實際約 30。而 `sac_fallback` 把 mode 的 `sample_count` 寫進
-> `current_sample_count`，node 的內插路徑拿它比對收到的封包（`sac_src_cmsis.c`，
-> 不合就回 `SAC_ERR_INVALID_PACKET_SIZE`），所以那一階不是變難聽，是**整階靜音**。
->
-> 正確的一組是 demo mode 1 的 rung 1 `5/3`、rung 2 `19/9`，在 base 36 下整除：
-> 288 × 5/3 ＝ 480 B ＝ 60 格、288 × 19/9 ＝ 608 B ＝ 76 格。這已經寫在 `02a`（`61e152b`）裡，
-> **02 重做時把 02a 一起 cherry-pick**。
->
-> 現在退回後 base 是 40，acc 17/10 收 320 × 17/10 ＝ 544 B ＝ 68 格、除以 2 ＝ 34，與宣告值相符，
-> 階梯回到 242 / 206 / 138 / 54 / 48。
->
-> **注意 D**：D 不是設定搬移。W240 的 `core/audio/processing/` 沒有 `sac_mode_conversion.c`，
-> `sac_compression.h` 也沒有 `sac_compression_stereo_mono_process()`。而且兩者空中位元率相同
-> （24k×2×4 = 48k×1×4 = 192 kbit/s），換過去買不到 link budget。排最後，或不做。
->
-> **注意 E、F、G**：這三項是 2026-09-03 才發現的 —— §2.1 原本把它們列為「已經一致」，
-> 依據是 mode 0 的值。E 與 F 的差距集中在階梯中段：demo 的 L2 是 width 5、L3 是 width 6，
-> 這裡卻還停在 3 到 5，也就是 **demo 在鏈路開始劣化時把功率拉得更早更猛**。
->
-> F 有一半是往**下**改的：L2、L3 的 band 1–3 gain 反而弱一格（4→5、1→2、0→1），
-> 因為 demo 在那兩階是用脈寬而不是振幅買 margin。照 §2.0 一起照抄。
->
-> **注意 G**：`TX_PULSE_WIDTH_MAX` 預設是 1，它同時把 L4 的 width 從 6 拉到 7、
-> 把 node ACK 的 width 從 5 拉到 7。**只要它是 1，這兩格就永遠到不了 demo 的值**，
-> 所以 stage 03 一併把它的預設關成 0。這是個 raise，本來就不屬於對齊系列。
+> **注意 D**：兩者空中位元率相同（24k×2×4 ＝ 48k×1×4 ＝ 192 kbit/s），**買不到 link budget**。
+> 它買的是遠距離撐住時的可聽度：demo 保住整個音訊頻寬只丟立體聲，W240 保住立體聲把頻寬砍到 12 kHz。
+> 附帶差異是這一階的重傳機會（demo acc `14/3` 給 6.67 次，W240 acc `40/10` 給 6.35 次）。
+> 排最後，或不做。
+
 
 ---
 
@@ -200,11 +258,11 @@ bin/demo-align/<NN>-<slug>/
 | 01 | `01-cca-align` | §2.2 **A＋B**：main audio CCA 2 → 4；fallback CCA 7/13/14/14 → 8/11/13/15 | `ea83abb` | **已驗 — NG** | 未改善 | 未改善 | 符合預期。CCA 這條線本來就被 `cca_fail = 0` 關掉了，這一階把它從「論證排除」變成「量測排除」。數值待補 |
 | 02 | `02-ladder-align` | §2.2 C：階梯 payload 對齊。base 40 → 36、FBK_1 34 → 30、FBK_2 34 → **38（往上）**、FBK_3 acc 23/10 → 26/9 | `5732157` | **已退回 — 延後** | — | — | 未上機就退回。它是 §2.0.1 的第 2 類（牽動衍生值），不該排在功率之前，而 §5 本來就預期它無效。代價是頂階重傳機會 1.59 → 1.43、rung 3 從 54 B 長到 60 B。commit 保留，第 1 類做完後 cherry-pick 回來即可 |
 | 02a | `02a-acc-fix` | 補完 02：rung 1 acc 17/10 → **5/3**、rung 2 17/10 → **19/9**，兩階 sample count 改為推導 | `61e152b` | **已退回 — 隨 02** | — | — | 只在 02 存在時才有意義。**02 要是重做，這個必須一起帶回來** —— 沒有它 rung 2 宣告 38 卻只產出約 30，node 內插整階丟包，見 §2.2 注意 C |
-| 03 | `03-power-align` | §2.2 **E＋F＋G**：base、fallback L1–L3、node ACK 全部填 demo mode 1 的值；`TX_PULSE_WIDTH_MAX` 預設 1 → 0 | `e195423` | **已建** | — | — | **疊在 01 上，不含 02／02a** —— 階梯回到 242/206/138/54/48。純數值複製，只動兩個 header。§2.1 原本說這些「已經一致」，那是 mode 0 的值。**兩顆都要燒**（G 在 node 端） |
-| 04 | `04-fbk-latency` | 底部兩階 latency 40/40 ms → demo 的 10/15 ms | — | 規劃 | — | — | 同樣是純數值複製，五個常數。**與總帳直接衝突**，見 §5 |
-| 05 | `05-saved-calib` | `RADIO_USE_SAVED_CALIB` false → true，兩個角色 | — | 規劃 | — | — | 一個 `-D`。直接對應量到的 rx_rej 失效模式 |
-| 06 | `06-data-power` | 資料連線四張功率表填 demo mode 1；node 資料 CCA 15 → 14 | — | 規劃 | — | — | 純數值複製。link margin 走資料連線，弱了會拖累階梯判斷 |
-| 07 | `07-rung3-thresholds` | rung 3 補上 demo 有設的 `cca_bad_*`（60 % / 0.1 s）與 buffer load 48 | — | 規劃 | — | — | 兩行，收尾用 |
+| 03 | `03-power-align` | §2.2 **E＋F＋G**：base、fallback L1–L4、node ACK 全部填 demo mode 1 的值；`TX_PULSE_WIDTH_MAX` 預設 1 → 0 | `e195423` | **已驗 — NG** | 未改善 | 未改善 | **疊在 01 上，不含 02／02a**，階梯維持 242/206/138/54/48。這是第一次真的量發射功率 —— CCA 有 `cca_fail = 0` 當旁證，功率沒有。結果是逐值抄 demo 的功率階梯救不回距離，見 §5。數值待補 |
+| 04 | `04-fbk-latency` | §2.2 **H**：五階 latency 5/7/10/40/40 → **4/6/8/10/15 ms**，`MAX_LATENCY` 40 → 15 | — | 規劃 | — | — | 純數值複製。**與總帳直接衝突**，見 §5。stage 03 NG 之後這是第 1 類裡最值得看的一格 |
+| 05 | `05-saved-calib` | §2.2 **I**：`RADIO_USE_SAVED_CALIB` false → true，兩個角色 | — | 規劃 | — | — | 一個 `-D`。直接對應量到的 rx_rej 失效模式 |
+| 06 | `06-data-power` | §2.2 **J＋K**：資料連線四張功率表填 demo mode 1；node 資料 CCA 15 → 14 | — | 規劃 | — | — | 純數值複製。K 要先把共用的 `MAIN_CHANNEL_SWC_CCA_DATA_TRY_COUNT` 拆成兩個角色各一 |
+| 07 | `07-sac-thresholds` | §2.2 **L＋M＋N**：rung 3 補 `cca_bad` 60 %/0.1 s 與 buffer load 48；rung 4 的 LM 30/3 s → **40/2 s**、CCA good 15 s → **10 s**；producer 佇列 +0 → **+3** | — | 規劃 | — | — | 收尾，把第 1 類做完 |
 | — | — | §2.2 D：48k mono 底階 | — | 擱置 | — | — | 需要移植 audio core，且位元率中性，見 §2.2 注意 D |
 
 ### 每一階要填的欄位
@@ -215,19 +273,71 @@ bin/demo-align/<NN>-<slug>/
 
 ---
 
-## 5. 已知的空白
+## 5. 目前的判讀
 
-- **A、B、C 全部預期無效。**（A 與 B 合併為 stage 01 一起建，因為兩者都只動 coordinator 的 CCA，分開燒兩次沒有辨別力。） 總帳 §1 量到兩種失效的 `cca_fail` 都是 0，CCA 這條線已經關掉；
-  §5 也記錄發射設定逐值對齊後距離仍然輸。所以這三階的價值是**排除**，不是修復。
-- **latency 是目前最值得看的一格。** 底部兩階這裡是 40/40 ms，demo mode 1 是 10/15 ms —— 只有四分之一。
-  而 40 ms 正是總帳 §2 列為「四項缺一不可」之一（30 ms 不夠、近端斷音會回來）。
-  **demo 用四分之一的 buffer、single radio、ISI 1，近端和遠端都不斷音。** 這兩件事不可能都對，
-  除非 demo 有別的東西在做那份工。這是 stage 04，也是這整個調查目前最尖銳的問題。
-- **E、F、G 不在「預期無效」那一列。** 上面第一點說 A、B、C 的價值是排除而不是修復，
-  那是因為它們對應的機制都已經被量測關掉了。功率不是 —— 總帳判定「發射設定已對齊」時
-  比對的是 mode 0，而 mode 1 的中段功率比 mode 0 寬 2 到 3 格。
-  **這是這個系列裡第一階有理由預期會動到遠端距離的改動。**
-- **真正的差異可能不在 `app_mode.c` 裡。** demo 與 W240 的無線參數對齊到這個程度之後仍有距離差，
-  下一個該看的是兩邊 SWC 函式庫本身的版本差異，以及 demo 有而 unidir 沒有的執行期行為
-  （階梯遲滯、連線優先權、pairing 後的參數）。這需要在 demo 樹上插樁量測，
-  而那現在做得到了 —— 見 §1.1。
+### 5.1 兩條線已經用量測關掉了
+
+| 線 | 關掉它的 stage | 事前有沒有旁證 |
+|---|---|---|
+| CCA | 01 —— **NG** | 有。總帳 §1 量到兩種失效的 `cca_fail` 都是 0 |
+| 發射功率 | 03 —— **NG** | **沒有。03 是第一次真的測它** |
+
+**03 的結果比 01 重要得多。** 01 只是把一條已經有旁證的線從論證變成量測；
+功率沒有旁證 —— 總帳當年判定「發射設定已對齊」時比對的是 demo 的 **mode 0**，
+而 mode 0 的階梯中段比 mode 1 窄 2 到 3 格。也就是說在 stage 03 之前，
+**發射功率從來沒有被真正排除過**，它一直是清單上最像答案的一項。
+
+現在它被排除了：把 demo mode 1 的功率表逐值抄過來 —— base、fallback 四階、node ACK 全部 ——
+遠近都沒有改善。總帳 §5「發射設定逐值對齊後距離仍然輸」這句話到現在才第一次為真，
+而且是對正確的對照組為真。
+
+> 待補：03 的近端遮擋表現與遠端掉線距離的實測數字，以及掉線當下的 `lm` 與 `cca_fail`。
+
+### 5.2 剩下的候選，照可能性排
+
+1. **latency（項目 H，stage 04）** —— 第 1 類裡最尖銳的一格，而且**與總帳直接衝突**。
+   底部兩階這裡是 40/40 ms，demo 是 10/15 ms，只有四分之一。
+   而 40 ms 正是總帳 §2 列為「四項缺一不可」之一（30 ms 不夠、近端斷音會回來）。
+   **demo 用四分之一的 buffer、單 radio、ISI 1，遠近都不斷音。**
+   兩件事不可能都對，除非 demo 有別的東西在做那份工 —— 而 03 NG 之後，
+   「別的東西」的範圍已經小了一圈。
+
+2. **底階的 ISI_MITIG_2（項目 P，第 3 類）** —— 機制上最能解釋近端遮擋，
+   但 v2.4.0 的 API 拿掉了 `presets[]`，應用層做不到。要問 SPARK。
+   可以先用 `-DNODE_ISI_MITIG=SWC_ISI_MITIG_2` 做一個「超出參考值」的實驗臂：
+   全域切等級 2 不等於 demo 的做法（demo 只在底兩階開），但在單 radio 下是唯一能逼近的手段。
+
+3. **階梯 payload（項目 C，第 2 類）** —— 已經做過又退回。
+   它改的是每包多大、多久送一次，跟 03 測掉的「每包多大聲」是不同的東西，所以 03 NG 沒有牽連到它。
+
+4. **saved calibration（項目 I，stage 05）** —— 成本一個 `-D`，
+   而且直接對應量到的失效模式：node 的 `rx_rej` 上升、coordinator 的 `cca_fail` 為 0，
+   那是解碼失敗而不是通道被佔用，校正資料正是解調器吃的東西。
+
+### 5.3 03 NG 把「差異不在設定裡」這個假說推上來了
+
+原本這條寫在最後當備註，現在它的份量變了。無線設定已經對齊到這個程度 ——
+排程、PHY、通道、CCA、發射功率全部逐值相同，單 radio、ISI 1 —— 距離還是輸。
+**剩下的設定差異只有 latency、階梯 payload、底階格式、和幾格零星值。**
+如果 04 到 07 也全部 NG，那答案就不在 `app_mode.c` 對應的那一層，而在：
+
+- **兩邊 SWC 函式庫本身的版本差異**（v1.4.0 對 v2.4.0）。W240 的 core 是預編譯二進位，
+  看不到裡面，所以只能從外部量。
+- **demo 有而 unidir 沒有的執行期行為** —— 階梯遲滯、pairing 之後才套用的參數、
+  連線建立順序、`swc_get_event` 的處理。
+
+### 5.4 下一個該做的實驗：反過來測
+
+**把 W240 的值搬進 demo 樹，而不是只把 demo 的值搬進 W240。**
+
+這在以前做不到，現在可以了 —— §1.1，demo 樹已經建得起來也出得了聲。
+它比繼續單向搬有力，因為它能一次分辨兩件事：
+
+- 如果 demo 套上 W240 的 latency（40/40）之後**變差**，那 latency 就是答案，
+  而且不必等 stage 04 燒完才知道。
+- 如果 demo 把 W240 所有還沒對齊的值都套上去、**仍然好**，
+  那整組設定就被排除了，差異必然在 SWC core 或執行期行為裡 —— 這是目前唯一能證明那件事的辦法。
+
+前提是要先確認的那一項：**v1.4.0 的 binary 是不是就是這份 code base**。
+如果是，在 demo 樹上做的任何實驗都能直接對應到那顆已知好用的 binary；
+如果不是，demo 樹的好表現本身就要先重新驗證。
