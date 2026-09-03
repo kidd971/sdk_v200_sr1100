@@ -1209,3 +1209,85 @@ index 3。
 「兩個 core 在 ISI 2 下有沒有差」從來沒測過。`arm-lock24k-phy`（v2.4.0 釘第四階 + ISI 2）量到
 5 m，而 demo 釘第四階 + preset 1（＝ ISI 2）量到 8 m，這兩顆其實已經是 ISI 2 下的頭對頭，
 只是 app 也不同，所以還是兩個變數綁在一起。§9.1 的結果會決定要不要回頭拆這一縫。
+
+---
+
+## 10. 飢餓假說死了，但它拆出 §7 的 core A/B 是無效的
+
+### 10.1 量測
+
+`arm-lock24k-phy`，走到掉音距離，headset 端 `[HS]` 行：
+
+```
+rx/s = 11    lm = 0
+```
+
+正常是 `rx=598/s`、`lm=115`。**鏈路是真的斷了**，不是消費端餓死。
+
+我在 §9 提的假說 —— 「`miss=2925/s` / `fill=16%` 代表管線長期飢餓，5 m 只是可聽門檻而不是無線極限」
+—— **錯了，作廢**。如果是那樣，掉音時 `rx/s` 應該還在 600 附近而 `lm` 還健康；實際兩個數字一起崩。
+
+`miss=2925/s` 和 `fill=16%` 仍然是真的、仍然是個獨立的缺陷，但它不是距離的限制者。
+
+### 10.2 這一輪把配置面掃完了，兩層都掃完
+
+radio / MAC 層，w240 對 demo mode 1，逐格：
+
+| | w240 | demo mode 1 |
+|---|---|---|
+| timeslot | 21 × 250 µs，coord 0–19、node 20 | 同 |
+| channel frequency | 164 / 174 / 184 / 194 | 同 |
+| channel sequence | 0, 1, 2, 3 | 同 |
+| chip rate | 20.48 MHz | 同 |
+| concurrency mode | HIGH_PERFORMANCE | 同 |
+| modulation | `SWC_MOD_IOOK`，每條連線 | 同 |
+| FEC | `SWC_FEC_1_2_5_0`，每條連線 | 同 |
+| outimped | 沒呼叫 → v2.4.0 預設 `OUTIMPED_2` | 明寫 `OUTIMPED_2` |
+| SPI mode | 沒呼叫 → 預設 `SPI_FAST` | 明寫 `SPI_FAST` |
+| sleep level | 沒呼叫 → 預設 `SLEEP_IDLE` | `SLEEP_IDLE` |
+| ANTENNA_TYPE | 0 MONOPOLE | 0 MONOPOLE |
+
+功率表也回頭驗過我自己：stage 03 抄的確實是 **MONOPOLE 分支**（main `{1,4}{1,4}{1,4}{2,2}`、
+ACK `{5,0}×4`、fallback L1 `{3,5}`），沒抄成 VIVALDI。channel 功率的 plumbing
+（`swc_channel_list_init` → `set_channels` / `set_fallback_channels`，逐 level 一次）形狀也與 demo 相同。
+
+加上 §9.1 mode 3 殺掉的音訊格式那一族，**配置面已經走完**。
+
+### 10.3 §7 的 core A/B 不能用來免除 core 的嫌疑
+
+diff demo 對**原廠範例**（同一顆 v1.4.0 core，一個 8 m 一個 5 m），範例少呼叫的裡面有兩個是功能性的：
+
+```
+swc_connection_set_modulation(
+swc_connection_set_fec_ratio(
+```
+
+`app/example/audio_unidirectional`（v2.4.0 側）也一樣沒有。**core A/B 的兩側都沒設 FEC 和調變，
+兩邊都跑函式庫預設值。**
+
+所以那個實驗不是「兩顆 core 的比較」，是「兩支都沒開編碼的 app 互相同意」。兩邊都 5 m 是意料中的事，
+**它不構成 core 的無罪證明**。§7 據此寫下的結論要收回；§9.3 那道縫比我當時寫的寬得多。
+
+（這也順帶解釋了原廠範例為什麼在一顆做得到 8 m 的 core 上只有 5 m —— 它自己把編碼關著。）
+
+### 10.4 修正後的 core A/B
+
+兩側各補兩行，重編重量：
+
+```c
+swc_connection_set_modulation(conn, SWC_MOD_IOOK, err);
+swc_connection_set_fec_ratio(conn, SWC_FEC_1_2_5_0, err);
+```
+
+- **兩側都上到 8 m** → core 沒問題，w240 的病在別處，而配置面已排除，下一步要往 runtime 行為找
+- **只有 v1.4.0 側上去** → core 有差，且差在 v2.4.0，這是整個調查第一個指向 core 的正面證據
+- **兩側都還是 5 m** → FEC 不是範例的病因，範例這條探針本身要放棄
+
+### 10.5 一個工具上的更正
+
+`arm-lock24k-phy` 的 MANIFEST 寫「boot 時的 `[PHY]` 行兩個角色都會印」。**coordinator 不會。**
+`print_diagnostics()` 在 coord 這側被包在 `#if STATS_VERBOSE` 的分支裡，而該 arm 是用預設
+`STATS_VERBOSE=0` 編的；node 這側的呼叫點在 guard 外面，所以只有 headset 印得出來。
+
+要讀的兩個數字（`rx/s`、`lm`）本來就只在 headset 的 `[HS]` 行上 —— dongle 的 `[DG]` 行是
+`tx=/s idle=/s cca_fail=/s tx_drop=/s`，沒有 rx 也沒有 lm。量測時 CDC 要接 headset。
