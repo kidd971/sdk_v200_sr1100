@@ -417,11 +417,49 @@ demo 在同一階上多了大約 **4 到 6 dB** 的鏈路餘裕。
 > 而且還不知道 `node_cfg.isi_mitig = 2` 是不是已經把鏈路放進那個模式了。
 > 從 header 看不出來 —— 所以 `arm-lock24k-all` 加了一行 `[PHY]` 診斷，
 > 開機印出 `swc_get_current_chip_rate` / `_isi_mitig` / `_phy_mode` 的實際值。
-> **`phy_mode` 印出 0 就代表已經在 10.24 MHz，那 3 dB 沒得拿；印出 2 就代表還沒，**
-> 那 `dynamic_phy_mode_enabled` ＋ `swc_set_phy_mode()` 就是下一臂。
->
 > 這也順便修掉一個方法上的問題：ledger 到目前為止每一句關於 ISI 與 chip rate 的話，
 > 都是從組態**推論**的，不是**觀測**的。
+
+#### 讀回來了，而且這根槓桿是空的
+
+`arm-lock24k-all` 實測（2026-09-03）：
+
+```
+[DG] v240 1796 fb=4 24kHz ADPCM   tx=0/s idle=0/s cca_fail=0/s tx_drop=0/s
+[PHY] chip_rate=0 isi=2 phy_mode=0 (err 0/0/-66)
+```
+
+`-66` ＝ `SWC_ERR_DYNAMIC_PHY_MODE_DISABLED`，所以 **`phy_mode=0` 是無效值** ——
+getter 被 `dynamic_phy_mode_enabled` 擋住了。但另外兩個是有效的：
+`chip_rate=0` ＝ `SWC_CHIP_RATE_20_48_MHZ`，`isi=2` ＝ `SWC_ISI_MITIG_2`。
+
+**那兩個值就足以回答問題。** 把 `swc_phy_mode_t` 五個模式的有效速率排出來：
+
+| index | mode | effective |
+|---|---|---|
+| **0** | **`SWC_CHIP_RATE_20_48_ISI_2`** | **10.24 MHz** ← 目前所在 |
+| 1 | `SWC_CHIP_RATE_27_30_ISI_2` | 14.15 MHz |
+| 2 | `SWC_CHIP_RATE_20_48_ISI_1` | 20.48 MHz |
+| 3 | `SWC_CHIP_RATE_27_30_ISI_1` | 27.30 MHz |
+| 4 | `SWC_CHIP_RATE_40_96_ISI_1` | 40.96 MHz |
+
+20.48 MHz ＋ ISI 2 就是 index 0 —— **五個裡最慢、處理增益最高的一個，沒有更慢的可以退。**
+那 3 dB **早就拿到了**，而那也正好解釋 ISI 2 為什麼在三公尺明顯改善。
+`dynamic_phy_mode_enabled` 開起來只能讓 core 往上面四個更快、更沒餘裕的模式跑，對距離只會更差。
+
+**所以 §5.0.1 收掉：這根槓桿是空的，不是候選。**
+它的價值變成一個否定結果 —— 應用層連「v2.4.0 有而 demo 沒有的功能」都不剩了。
+
+#### 同一行印出來的另一件事：tx 是 0/s
+
+`tx=0/s idle=0/s cca_fail=0/s tx_drop=0/s` —— 四個計數器全零，coordinator 沒有在發。
+`fb=4 24kHz ADPCM` 表示釘階生效了，但沒有封包出去。
+
+**如果這不只是配對前的第一行，那 `arm-lock24k-all` 量出來的任何距離都不算數。**
+這一臂一次動七格，其中 `MAIN_CHANNEL_MAX_LATENCY_MS` 從 40 砍到 15（consumer queue 跟著縮）
+與 `DATA_TX_PERIOD_MS` 10 → 3 都有可能弄壞管線。
+`arm-lock24k-phy` 只動兩格，它的 tx 正常與否可以把問題夾在那七格裡。
+**先確認這件事，再談距離。**
 
 ### 5.1 兩條線已經用量測關掉了
 
