@@ -774,6 +774,27 @@ SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE,
   所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
   所以**放在前面反而會被清掉**。
 
+#### 找到了：SAI 停在 master mode，codec 沒有時鐘
+
+追蹤一次就定位：`[STAGE] 1 2 3 4` 然後白燈 —— `app_init()` 走到
+`facade_audio_coord_init()` 就沒再出來。`quasar_sai_config_t` 有**三個欄位從來沒被填**，
+而其中一個決定 codec 會不會運轉：
+
+| 欄位 | 原本 | 後果 |
+|---|---|---|
+| **`sai_mode`** | 0 ＝ `QUASAR_SAI_MASTER_MODE` | **master SAI 自己產生時鐘、不輸出 MCLK** → MAX98091 沒有時鐘 → `max98091_init()` 的阻塞式 I2C 等一顆無法回應的晶片 |
+| `sai_protocol` | 0 | 未指定 |
+| `sai_audio_frequency` | 0 | 未指定 |
+| `tx`／`rx_sai_mono_stereo` | 各只填一半 | 那個 enum 沒有合法的 0，所以沒填的那半是非法值而不只是「沒用到」 |
+
+修法照能跑的參考（`backend/quasar/app/app_analog_backend.c`）：
+`SLAVE_MODE_MCLK`、`I2S_LSBJUSTIFIED`、`48K`，並把兩個 mono/stereo 欄位都填齊。
+參考裡那行註解說得很清楚：**「先啟動 codec 需要的 MCLK，它才能寫自己的時鐘設定」**。
+
+> **沒有「舊函式會補齊」這回事。** 範例呼叫的統一版 `quasar_audio_init()`
+> 在這棵樹裡不存在，連 git 歷史裡都沒有 —— 它就是最初那 15 個編譯錯誤的第一個。
+> 所以這個結構是照參考**補齊**的，不是**還原**的。
+
 #### 追蹤方式：兩個角色都印 `[STAGE] n`
 
 CDC 是會動的（它印出過 `SWC core init failed, err 3`），所以純靠 printf 是可行的 ——
