@@ -774,7 +774,46 @@ SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE,
   所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
   所以**放在前面反而會被清掉**。
 
-#### 鏈路起來了，但音訊連線是零；並修掉起始階層
+#### 音訊為零的原因：SWC 端點缺了 `.endpoint` 回指標
+
+coordinator 的統計把它指出來了：
+
+```
+Consumer  Buffer Load: 11 / Size: 11      ← 滿的
+          Buffer Overflow Count: 每秒 +3700
+<<< TX Audio Connection >>>
+  Packet Sent And ACK'd:        2
+  No Packet Transmission:  100.00%
+```
+
+**SAC 一直在排隊、SWC 一個都沒收到。** `ep_swc_action_consume()` 和 `_produce()` 開頭都有：
+
+```c
+if ((swc_instance == NULL) || (swc_instance->connection == NULL) || (swc_instance->endpoint == NULL)) {
+    return 0;
+}
+```
+
+而 SDK 範例只設 `.connection`，**從來沒設 `.endpoint`** —— 也沒有任何地方會自動填。
+所以每次 consume 都直接 return 0。
+
+> **能跑的 demo app 兩個都設**（`app/dongle.c:1730-1731`、`2089-2090`）。
+> 這是「範例落後於同一棵樹裡的核心」的第四個實例，
+> 前三個是 SAC fallback 的 mode 模型、`sac_error_handler` 簽章、以及 `presets` 必填。
+>
+> 那 **2 個送出的封包**是 `ep_swc_consumer_start()` 直接發的 zero-length 開場包 ——
+> 它繞過這道守衛，所以計數正好是 2。每個數字都對得上。
+
+順帶也修掉起始階層：`sac_fallback_add_mode` 結尾有 `/* Fallback starts on last mode. */`，
+每次 add 都把 current 指向剛加的那個，所以加完兩階會停在最後一階。
+補上 `sac_fallback_set_fallback_mode(&inst, 0, &status)`，兩個角色都有。
+（`Mode usage: [0] 00.01%` 證實它生效了 —— 從 mode 0 起跳，然後因為佇列塞死才掉下去。）
+
+> **門檻刻意不調。** `consumer_buffer_load_threshold_tenths` 預設 13，
+> 而 v2.4.0 的 `sac_fallback_mode_get_defaults()` 也是 13 —— 兩邊一致，A/B 才誠實。
+> 佇列一旦正常流動就不會長期停在 110。
+
+#### 鏈路起來了，資料連線健康
 
 SAI 修好之後兩個角色都走完 `app_init()` 並進主迴圈，**資料連線健康**：
 收包率 99.2%、`Link Margin Block Average` 約 310（coord 313 / node 309）。
