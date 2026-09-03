@@ -35,6 +35,28 @@
         2,                  \
     }
 
+/** @brief Use the demo's mode 1 values for the DATA connection's power and CCA.
+ *
+ *  The data connection is not the audio path, but it is what decides when the link is declared
+ *  down: link_is_up() watches for a node packet inside NODE_RX_TIMEOUT_MS, and the node's report
+ *  rides on this connection. A range walk therefore ends when the DATA link fails, which may be
+ *  before or after the audio link would have. That makes these four tables part of the
+ *  drop-out-distance measurement whether or not they carry audio.
+ *
+ *  Off by default so the shipped configuration is unchanged. Ledger items J and K.
+ */
+#ifndef DATA_POWER_DEMO
+#define DATA_POWER_DEMO 0
+#endif
+
+#if DATA_POWER_DEMO
+/* demo mode 1 dongle_data.tx_power -- width 6, gain 0 on every band. */
+#define TX_DATA_PULSE_WIDTH     {6, 6, 6, 6}
+#define TX_DATA_PULSE_GAIN      {0, 0, 0, 0}
+/* demo mode 1 headset_data.ack_power -- the ACK this side sends for the node's data. */
+#define TX_DATA_ACK_PULSE_WIDTH {6, 6, 6, 6}
+#define TX_DATA_ACK_PULSE_GAIN  {1, 1, 1, 1}
+#else
 /* Sets the output power configuration for transmitting data and acknowledgment. */
 #define TX_DATA_PULSE_WIDTH \
     {                       \
@@ -68,6 +90,7 @@
         1,                     \
         0,                     \
     }
+#endif
 
 /* Sets the output power configuration for transmitting acknowledgment data. */
 #define TX_ACK_PULSE_WIDTH \

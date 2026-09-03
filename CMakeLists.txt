@@ -199,6 +199,33 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(ACK_TX_POWER_MAX=${ACK_TX_POWER_MAX})
     endif()
 
+    # The locked-rung scouting arm -- MD/demo_align_test_log.md. Pinning the ladder collapses the
+    # alignment surface to one rung, which is what makes a global ISI level equivalent to the
+    # demo's per-rung PHY preset that v2.4.0 gives no way to set.
+    if (DEFINED FALLBACK_PIN_MODE)
+        add_compile_definitions(FALLBACK_PIN_MODE=${FALLBACK_PIN_MODE})
+    endif()
+
+    if (DEFINED FALLBACK_PIN_SHRINK_PAYLOAD)
+        add_compile_definitions(FALLBACK_PIN_SHRINK_PAYLOAD=${FALLBACK_PIN_SHRINK_PAYLOAD})
+    endif()
+
+    if (DEFINED DATA_POWER_DEMO)
+        add_compile_definitions(DATA_POWER_DEMO=${DATA_POWER_DEMO})
+    endif()
+
+    if (DEFINED DATA_TX_PERIOD_MS)
+        add_compile_definitions(DATA_TX_PERIOD_MS=${DATA_TX_PERIOD_MS})
+    endif()
+
+    if (DEFINED MAIN_CHANNEL_FBK_4_LATENCY_MS)
+        add_compile_definitions(MAIN_CHANNEL_FBK_4_LATENCY_MS=${MAIN_CHANNEL_FBK_4_LATENCY_MS})
+    endif()
+
+    if (DEFINED MAIN_CHANNEL_I2S_PRODUCER_BUFFERING)
+        add_compile_definitions(MAIN_CHANNEL_I2S_PRODUCER_BUFFERING=${MAIN_CHANNEL_I2S_PRODUCER_BUFFERING})
+    endif()
+
     if (DEFINED SINE_INJECT_DG)
         add_compile_definitions(SINE_INJECT_DG=1)
     endif()

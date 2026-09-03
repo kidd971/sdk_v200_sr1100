@@ -30,6 +30,22 @@
         2,                  \
     }
 
+/* DATA_POWER_DEMO -- see the same switch in swc_cfg_coord.h for why the data connection is part
+ * of the drop-out-distance measurement. Both roles must be built with the same value. */
+#ifndef DATA_POWER_DEMO
+#define DATA_POWER_DEMO 0
+#endif
+
+#if DATA_POWER_DEMO
+/* demo mode 1 headset_data.tx_power -- width 4, gain 1 on every band. Narrower than what this
+ * application ships, which is width 6; the demo does not spend width on the uplink data. */
+#define TX_DATA_PULSE_WIDTH     {4, 4, 4, 4}
+#define TX_DATA_PULSE_GAIN      {1, 1, 1, 1}
+/* demo mode 1 dongle_data.ack_power -- the ACK this side sends for the coordinator's data.
+ * Gain 0 is maximum amplitude; the shipped table sits at 3, which is the minimum. */
+#define TX_DATA_ACK_PULSE_WIDTH {5, 5, 5, 5}
+#define TX_DATA_ACK_PULSE_GAIN  {0, 0, 0, 0}
+#else
 /* Sets the output power configuration for transmitting data and acknowledgment. */
 #define TX_DATA_PULSE_WIDTH \
     {                       \
@@ -63,6 +79,7 @@
         2,                     \
         2,                     \
     }
+#endif
 
 /* Output power for the audio connection's acknowledgment -- the node's half of the audio link.
  *
@@ -197,5 +214,19 @@
 
 /* CCA settings. */
 #define SWC_CCA_AUDIO_FBK_TRY_COUNT 14
+
+/** @brief CCA try count for this side's data connections.
+ *
+ *  MAIN_CHANNEL_SWC_CCA_DATA_TRY_COUNT in swc_cfg.h is shared by both roles at 15. The demo
+ *  splits them: dongle_data runs 15 and headset_data runs 14, so the node is one lower. This
+ *  macro exists so that one cell can be aligned without moving the coordinator's -- ledger item
+ *  K. Defaults to the shared value, so an unset build is unchanged. */
+#ifndef NODE_SWC_CCA_DATA_TRY_COUNT
+#if DATA_POWER_DEMO
+#define NODE_SWC_CCA_DATA_TRY_COUNT 14
+#else
+#define NODE_SWC_CCA_DATA_TRY_COUNT MAIN_CHANNEL_SWC_CCA_DATA_TRY_COUNT
+#endif
+#endif
 
 #endif /* SWC_CFG_NODE_H_ */

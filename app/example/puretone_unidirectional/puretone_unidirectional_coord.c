@@ -107,7 +107,12 @@
  * transmission the Node's only synchronization source (beacon). This period must not exceed 10 ms so that two data
  * frames fit within the Node's 21 ms sync-loss timeout, tolerating the loss of one frame.
  */
+/* Overridable: the demo runs its data connection at DATA_TX_RATE_MS = 3, which is also how
+ * often the coordinator learns the node's link margin -- 333 reports a second against 100
+ * here. Ledger item O. The ceiling described above is 10 ms, so 3 is inside it. */
+#ifndef DATA_TX_PERIOD_MS
 #define DATA_TX_PERIOD_MS 10
+#endif
 /* Size of the buffer used to print errors. */
 #define ERROR_MESSAGE_BUFFER_SIZE 50
 /* Interval to print statistics in ms. */
@@ -620,6 +625,16 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
         } else if (certification_mode == FACADE_CERTIF_AUDIO_48k_ADPCM) {
             tx_audio_conn_cfg.max_payload_size = fallback_thresholds[2];
         }
+#if (FALLBACK_PIN_MODE >= 1) && FALLBACK_PIN_SHRINK_PAYLOAD
+        /* Pinned to one rung, so hand the connection that rung's size rather than the top of the
+         * ladder's -- see FALLBACK_PIN_SHRINK_PAYLOAD in sac_cfg.h. The preamble is sized from
+         * this, so the reservation for a packet that will never be sent is what a higher ISI
+         * level would otherwise have to fit around.
+         *
+         * Mode 0 is excluded because its size IS max_payload_size; there is nothing to shrink.
+         * The thresholds array is indexed from mode 1, hence the -1. */
+        tx_audio_conn_cfg.max_payload_size = fallback_thresholds[FALLBACK_PIN_MODE - 1];
+#endif
         tx_audio_conn = swc_connection_init(tx_audio_conn_cfg, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
@@ -1066,7 +1081,9 @@ static void app_audio_core_init(void)
         .delayed_action = !USB_AUDIO_ENABLED,
         .channel_count = MAIN_CHANNEL_CHANNEL_COUNT,
         .audio_payload_size = USB_AUDIO_ENABLED ? MAIN_CHANNEL_SWC_PAYLOAD_SIZE : MAIN_CHANNEL_I2S_PAYLOAD_SIZE,
-        .queue_size = SAC_MIN_PRODUCER_QUEUE_SIZE + (USB_AUDIO_ENABLED ? MAIN_CHANNEL_USB_FS_PRODUCER_BUFFERING : 0),
+        .queue_size = SAC_MIN_PRODUCER_QUEUE_SIZE +
+                      (USB_AUDIO_ENABLED ? MAIN_CHANNEL_USB_FS_PRODUCER_BUFFERING
+                                         : MAIN_CHANNEL_I2S_PRODUCER_BUFFERING),
     };
     audio_producer = sac_endpoint_init(NULL, "Audio EP (Producer)", producer_iface, producer_cfg, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
@@ -1382,6 +1399,30 @@ static void app_audio_core_init(void)
     ASSERT_SAC_STATUS(sac_status);
     sac_fallback_set_current_mode(&sac_fallback_instance, 1, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
+#endif
+
+#if FALLBACK_PIN_MODE >= 0
+    /* Pin the ladder to one rung for the whole run -- see FALLBACK_PIN_MODE in sac_cfg.h.
+     *
+     * After the ceiling branches above, so it overrides whatever they selected: the point is to
+     * measure one rung, not to respect a cap that exists for a different reason. A pinned rung
+     * below the cap is unaffected by it anyway, and MAIN_CHANNEL_ALLOW_96K only ever deactivates
+     * mode 0, which sac_fallback_set_current_mode does not consult.
+     *
+     * Manual mode first, then the mode, so the automatic algorithm never gets a pass between the
+     * two. fallback_hold_handler() then leaves the ladder alone for the rest of the run -- it
+     * returns immediately when fallback_state is not FALLBACK_AUTO -- which also takes the
+     * settle-time freeze and the bottom-rung pin out of the measurement.
+     */
+    sac_fallback_set_manual_mode(&sac_fallback_instance, true, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    sac_fallback_set_current_mode(&sac_fallback_instance, FALLBACK_PIN_MODE, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+
+    /* Keep the button's cycle and the AT layer consistent with what is actually running:
+     * fallback_state is what fallback_hold_handler() and change_fallback_state() read, and the
+     * forced states are the mode indices shifted by one. */
+    fallback_state = (fallback_states_t)(FALLBACK_PIN_MODE + 1);
 #endif
 
 #if SINE_INJECT_DG

@@ -37,7 +37,11 @@
 #define MAIN_CHANNEL_FBK_1_LATENCY_MS 7
 #define MAIN_CHANNEL_FBK_2_LATENCY_MS 10
 #define MAIN_CHANNEL_FBK_3_LATENCY_MS 40
+/* Overridable so the demo's value (15 ms) can be tried without touching the shipped one.
+ * demo mode 1 runs 4 / 6 / 8 / 10 / 15 across the five rungs; this is the last of those. */
+#ifndef MAIN_CHANNEL_FBK_4_LATENCY_MS
 #define MAIN_CHANNEL_FBK_4_LATENCY_MS 40
+#endif
 /* Fallback modes sample count. */
 #define MAIN_CHANNEL_FBK_0_SAMPLE_COUNT 40
 #define MAIN_CHANNEL_FBK_1_SAMPLE_COUNT 34
@@ -236,6 +240,70 @@
 
 #ifndef MAIN_CHANNEL_ALLOW_96K
 #define MAIN_CHANNEL_ALLOW_96K 0
+#endif
+
+/** @brief Pin the ladder to one rung at startup and leave it there. -1 is off.
+ *
+ *  Values are SAC fallback mode indices: 0 = 96k 24-bit, 1 = 48k 24-bit, 2 = 48k 16-bit,
+ *  3 = 48k ADPCM, 4 = 24k ADPCM. -1 leaves the automatic algorithm alone, which is the default
+ *  and the shipping behaviour.
+ *
+ *  Only the coordinator reads it. The node follows the mode carried in the transmitted header,
+ *  so pinning this side pins the whole main-channel path -- the same property SINE_INJECT_DG
+ *  relies on.
+ *
+ *  Why this exists rather than pressing the button five times: change_fallback_state() cycles
+ *  and does not survive a reset, and a range walk that has to be re-armed after every power
+ *  cycle is a range walk that will eventually be measured un-armed. It also has to be set
+ *  before the first packet, because the interesting question is what the link does on the way
+ *  out, not after a person notices and intervenes.
+ *
+ *  What pinning buys, beyond the measurement: it collapses the alignment surface. With only one
+ *  rung ever in use, every per-rung value on the rungs above stops mattering -- their payload
+ *  sizes, accumulator ratios, latencies, and the SAC thresholds that decide when to move
+ *  between them, since manual mode never evaluates those. It also bypasses the ladder freeze
+ *  and the bottom-rung pin in fallback_hold_handler(), which return early when the state is not
+ *  FALLBACK_AUTO.
+ *
+ *  And it dissolves the one item this application could not align at all. The demo runs its
+ *  bottom two rungs on PHY preset 1, which swc_api.c defines as preset 0 plus SWC_ISI_MITIG_2,
+ *  and v2.4.0's swc_connection_fallback_cfg_t has no presets[] field to copy that with. But
+ *  per-rung ISI only matters when there is more than one rung: pinned to rung 4, a global
+ *  -DNODE_ISI_MITIG=SWC_ISI_MITIG_2 is exactly what the demo runs there.
+ */
+/** @brief Extra packets of producer-queue buffering on the I2S path.
+ *
+ *  The demo's dongle.c uses PRODUCER_QUEUE_BUFFERING = 3 and applies it unconditionally; this
+ *  application adds buffering only on the USB path and runs the I2S producer at
+ *  SAC_MIN_PRODUCER_QUEUE_SIZE. Overridable so the demo's depth can be tried on its own.
+ */
+#ifndef MAIN_CHANNEL_I2S_PRODUCER_BUFFERING
+#define MAIN_CHANNEL_I2S_PRODUCER_BUFFERING 0
+#endif
+
+#ifndef FALLBACK_PIN_MODE
+#define FALLBACK_PIN_MODE -1
+#endif
+
+/** @brief Shrink the audio connection's max payload to the pinned rung's size.
+ *
+ *  Only meaningful with FALLBACK_PIN_MODE set; ignored otherwise.
+ *
+ *  swc_connection_cfg_t.max_payload_size is normally the TOP rung's size, because the
+ *  connection has to be able to carry any rung. The preamble belongs to the connection rather
+ *  than to a fallback mode, so it is sized to fit that largest payload inside a 250 us slot --
+ *  which is why ISI level 3 fails as audible corruption at the top of the ladder rather than as
+ *  an error at init.
+ *
+ *  Pinned to one rung, that reservation is for a packet that will never be sent. Handing the
+ *  connection the pinned rung's size instead gives the preamble the rest of the slot back,
+ *  which is the headroom a higher ISI level needs.
+ *
+ *  Set to 0 to keep the full-size connection while still pinning, if a build stops linking or
+ *  the init assert fires -- that isolates the payload change from the pin.
+ */
+#ifndef FALLBACK_PIN_SHRINK_PAYLOAD
+#define FALLBACK_PIN_SHRINK_PAYLOAD 1
 #endif
 
 /** @brief The same rate as an SAI enum, for the master clock generator.

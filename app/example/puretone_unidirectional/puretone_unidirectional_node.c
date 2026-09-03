@@ -70,7 +70,12 @@
 /* Length of the statistics array used for terminal display. */
 #define STATS_ARRAY_LENGTH 3000
 /* Period for data transmission timer in ms. */
+/* Overridable: the demo runs its data connection at DATA_TX_RATE_MS = 3, which is also how
+ * often the coordinator learns the node's link margin -- 333 reports a second against 100
+ * here. Ledger item O. The ceiling described above is 10 ms, so 3 is inside it. */
+#ifndef DATA_TX_PERIOD_MS
 #define DATA_TX_PERIOD_MS 10
+#endif
 /* Size of the buffer used to print errors. */
 #define ERROR_MESSAGE_BUFFER_SIZE 120
 /* Interval to print statistics in ms. */
@@ -597,7 +602,7 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
     /* Data connection concurrency settings. */
     const swc_connection_concurrency_cfg_t rx_data_concurrency_cfg = {
         .enabled = true,
-        .try_count = MAIN_CHANNEL_SWC_CCA_DATA_TRY_COUNT,
+        .try_count = NODE_SWC_CCA_DATA_TRY_COUNT,
         .retry_time = MAIN_CHANNEL_SWC_CCA_DATA_RETRY_TIME,
         .fail_action = SWC_CCA_ABORT_TX,
     };
@@ -659,7 +664,7 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
     /* Data connection concurrency settings. */
     const swc_connection_concurrency_cfg_t tx_data_concurrency_cfg = {
         .enabled = true,
-        .try_count = MAIN_CHANNEL_SWC_CCA_DATA_TRY_COUNT,
+        .try_count = NODE_SWC_CCA_DATA_TRY_COUNT,
         .retry_time = MAIN_CHANNEL_SWC_CCA_DATA_RETRY_TIME,
         .fail_action = SWC_CCA_ABORT_TX,
     };

@@ -795,6 +795,27 @@
             }
         },
         {
+            "name": "unidir-u5a5-lock24k",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "SCOUTING ARM, not an alignment stage. Ladder pinned to rung 4 (24 kHz ADPCM) for the whole run, with every mode-4-relevant setting set to the demo's mode 1 -- including ISI level 2, which pinning is what makes equivalent to the demo's per-rung PHY preset. Deliberately multi-variable: the question is only whether the drop-out distance moves at all. Builds both roles; flash both.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "1",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "DATA_POWER_DEMO": "1",
+                "DATA_TX_PERIOD_MS": "3",
+                "MAIN_CHANNEL_FBK_4_LATENCY_MS": "15",
+                "MAIN_CHANNEL_I2S_PRODUCER_BUFFERING": "3"
+            }
+        },
+        {
             "name": "unidir-u5a5-rjf-DG-sine",
             "inherits": [
                 "base",
