@@ -774,6 +774,29 @@ SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE,
   所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
   所以**放在前面反而會被清掉**。
 
+#### 追蹤方式：兩個角色都印 `[STAGE] n`
+
+CDC 是會動的（它印出過 `SWC core init failed, err 3`），所以純靠 printf 是可行的 ——
+先前四輪「CDC 無輸出」的意思是**當時沒有任何東西被印**，不是通道壞掉。
+
+`app_init()` 現在每完成一步就印一次，同時把步號放到四顆 user LED 上、RGB 轉白：
+
+| stage | 完成了什麼 | 失敗時的顏色 |
+|---|---|---|
+| 1 | 進入 `app_init()` | — |
+| 2 | `app_swc_core_init()` | **紅** ＋ 錯誤碼 |
+| 3 | `swc_connect()` | **黃** ＋ 錯誤碼 |
+| 4 | `app_audio_core_init()` | **青** ＋ `sac_status` |
+| 5 | `facade_audio_*_init()`（codec ／ SAI） | **無** —— 這一段完全不檢查狀態 |
+| 6 | `sac_pipeline_start()`（僅 coordinator） | **青** |
+| 7 | timer 啟動、`app_init()` 即將返回 | — |
+
+**stage 4 印出來但沒有 5，就代表卡在 `facade_audio_*_init()` 裡面**，
+而那裡唯一能無限期阻塞的東西是 codec 的阻塞式 I2C。這是燒之前先寫下的預測。
+
+> 同一版也修掉前一版的一個 bug：兩個 fault 標記都落在第一個失敗區塊裡，
+> `swc_connect` 失敗會顯示紅色而不是黃色。
+
 #### 根因：`presets` 陣列變成必填，而範例沒跟上
 
 插樁後板子回報 **`SWC core init failed, err 3`**。
