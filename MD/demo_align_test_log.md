@@ -773,3 +773,28 @@ SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE,
   而它是在 `sac_pipeline_setup()` 期間由處理級的 init 呼叫的，
   所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
   所以**放在前面反而會被清掉**。
+
+#### 結果：板子沒當，是這支範例不自己產生音源
+
+實測回報「紫燈、沒有輸出」。**紫燈是 `facade_notify_pairing_successful()`** ——
+配對成功的正常指示，不是錯誤。而且它在 `app_init()` **之後**才維持著：
+SAC assert 會先 `facade_led_all_off()` 再轉紅，紫燈代表整段初始化跑完了。
+
+沒聲音是這支範例的設計：
+
+| 角色 | codec 設定 | 意思 |
+|---|---|---|
+| coordinator | `record_enabled = true`、`playback_enabled = false` | 從 line-in **錄**進來送上空中 |
+| node | `record_enabled = false`、`playback_enabled = true` | 收下來**播**出去 |
+
+**它是「line-in → 無線 → 耳機」的串流範例，內部不產生任何音訊。**
+coordinator 的 line-in 沒接訊號源，送出去的就是無聲。
+這跟 puretone 的測法不同 —— 那支自己會產生音源，插上就有聲音。
+
+> **所以 §6.1 的量測程序跟前面幾階不一樣**：要在 coordinator 的 line-in 餵一個訊號
+> （手機、訊號產生器、1 kHz 音檔都行），node 接耳機或喇叭，才聽得到掉音。
+> 或者不靠耳朵，開 USB CDC 看連線統計 —— 這支範例的 console 是 CDC 不是 UART。
+>
+> **附帶一提，前兩次回報的「當了」可能也是同一回事**（沒聲音而非當機）。
+> `sample_count` 那個修正本身是真的 bug —— `add_mode` 失敗會讓 assert 觸發並轉**紅**燈 ——
+> 但既然現在是紫燈，無從分辨它是被修好的還是一直都沒觸發。下次先報燈色再報症狀。
