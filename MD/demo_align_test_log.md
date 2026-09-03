@@ -427,6 +427,35 @@ width 7 gain 0）、第 5 條（node ACK 拉到天花板）。所以功率不是
 - 如果 demo 把 W240 所有還沒對齊的值都套上去、**仍然好**，
   那整組設定就被排除了，差異必然在 SWC core 或執行期行為裡 —— 這是目前唯一能證明那件事的辦法。
 
+**這個 bin 已經建好了。** `d:/w_audio_demo_v140` @ `5758618` 加上一個 `TEST_LOCK_HEADPHONE_BOTTOM`
+開關（`app/app_cfg.h`，預設 0，不開就是出貨行為）：
+
+```
+cmake --preset Quasar-R1 -DTEST_LOCK_HEADPHONE_BOTTOM=1
+cmake --build build/Quasar-R1
+```
+
+bin 在 `d:/w_audio_demo_v140/bin_local/lock-headphone-bottom/`，含 MANIFEST。它做兩件事：
+
+| 開關 | 做什麼 |
+|---|---|
+| `TEST_FORCE_APP_MODE` | 強制 `APP_MODE_HEADPHONE`，**蓋過 flash 裡存的值** |
+| `TEST_PIN_BOTTOM_RUNG` | `fallback_mode = fallback.count`，釘在該模式的最後一階 |
+
+> **為什麼是「蓋過 flash」而不是改 `DEFAULT_APP_MODE`。** 那個常數只有在 flash 沒有紀錄時才會被讀。
+> 任何一塊曾經在 GUI 上切過模式的板子，那個選擇會跨過重燒留著 —— 只改預設值的測試 bin
+> 會安靜地跑成存起來的模式，而這顆 bin 的全部意義就是它要跑 `APP_MODE_HEADPHONE`。
+>
+> **配對的是 w240 的 `arm-lock24k-phy`** —— 兩邊都是單 radio、都釘在各自的最後一階。
+> 兩個結果說相反的事：demo 釘住之後**距離還是好**，代表階梯與該階的內容都不是它的距離所依賴的東西，
+> 差異在兩邊的 pin 都碰不到的地方（SWC core 或執行期行為）；demo 釘住之後**距離變差**，
+> 代表階梯在這邊是承重的、而那個東西不在 arm 裡 —— 那是關於階梯的發現，不是關於底階的。
+>
+> 唯一還不同的是項目 D：這邊底階是 48k ADPCM **mono**（84 samples、47 B、acc 14/3、571 pkt/s、6.67 次重傳），
+> arm 那邊是 24k ADPCM **stereo**（40 samples、48 B、acc 40/10、600 pkt/s、6.35 次）。位元率相同。
+>
+> **兩邊必須同一條路線、同一個朝向量**，不然兩個數字沒有可比性。
+
 前提是要先確認的那一項：**v1.4.0 的 binary 是不是就是這份 code base**。
 如果是，在 demo 樹上做的任何實驗都能直接對應到那顆已知好用的 binary；
 如果不是，demo 樹的好表現本身就要先重新驗證。
