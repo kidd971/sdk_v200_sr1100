@@ -30,6 +30,25 @@
 #include "swc_stats.h"
 #include "swc_utils.h"
 
+/* COREAB_CODING -- 2026-09-03. Modulation and FEC, which this example never sets.
+ *
+ * The first core A/B (ledger section 7) built this example against both SDK versions, both sides
+ * measured the same distance, and that was read as clearing the wireless core. The reading does
+ * not hold. Neither side calls swc_connection_set_modulation() or swc_connection_set_fec_ratio(),
+ * so both ran whatever the library defaults to rather than the IOOK + SWC_FEC_1_2_5_0 that the
+ * SPARK audio demo and puretone_unidirectional both configure on every connection. Two apps with
+ * their coding left at the default agreeing with each other says nothing about the cores under
+ * them.
+ *
+ * It also accounts for this example reaching only 5 m on a v1.4.0 core that the demo app takes
+ * past 8 m on the same board.
+ *
+ * Set to 0 to get the old behaviour back, which is what section 7 actually measured.
+ */
+#ifndef COREAB_CODING
+#define COREAB_CODING 1
+#endif
+
 /* CONSTANTS ******************************************************************/
 /* Total memory needed for the Audio Core. */
 #define SAC_MEM_POOL_SIZE 6000
@@ -304,11 +323,27 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
         tx_data_conn = swc_connection_init(tx_data_conn_cfg, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
+#if COREAB_CODING
+    swc_connection_set_modulation(tx_data_conn, SWC_MOD_IOOK, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+
+    swc_connection_set_fec_ratio(tx_data_conn, SWC_FEC_1_2_5_0, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+#endif
+
         swc_connection_set_connection_priority(tx_data_conn, AUDIO_CONNECTION_PRIORITY, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
         tx_audio_conn = swc_connection_init(tx_audio_conn_cfg, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
+
+#if COREAB_CODING
+    swc_connection_set_modulation(tx_audio_conn, SWC_MOD_IOOK, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+
+    swc_connection_set_fec_ratio(tx_audio_conn, SWC_FEC_1_2_5_0, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+#endif
 
         swc_connection_set_connection_priority(tx_audio_conn, DATA_CONNECTION_PRIORITY, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
@@ -321,11 +356,27 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
         tx_audio_conn = swc_connection_init(tx_audio_conn_cfg, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
+#if COREAB_CODING
+    swc_connection_set_modulation(tx_audio_conn, SWC_MOD_IOOK, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+
+    swc_connection_set_fec_ratio(tx_audio_conn, SWC_FEC_1_2_5_0, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+#endif
+
         swc_connection_set_connection_priority(tx_audio_conn, AUDIO_CONNECTION_PRIORITY, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
         tx_data_conn = swc_connection_init(tx_data_conn_cfg, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
+
+#if COREAB_CODING
+    swc_connection_set_modulation(tx_data_conn, SWC_MOD_IOOK, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+
+    swc_connection_set_fec_ratio(tx_data_conn, SWC_FEC_1_2_5_0, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+#endif
 
         swc_connection_set_connection_priority(tx_data_conn, DATA_CONNECTION_PRIORITY, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
@@ -428,6 +479,14 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
     };
     rx_data_conn = swc_connection_init(rx_data_conn_cfg, swc_err);
     ASSERT_SWC_STATUS(*swc_err);
+
+#if COREAB_CODING
+    swc_connection_set_modulation(rx_data_conn, SWC_MOD_IOOK, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+
+    swc_connection_set_fec_ratio(rx_data_conn, SWC_FEC_1_2_5_0, swc_err);
+    ASSERT_SWC_STATUS(*swc_err);
+#endif
 
     /* Data connection concurrency settings. */
     const swc_connection_concurrency_cfg_t rx_data_concurrency_cfg = {
