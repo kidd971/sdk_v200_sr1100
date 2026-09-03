@@ -78,6 +78,43 @@
 #define NODE_ISI_MITIG SWC_ISI_MITIG_1
 #endif
 
+/* Forward error correction ratio for the AUDIO connection, both roles.
+ *
+ * 2026-09-03. This application has always passed SWC_FEC_1_2_5_0 -- ratio 1.25 -- to
+ * swc_connection_set_fec_ratio() on every connection, inherited from the SDK example it was
+ * derived from. swc_api.h records that the value used when the function is NOT called is
+ * SWC_FEC_1_5_0_0, ratio 1.50. So the application has been running with LESS redundancy than the
+ * library's own default for as long as it has existed, and nothing in the tree records that as a
+ * decision.
+ *
+ * It was measured, by accident. The corrected core A/B added modulation and FEC to the vendor's
+ * audio_unidirectional example on the belief that the example was missing them; the modulation it
+ * was given, SWC_MOD_IOOK, is what the library already defaults to and so changed nothing, but
+ * the FEC took the example DOWN from its default 1.50 to 1.25. Both SDK versions then started
+ * dropping inside 3 m, against 5 m before the change. That is roughly two metres of range for one
+ * step of FEC ratio, on this board, in this room -- the first knob in the whole investigation
+ * that has been shown on hardware to move the drop-out distance at all.
+ *
+ * The SPARK audio demo also runs 1.25 and still reaches 8 m, so 1.25 is not fatal in itself and
+ * this is not the difference between the two firmwares. What the measurement says is narrower and
+ * still useful: this application is short of margin, and this is the one direction known to
+ * produce more of it.
+ *
+ * Cost. Higher ratios add redundancy, so the on-air frame grows and the preamble has less of the
+ * 250 us timeslot to sit in. That budget is set by the connection's max_payload_size, not by what
+ * a given rung actually sends, so the headroom is largest when the ladder is pinned and
+ * FALLBACK_PIN_SHRINK_PAYLOAD hands the connection the pinned rung's size. Raising this at the
+ * top of the ladder with 242 B reserved is where it will run out first, and the failure mode to
+ * expect there is audible corruption rather than an error at init -- the same shape ISI level 3
+ * produced.
+ *
+ * Applies to the audio connection only. The data connection carries the link-margin reports and
+ * keeps its own value, so this stays one variable.
+ */
+#ifndef MAIN_CHANNEL_AUDIO_FEC_RATIO
+#define MAIN_CHANNEL_AUDIO_FEC_RATIO SWC_FEC_1_2_5_0
+#endif
+
 /* Specifies the schedule configuration. */
 // clang-format off
 #define SCHEDULE                 \

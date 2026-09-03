@@ -611,7 +611,7 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
         swc_connection_set_modulation(tx_audio_conn, SWC_MOD_IOOK, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
-        swc_connection_set_fec_ratio(tx_audio_conn, SWC_FEC_1_2_5_0, swc_err);
+        swc_connection_set_fec_ratio(tx_audio_conn, MAIN_CHANNEL_AUDIO_FEC_RATIO, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
         swc_connection_set_connection_priority(tx_audio_conn, DATA_CONNECTION_PRIORITY, swc_err);
@@ -649,7 +649,7 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
         swc_connection_set_modulation(tx_audio_conn, SWC_MOD_IOOK, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
-        swc_connection_set_fec_ratio(tx_audio_conn, SWC_FEC_1_2_5_0, swc_err);
+        swc_connection_set_fec_ratio(tx_audio_conn, MAIN_CHANNEL_AUDIO_FEC_RATIO, swc_err);
         ASSERT_SWC_STATUS(*swc_err);
 
         swc_connection_set_connection_priority(tx_audio_conn, AUDIO_CONNECTION_PRIORITY, swc_err);

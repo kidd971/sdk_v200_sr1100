@@ -43,7 +43,6 @@
                 "U535_PWR_LDO": "1"
             }
         },
-
         {
             "name": "puretone-headset-quasar-u5a5",
             "hidden": true,
@@ -60,7 +59,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-slave-rjf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S slave, RJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -70,7 +71,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-slave-rjf-nocodec",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S slave, RJF, no codec (default external I2S port; AT command switches the mux)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -81,7 +84,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-master-rjf-nocodec",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S master, RJF, no codec (default external I2S port; AT command switches the mux)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -92,7 +97,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-slave-rjf-sineinj",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S slave, RJF, sine on both sides: DG injects into pipeline (radio TX), HS self-clocked local tone on SAI TX (external I2S clock drives timing, no internal timer)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -105,7 +112,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-dualradio-slave-rjf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, dual radio (node only; coord excluded), I2S slave, RJF format",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
@@ -116,7 +125,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-configure1",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Base: Puretone headset U5A5, configure1 board (no codec, LED remap User1=PD7/RGBblue=PA1, bypass board-rev ADC)",
             "cacheVariables": {
                 "NO_CODEC": "1",
@@ -128,7 +139,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-configure1-slave-rjf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5-configure1"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5-configure1"
+            ],
             "description": "Puretone headset U5A5, configure1, I2S slave (coord), RJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -138,7 +151,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-configure1-master-rjf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5-configure1"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5-configure1"
+            ],
             "description": "Puretone headset U5A5, configure1, I2S master (node), RJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -148,7 +163,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-master-rjf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S master, RJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -158,7 +175,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-master-ljf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S master, LJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -168,7 +187,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-master-std",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S master, I2S standard format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -178,7 +199,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-slave-ljf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S slave, LJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -188,7 +211,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-slave-std",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S slave, I2S standard format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -198,7 +223,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-slave-std-sineinj",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S slave, I2S standard format, sine on both sides: DG injects into pipeline (radio TX), HS self-clocked local tone on SAI TX (external I2S clock drives timing, no internal timer)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -211,7 +238,9 @@
         {
             "name": "puretone-headset-quasar-u5a5-slave-rjf-node-dbg",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u5a5"],
+            "inherits": [
+                "puretone-headset-quasar-u5a5"
+            ],
             "description": "Puretone headset U5A5, I2S slave, RJF, node debug capture buffer (I2S consume)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -233,7 +262,6 @@
                 "USB_AUDIO_ENABLED": "ON"
             }
         },
-
         {
             "name": "bsp-validator-u535-single-radio",
             "description": "BSP validator on U535, single radio - runs the radio 1 SPI/CS/reset/IRQ/DMA tests",
@@ -273,7 +301,6 @@
                 "TRANSCEIVER": "SR1100"
             }
         },
-
         {
             "name": "puretone-headset-quasar-u535",
             "hidden": true,
@@ -290,7 +317,9 @@
         {
             "name": "puretone-headset-quasar-u535-slave-std-codec",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S slave, I2S standard format, with codec (MAX98091)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -300,7 +329,9 @@
         {
             "name": "puretone-headset-quasar-u535-master-std-codec",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S master, I2S standard format, with codec (MAX98091)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -310,7 +341,9 @@
         {
             "name": "puretone-headset-quasar-u535-slave-rjf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S slave, RJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -320,7 +353,9 @@
         {
             "name": "puretone-headset-quasar-u535-slave-std-nocodec-ldo",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535 (OneOdio DG/coord), I2S slave, standard format, no codec (direct I2S to SOC), LDO regulator, no sine",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -331,7 +366,9 @@
         {
             "name": "puretone-headset-quasar-u535-master-std-nocodec-ldo-hs",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535 (OneOdio HS/node), single radio HS, I2S master, standard format, no codec (direct I2S to SOC), LDO regulator, no sine",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -342,7 +379,9 @@
         {
             "name": "puretone-headset-quasar-u535-slave-std-nocodec-smps",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S slave, I2S standard format, no codec (direct I2S to SOC), SMPS regulator (not LDO), no sine",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -354,7 +393,9 @@
         {
             "name": "puretone-headset-quasar-u535-master-std-nocodec-smps-hs",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535 (OneOdio HS/node), single radio HS, I2S master, standard format, no codec (direct I2S to SOC), SMPS regulator (not LDO), no sine",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -366,7 +407,9 @@
         {
             "name": "puretone-headset-quasar-u535-master-std-sineinj-hs",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S master, I2S standard format, HS local sine on SAI TX (HS drives its own SAI clock; TX-complete re-arms each chunk)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -377,7 +420,9 @@
         {
             "name": "puretone-headset-quasar-u535-dualradio-master-std-nocodec-ldo",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535 (OneOdio HS/node), dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S master, standard format, no codec (direct I2S to SOC), LDO regulator",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
@@ -389,7 +434,9 @@
         {
             "name": "puretone-headset-quasar-u535-dualradio-master-std-nocodec-smps",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535 (OneOdio HS/node), dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S master, standard format, no codec (direct I2S to SOC), SMPS regulator (not LDO)",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
@@ -402,7 +449,9 @@
         {
             "name": "puretone-headset-quasar-u535-single-radio2-smps",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "DIAGNOSTIC: Puretone headset U535, SINGLE radio bound to the physical radio 2 (UWB_L, SPI2, CS=PD5) via SWC_SINGLE_RADIO_ID=2, I2S master, standard format, no codec, SMPS regulator. Exercises the radio-2 line alone under SMPS to isolate a radio-2-line x supply interaction from aggregate dual-radio load.",
             "cacheVariables": {
                 "SWC_SINGLE_RADIO_ID": "2",
@@ -415,7 +464,9 @@
         {
             "name": "puretone-headset-quasar-u535-single-radio2-ldo",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "DIAGNOSTIC control for -single-radio2-smps: same SINGLE radio-2-only build (SWC_SINGLE_RADIO_ID=2) but LDO regulator, for an A/B against SMPS.",
             "cacheVariables": {
                 "SWC_SINGLE_RADIO_ID": "2",
@@ -427,7 +478,9 @@
         {
             "name": "puretone-headset-quasar-u535-cert-dg-smps",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535-slave-std-nocodec-smps"],
+            "inherits": [
+                "puretone-headset-quasar-u535-slave-std-nocodec-smps"
+            ],
             "description": "CERTIFICATION: DG/coord. Boots straight into cert mode 2 (48k 24-bit) with no USER_2 button (CERTIF_FORCE_MODE=2). SMPS, single radio1. LED_USER_1 blinks ~1 Hz while running. TAKE puretone_dongle.bin from this build.",
             "cacheVariables": {
                 "CERTIF_FORCE_MODE": "2"
@@ -436,7 +489,9 @@
         {
             "name": "puretone-headset-quasar-u535-cert-hs-radio1-smps",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535-master-std-nocodec-smps-hs"],
+            "inherits": [
+                "puretone-headset-quasar-u535-master-std-nocodec-smps-hs"
+            ],
             "description": "CERTIFICATION: HS/node on radio1. Boots straight into cert mode 5 (DATA) with no USER_2 button (CERTIF_FORCE_MODE=5). SMPS, single radio1 (default). LED_USER_1 blinks ~1 Hz while running. TAKE puretone_headset.bin from this build.",
             "cacheVariables": {
                 "CERTIF_FORCE_MODE": "5"
@@ -445,7 +500,9 @@
         {
             "name": "puretone-headset-quasar-u535-cert-hs-radio2-smps",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535-single-radio2-smps"],
+            "inherits": [
+                "puretone-headset-quasar-u535-single-radio2-smps"
+            ],
             "description": "CERTIFICATION: HS/node on radio2 (SWC_SINGLE_RADIO_ID=2, UWB_L/SPI2/CS=PD5). Boots straight into cert mode 5 (DATA) with no USER_2 button (CERTIF_FORCE_MODE=5). SMPS. LED_USER_1 blinks ~1 Hz while running. TAKE puretone_headset.bin from this build.",
             "cacheVariables": {
                 "CERTIF_FORCE_MODE": "5"
@@ -454,7 +511,9 @@
         {
             "name": "puretone-headset-quasar-u535-dualradio-slave-std-nocodec-ldo",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535 (OneOdio DG/coord), dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S slave, standard format, no codec (direct I2S to SOC), LDO regulator",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
@@ -466,7 +525,9 @@
         {
             "name": "puretone-headset-quasar-u535-dualradio-slave-std-nocodec-smps",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535 (OneOdio DG/coord), dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S slave, standard format, no codec (direct I2S to SOC), SMPS regulator (not LDO)",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
@@ -479,7 +540,9 @@
         {
             "name": "puretone-headset-quasar-u535-master-ljf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S master, LJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -489,7 +552,9 @@
         {
             "name": "puretone-headset-quasar-u535-slave-ljf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S slave, LJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -499,7 +564,9 @@
         {
             "name": "puretone-headset-quasar-u535-master-rjf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S master, RJF format",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "1",
@@ -509,7 +576,9 @@
         {
             "name": "puretone-headset-quasar-u535-slave-std-sineinj-hs",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S slave, I2S standard format, HS self-clocked local sine on SAI TX (external I2S clock drives timing, no internal timer)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -520,7 +589,9 @@
         {
             "name": "puretone-headset-quasar-u535-dualradio-slave-rjf",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S slave, RJF format",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
@@ -531,7 +602,9 @@
         {
             "name": "puretone-headset-quasar-u535-dualradio-slave-std",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S slave, I2S standard format",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
@@ -542,7 +615,9 @@
         {
             "name": "puretone-headset-quasar-u535-dualradio-master-std",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S master, I2S standard format",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
@@ -553,7 +628,9 @@
         {
             "name": "puretone-headset-quasar-u535-slave-rjf-nocodec-sineinj",
             "hidden": true,
-            "inherits": ["puretone-headset-quasar-u535"],
+            "inherits": [
+                "puretone-headset-quasar-u535"
+            ],
             "description": "Puretone headset U535, I2S slave, RJF, no codec (direct I2S to SOC), sine on both sides: DG injects into pipeline (radio TX), HS self-clocked local tone on SAI TX (external I2S clock drives timing)",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
@@ -564,7 +641,6 @@
                 "SINE_DEBUG_CAPTURE": "1"
             }
         },
-
         {
             "name": "audio-bidirectional-quasar",
             "hidden": true,
@@ -622,7 +698,9 @@
         {
             "name": "audio-unidir-quasar-configure1-slave-rjf",
             "hidden": true,
-            "inherits": ["audio-unidirectional-quasar"],
+            "inherits": [
+                "audio-unidirectional-quasar"
+            ],
             "description": "Audio unidirectional U5A5, configure1 board, I2S slave, RJF format, no codec",
             "cacheVariables": {
                 "NO_CODEC": "1",
@@ -636,7 +714,9 @@
         {
             "name": "audio-unidir-quasar-configure1-master-rjf",
             "hidden": true,
-            "inherits": ["audio-unidirectional-quasar"],
+            "inherits": [
+                "audio-unidirectional-quasar"
+            ],
             "description": "Audio unidirectional U5A5, configure1 board, I2S master, RJF format, no codec",
             "cacheVariables": {
                 "NO_CODEC": "1",
@@ -853,6 +933,42 @@
                 "FALLBACK_PIN_MODE": "4",
                 "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_2"
+            }
+        },
+        {
+            "name": "unidir-u5a5-lock24k-phy-fec150",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "arm-lock24k-phy plus the audio FEC ratio raised from 1.25 to 1.50, which is what swc_api.h says the library uses when set_fec_ratio() is not called. Taking the vendor example the other way, 1.50 down to 1.25, cost it roughly two metres on both SDK versions, so this is that step run in reverse on the real application. One variable against arm-lock24k-phy.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "MAIN_CHANNEL_AUDIO_FEC_RATIO": "SWC_FEC_1_5_0_0"
+            }
+        },
+        {
+            "name": "unidir-u5a5-lock24k-phy-fec1875",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "The same arm at the top of the FEC range, 1.875, to bound how much there is to gain rather than to ship. Redundancy grows the on-air frame and the connection still reserves the top rung's 242 B, so this is the build most likely to run out of timeslot; expect audible corruption rather than an init error if it does, and read it against the 1.50 arm rather than on its own.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "MAIN_CHANNEL_AUDIO_FEC_RATIO": "SWC_FEC_1_8_7_5"
             }
         },
         {
