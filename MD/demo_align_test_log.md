@@ -730,3 +730,26 @@ puretone 用到的 SAC API 裡 20 個相同、8 個簽章不同、3 個沒有對
 | **兩邊一樣遠** | core 被洗清，差異回到應用層或其組態 —— 那表示 ledger §2.1「已經對齊」清單裡又有東西是錯的 |
 
 **兩邊都要成對燒（v240 coordinator 不會跟 v140 node 通）**，走跟 5 m / 8 m 同一條路線、同一個朝向。
+
+#### 第一版 v140 bin 配得上但當住 —— 已修
+
+`sac_fallback_add_mode()` 有一道檢查：
+
+```c
+SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE, return);
+```
+
+而 `sac_fallback_mode_get_defaults()` 從 `{0}` 起手、**從來不設 `sample_count`**，我補的階層註冊也沒設，
+所以 `add_mode` 失敗、`ASSERT_SAC_STATUS` 卡住。配對發生在音訊初始化之前，
+所以症狀正好是「配得上、然後沒聲音」而不是連不上。
+
+兩階都補上 `sample_count = 13`，由 78 B 的空中 payload 推導（13 × 2ch × 3 B）而不是寫死。
+兩階載的都是同樣 13 個 sample —— fallback 階的差別是打包成 16-bit，不是載得比較少。
+
+> **這一格不能從 v2.4.0 那邊照抄**：它的 `sac_fallback_mode_cfg_t` 預設值本身就帶可用的
+> `sample_count`，所以它的範例從來不用設。這是兩個 audio core 的**第三個**差異 ——
+> 前兩個是 mode 指標 vs index 模型、以及 `sac_error_handler` 的簽章。
+>
+> 同一個函式對 TX 端還有第二道檢查（`consumer_buffer_load_threshold_tenths` 預設 13，
+> 必須小於 `consumer_buffer_size_tenths` ＝ `SAC_LATENCY_QUEUE_SIZE` × 10 ＝ 110），
+> 這次改用靜態驗證而不是再上板試一次。
