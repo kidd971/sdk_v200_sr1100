@@ -16,10 +16,7 @@
 /* **** Main Channel Settings. **** */
 
 #define MAIN_CHANNEL_SAMPLE_RATE_HZ 96000
-/* 2026-09-02: 36, the demo's mode 1 base. Was 40. Every rung below is derived from this, so it
- * moves the whole ladder -- see MD/demo_align_test_log.md stage 02. Both derived counts still
- * divide exactly, which is required: 36 x 26/9 / 2 = 52 and 36 x 40/10 / 4 = 36. */
-#define MAIN_CHANNEL_SAMPLE_COUNT   36
+#define MAIN_CHANNEL_SAMPLE_COUNT   40
 #define MAIN_CHANNEL_CHANNEL_COUNT  2
 #define MAIN_CHANNEL_BIT_DEPTH      24
 /* Maximum Latency. */
@@ -42,51 +39,9 @@
 #define MAIN_CHANNEL_FBK_3_LATENCY_MS 40
 #define MAIN_CHANNEL_FBK_4_LATENCY_MS 40
 /* Fallback modes sample count. */
-/* 2026-09-02: aligned to the demo's mode 1 -- 36 / 30 / 38. Note rung 2 goes UP, 34 -> 38, while
- * rung 1 goes down: the demo's ladder is not uniformly smaller, and only taking the reductions
- * would stop it being the demo's ladder. */
-#define MAIN_CHANNEL_FBK_0_SAMPLE_COUNT 36
-
-/* Accumulator ratios for rungs 1 and 2, and the counts derived from them.
- *
- * 2026-09-03: 5/3 and 19/9, the demo's mode 1. Both were 17/10, which is mode 0's, and which
- * stage 02 left behind when it moved the base count from 40 to 36 and hand-wrote 30 and 38.
- *
- * That combination did not hold together. The accumulator works in BYTES on the producer payload
- * -- 288 B here, 36 samples x 2 ch x 32-bit I2S -- so 17/10 collected 288 x 17 / 10 = 489 B, which
- * is 61.125 stereo frames: not a whole number of frames, and after the 1:2 decimation not the 30
- * and 38 the modes declared. Rung 2 was the bad one: it announced 38 samples and produced about
- * 30.
- *
- * That gap is not cosmetic. sac_fallback writes the mode's sample_count into
- * pipeline->_internal.current_sample_count, and the node's interpolation path checks the arriving
- * packet against it -- sac_src_cmsis.c, `sample_count_in != expected_sample_count_in` returns
- * SAC_ERR_INVALID_PACKET_SIZE -- so a rung whose declared count does not match what the
- * coordinator actually sends has every packet on it dropped. Silence on that rung, not degraded
- * audio, which is why it would not have shown up as "sounds worse".
- *
- * The demo's ratios divide exactly at this base: 288 x 5/3 = 480 B = 60 frames, and
- * 288 x 19/9 = 608 B = 76 frames. Halved by the 1:2 resampler they give exactly the 30 and 38
- * the ladder wants.
- *
- * The counts below are DERIVED for the same reason modes 3 and 4 are: a hand-written count is
- * free to disagree with the accumulator that feeds it, and that disagreement is the bug above. */
-#define MAIN_CHANNEL_FBK_1_ACC_MUL 5
-#define MAIN_CHANNEL_FBK_1_ACC_DIV 3
-#define MAIN_CHANNEL_FBK_2_ACC_MUL 19
-#define MAIN_CHANNEL_FBK_2_ACC_DIV 9
-/* Resampler ratio for rungs 1 and 2: 2 puts them at 48 kHz, the same 1:2 stage mode 3 uses. */
-#define MAIN_CHANNEL_FBK_1_RUNG_DIV 2
-#define MAIN_CHANNEL_FBK_2_RUNG_DIV 2
-/* DERIVED -- never hand-written.
- *   36 x 5/3  =  60 @96 kHz, / 2 = 30 @48 kHz.
- *   36 x 19/9 =  76 @96 kHz, / 2 = 38 @48 kHz. */
-#define MAIN_CHANNEL_FBK_1_SAMPLE_COUNT                                                      \
-    ((MAIN_CHANNEL_SAMPLE_COUNT * MAIN_CHANNEL_FBK_1_ACC_MUL / MAIN_CHANNEL_FBK_1_ACC_DIV) / \
-     MAIN_CHANNEL_FBK_1_RUNG_DIV)
-#define MAIN_CHANNEL_FBK_2_SAMPLE_COUNT                                                      \
-    ((MAIN_CHANNEL_SAMPLE_COUNT * MAIN_CHANNEL_FBK_2_ACC_MUL / MAIN_CHANNEL_FBK_2_ACC_DIV) / \
-     MAIN_CHANNEL_FBK_2_RUNG_DIV)
+#define MAIN_CHANNEL_FBK_0_SAMPLE_COUNT 40
+#define MAIN_CHANNEL_FBK_1_SAMPLE_COUNT 34
+#define MAIN_CHANNEL_FBK_2_SAMPLE_COUNT 34
 
 /* **** Bottom rungs (modes 3 and 4) knobs **** */
 /* Accumulator ratio, as mul/div. This is the retransmission-headroom knob, and the only one: the
@@ -111,15 +66,8 @@
  * keeping mode 4 below mode 3 requires acc4 < 2 x acc3 -- at exactly 2x the two rungs land on the
  * same size and the SWC thresholds stop descending, which is an assert at init. 46/10 is that 2x
  * boundary. 40/10 sits under it. */
-/* 2026-09-02: 26/9, the demo's mode 1 rung 3, replacing 23/10. Retransmission headroom on this
- * rung goes 2.3x -> 2.89x and the rung grows from 54 B to 60 B.
- *
- * This raises the payload that ISI has to fit in a 250 us slot, which is the thing that crashed at
- * 100 B under level 2. At 60 B against the 54 B that was already safe, and at ISI level 1 rather
- * than 2, there is margin -- but this is the change in stage 02 that could bite, so if long-range
- * obstruction starts crashing again, look here first and not at the sample counts. */
-#define MAIN_CHANNEL_FBK_3_ACC_MUL 26
-#define MAIN_CHANNEL_FBK_3_ACC_DIV 9
+#define MAIN_CHANNEL_FBK_3_ACC_MUL 23
+#define MAIN_CHANNEL_FBK_3_ACC_DIV 10
 #define MAIN_CHANNEL_FBK_4_ACC_MUL 40
 #define MAIN_CHANNEL_FBK_4_ACC_DIV 10
 /* Resampler ratio for mode 3: 2 puts it at 48 kHz. */
@@ -212,16 +160,16 @@
 #define MAIN_CHANNEL_ACC_MUL           \
     {                                  \
         1,                             \
-        MAIN_CHANNEL_FBK_1_ACC_MUL,    \
-        MAIN_CHANNEL_FBK_2_ACC_MUL,    \
+        17,                            \
+        17,                            \
         MAIN_CHANNEL_FBK_3_ACC_MUL,    \
         MAIN_CHANNEL_FBK_4_ACC_MUL,    \
     }
 #define MAIN_CHANNEL_ACC_DIV           \
     {                                  \
         1,                             \
-        MAIN_CHANNEL_FBK_1_ACC_DIV,    \
-        MAIN_CHANNEL_FBK_2_ACC_DIV,    \
+        10,                            \
+        10,                            \
         MAIN_CHANNEL_FBK_3_ACC_DIV,    \
         MAIN_CHANNEL_FBK_4_ACC_DIV,    \
     }
