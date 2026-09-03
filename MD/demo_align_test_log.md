@@ -753,3 +753,23 @@ SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE,
 > 同一個函式對 TX 端還有第二道檢查（`consumer_buffer_load_threshold_tenths` 預設 13，
 > 必須小於 `consumer_buffer_size_tenths` ＝ `SAC_LATENCY_QUEUE_SIZE` × 10 ＝ 110），
 > 這次改用靜態驗證而不是再上板試一次。
+
+#### 補了 sample_count 之後還是當 —— 改成讓板子自己說在哪
+
+補 `sample_count` 是必要的但不是全部。與其猜第三次，這一版讓失效自己現形：
+
+| 訊號 | 怎麼判讀 |
+|---|---|
+| **RGB 變紅** | `facade_print_error_string()` 在印之前會把 RGB 設紅，**只有 SAC assert 會這樣**。當機但燈不紅 ＝ 別的失效，audio core 可以排除 |
+| **USB CDC** | 這支範例的 console 是 `tud_cdc` 不是 UART，要開板子的 USB 序列埠才看得到 |
+| **那一行** | `sac_error_handler` 現在印 `SAC Error <code> at <function>:<line>`，不再只有錯誤碼 |
+
+另外兩件事**用讀原始碼確認過不是原因**，不用再試：
+
+- **I2C 拆分**：`facade_board_init()` 早就呼叫過 `quasar_audio_init_i2c()`，
+  這正是 `max98091_reset_codec()` 放在那個位置能work的原因。我先前多加的那次是冗餘的，已移除 ——
+  該處只該有 `quasar_audio_init_sai()`。
+- **`add_mode` 的位置**：`sac_fallback_init()` 設 `_internal.pipeline`，
+  而它是在 `sac_pipeline_setup()` 期間由處理級的 init 呼叫的，
+  所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
+  所以**放在前面反而會被清掉**。
