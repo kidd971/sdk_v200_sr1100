@@ -312,9 +312,28 @@ bin/demo-align/<NN>-<slug>/
 
 | 目錄 | 改動 | 狀態 | 近端遮擋 | 遠端掉線距離 | 備註 |
 |---|---|---|---|---|---|
+| `arm-lock24k-phy` | **只有兩格，都是 PHY**：ladder 釘在 rung 4；ISI 1 → **2**。其餘全部維持 stage 03 的出貨值，連 `max_payload_size` 都不縮 —— demo 自己也沒縮（它 mode 1 的連線是 218 B，rung 4 只送 47 B）| **已建** | — | — | 單 radio。preset `unidir-u5a5-lock24k-phy`。**這是「抄 demo 底階 PHY」的最小版本** |
 | `arm-lock24k` | ladder 釘在 rung 4，該階用到的每一格全部填 demo mode 1：ISI 2、資料連線功率與 CCA、`DATA_TX_PERIOD_MS` 3、rung 4 latency 15 ms、producer 佇列 +3，並把連線的 `max_payload_size` 縮到該階的 48 B | **已建** | — | — | 疊在 03 上。**釘階把第 3 類的 P 解開了** —— per-rung ISI 只在有多階時才有意義，釘死一階之後全域 ISI 2 就等於 demo 在那階的設定。preset `unidir-u5a5-lock24k` |
 
-> **這一臂為什麼值得先做。** 01 與 03 各回答了「這一格重不重要」，兩次都是不重要。
+> **`arm-lock24k-phy` 為什麼只有兩格。** demo 底兩階跑的 preset 1，`swc_api.c` 是逐欄從 preset 0 複製出來的，
+> 只有一欄不同 —— 原始碼的註解就寫著 `/* Preset1 = Preset0 + ISI_MITIG_2. */`：
+>
+> | preset 欄位 | 來源 | W240 現況 |
+> |---|---|---|
+> | `fec_rate` | 連線 FEC `SWC_FEC_1_2_5_0` | 相同 |
+> | `chip_code` | 連線 modulation `SWC_MOD_IOOK` | 相同 |
+> | `chip_repetition` | 連線的 `chip_repet`，未設 → 0 | v2.4.0 移除欄位 → 0 |
+> | `reply_addr` | 寫死 0 | 相同 |
+> | `expect_auto_reply` | 連線的 `ack_enable` | 相同 |
+> | **`isi_mitig`** | **`SWC_ISI_MITIG_2`** | 1 |
+>
+> 所以「抄 demo 的底階 PHY」＝ 一個巨集。第二格（釘階）是因為 `NODE_ISI_MITIG` 是全域的，
+> 只有在「只用得到那一階」時才等於 preset 1 的意思。
+>
+> 這一臂與 `arm-lock24k` 的分工：前者是 PHY 單獨問，後者把 J、K、O、H、N 一起加上去。
+> **先燒 `-phy`** —— 它有效的話，答案就是 PHY，不必再拆七格。
+
+> **`arm-lock24k` 這一臂為什麼值得做。** 01 與 03 各回答了「這一格重不重要」，兩次都是不重要。
 > 連兩次 NG 之後，有用的問題換了形狀：與其再付四個單格 stage 的代價、而它們很可能也全是 NG，
 > 不如先問「天花板用設定搆不搆得到」。搆得到就回頭二分；搆不到，
 > 那是比四個 NG 更強的陳述 —— 遠端的設定空間已經窮盡，差異在應用層以下。

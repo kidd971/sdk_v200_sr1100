@@ -795,6 +795,23 @@
             }
         },
         {
+            "name": "unidir-u5a5-lock24k-phy",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "Single radio, ladder pinned to rung 4 (24 kHz ADPCM), ISI mitigation level 2. Two variables only, both PHY: the demo's bottom-rung PHY preset is preset 0 plus ISI 2 and nothing else, and pinning is what makes a global ISI level mean the same thing. Everything else stays at the shipped stage-03 values -- including the connection's payload size, because the demo does not shrink its connection either. Builds both roles; flash both.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2"
+            }
+        },
+        {
             "name": "unidir-u5a5-lock24k",
             "inherits": [
                 "base",
