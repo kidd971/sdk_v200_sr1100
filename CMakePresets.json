@@ -954,6 +954,24 @@
             }
         },
         {
+            "name": "unidir-u5a5-lock24k-phy-slot350",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "arm-lock24k-phy with every timeslot at 350 us instead of the shipped 250. The cycle becomes 21 x 350 = 7350 us, so the coordinator's 20 slots give 2721 transmit opportunities a second against 3175 at 300 us and 3810 at 250. Rung 4 needs 600 packets a second, so retransmission attempts per packet fall to about 4.5. The measured obstruction at 6 m had the coordinator using nearly every slot -- tx 3130 with idle 38 -- so this arm removes capacity from precisely the condition that fails, while adding 40 percent more room in the slot for the preamble. Same two-effects-in-opposite-directions problem as the 300 us arm, further apart.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "TIMESLOT_US": "350"
+            }
+        },
+        {
             "name": "unidir-u5a5-lock24k-phy-fec150",
             "inherits": [
                 "base",
