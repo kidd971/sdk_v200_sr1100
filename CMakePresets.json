@@ -936,6 +936,24 @@
             }
         },
         {
+            "name": "unidir-u5a5-lock24k-phy-ackmax",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "arm-lock24k-phy with the node's audio ACK at the rail: width 7, gain 0, every band. E1 at the null showed the return path failing first -- rej at the headset rises from about 30 to 102-367 a second exactly when lma reaches zero, meaning packets arrive and their acknowledgments do not, while rx holds at 600. The txna floor of about 330 a second at point blank is the same signature. Stage 03 took the ACK width from 7 down to 5, so every demo-align arm has carried a weaker ACK than the original mainline. The arms ledger measured ACK-at-ceiling NG by drop-out distance; the metric now is whether the txna floor and the rej-at-null fall, and whether txok survives the bookshelf spot.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "ACK_TX_POWER_MAX": "1"
+            }
+        },
+        {
             "name": "unidir-u5a5-lock24k-phy-calib",
             "inherits": [
                 "base",
