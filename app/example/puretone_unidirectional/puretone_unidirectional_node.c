@@ -1636,13 +1636,21 @@ static void print_stats_compact(void)
     uint32_t rx_ok = (rx != NULL) ? rx->packet_successfully_received_count : 0;
     uint32_t rej = (rx != NULL) ? rx->packet_rejected_count : 0;
     uint32_t miss = (rx != NULL) ? rx->no_packet_reception_count : 0;
-    /* Tenths of a dB, straight from the core -- see swc_statistics_t. Unlike the 0-255
+    /* Tenths of a dB, BLOCK averages -- see swc_statistics_t.
+     *
+     * Not the *_avg fields, whose own comment is "Average of ALL values": those are
+     * cumulative since boot, so a reading taken after walking out from close range stays
+     * contaminated by the near-field samples and keeps drifting down while the board sits
+     * still. That was visible in the first 6 m log -- rssi sliding 29.8 to 28.5 over
+     * sixteen stationary seconds, which is the mean still converging rather than the
+     * signal changing. The block averages are windowed, so a reading settles and means
+     * what it says at the distance it was taken. Unlike the 0-255
      * link_margin byte these are absolute, so they can be compared against the SPARK audio
      * demo at the same distance without correlating two consoles, and they separate the two
      * things link margin cannot: less signal arriving (rssi) from more noise (rnsi). */
-    uint32_t rx_rssi = (rx != NULL) ? rx->rssi_avg : 0;
-    uint32_t rx_rnsi = (rx != NULL) ? rx->rnsi_avg : 0;
-    uint32_t rx_lma = (rx != NULL) ? rx->link_margin_avg : 0;
+    uint32_t rx_rssi = (rx != NULL) ? rx->rssi_block_avg_tenth_db : 0;
+    uint32_t rx_rnsi = (rx != NULL) ? rx->rnsi_block_avg_tenth_db : 0;
+    uint32_t rx_lma = (rx != NULL) ? rx->link_margin_block_avg_tenth_db : 0;
     uint32_t rx_rate = 0;
     uint32_t rej_rate = 0;
     uint32_t miss_rate = 0;

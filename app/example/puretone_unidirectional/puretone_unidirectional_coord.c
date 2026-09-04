@@ -1901,12 +1901,20 @@ static void print_stats_compact(void)
      * "the air was empty because nothing was produced" apart from "packets were sent and did
      * not arrive". Those two look identical from either end alone. */
     uint32_t tx_idle = (tx != NULL) ? tx->no_packet_tranmission_count : 0;
-    /* Tenths of a dB, straight from the core -- see swc_statistics_t. On a TX connection these
+    /* Tenths of a dB, BLOCK averages -- see swc_statistics_t.
+     *
+     * Not the *_avg fields, whose own comment is "Average of ALL values": those are
+     * cumulative since boot, so a reading taken after walking out from close range stays
+     * contaminated by the near-field samples and keeps drifting down while the board sits
+     * still. That was visible in the first 6 m log -- rssi sliding 29.8 to 28.5 over
+     * sixteen stationary seconds, which is the mean still converging rather than the
+     * signal changing. The block averages are windowed, so a reading settles and means
+     * what it says at the distance it was taken. On a TX connection these
      * describe what the peer's acknowledgment carries back, so they read the return path rather
      * than the audio one; the headset's [HS] line is the reading that matters for range. */
-    uint32_t tx_rssi = (tx != NULL) ? tx->rssi_avg : 0;
-    uint32_t tx_rnsi = (tx != NULL) ? tx->rnsi_avg : 0;
-    uint32_t tx_lma = (tx != NULL) ? tx->link_margin_avg : 0;
+    uint32_t tx_rssi = (tx != NULL) ? tx->rssi_block_avg_tenth_db : 0;
+    uint32_t tx_rnsi = (tx != NULL) ? tx->rnsi_block_avg_tenth_db : 0;
+    uint32_t tx_lma = (tx != NULL) ? tx->link_margin_block_avg_tenth_db : 0;
     uint32_t cca_rate = 0;
     uint32_t drop_rate = 0;
     uint32_t tx_rate = 0;
