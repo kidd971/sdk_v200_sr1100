@@ -1884,6 +1884,7 @@ static const char *fallback_mode_name(uint8_t mode)
 static void print_stats_compact(void)
 {
     static uint32_t prev_cca_fail, prev_tx_drop, prev_tx, prev_idle, prev_tick;
+    static uint32_t prev_ok, prev_na, prev_to;
     static bool prev_valid;
 
     char line[224];
@@ -1901,6 +1902,27 @@ static void print_stats_compact(void)
      * "the air was empty because nothing was produced" apart from "packets were sent and did
      * not arrive". Those two look identical from either end alone. */
     uint32_t tx_idle = (tx != NULL) ? tx->no_packet_tranmission_count : 0;
+    /* The two halves of tx_sent, kept apart, plus the core's own timeout drops.
+     *
+     * Summed they cannot tell the two failures apart, and under obstruction at 6 m that is
+     * exactly the question. no_packet_tranmission_count is documented as incrementing when
+     * there is nothing to send at the start of a TX timeslot, and it took almost every slot
+     * while cca_fail and tx_drop both stayed at zero -- so the coordinator was not being
+     * blocked, it had nothing queued. Whether that is because the radio was failing to get
+     * anything through, or because the pipeline stopped feeding it, is the split below:
+     *
+     *   txna high, txok low   attempts are being made and not acknowledged. The radio is
+     *                         trying and failing, and the idle slots are what is left after
+     *                         the queue drains faster than it refills.
+     *   both near zero        nothing is being attempted at all. The failure is above the
+     *                         radio -- the connection is down, or the pipeline has stalled --
+     *                         and a 3.5 dB obstruction loss is not what is ending the link.
+     *
+     * drop is packet_dropped_count, the core's timeout mechanism, which is a different counter
+     * from the fallback info's tx_pkt_dropped already printed as tx_drop. */
+    uint32_t tx_ok = (tx != NULL) ? tx->packet_sent_and_acked_count : 0;
+    uint32_t tx_na = (tx != NULL) ? tx->packet_sent_and_not_acked_count : 0;
+    uint32_t tx_to = (tx != NULL) ? tx->packet_dropped_count : 0;
     /* Tenths of a dB, BLOCK averages -- see swc_statistics_t.
      *
      * Not the *_avg fields, whose own comment is "Average of ALL values": those are
@@ -1919,6 +1941,9 @@ static void print_stats_compact(void)
     uint32_t drop_rate = 0;
     uint32_t tx_rate = 0;
     uint32_t idle_rate = 0;
+    uint32_t ok_rate = 0;
+    uint32_t na_rate = 0;
+    uint32_t to_rate = 0;
 
     if (prev_valid) {
         uint32_t dms = now - prev_tick;
@@ -1928,18 +1953,25 @@ static void print_stats_compact(void)
             drop_rate = (uint32_t)(((uint64_t)(info.tx_pkt_dropped - prev_tx_drop) * 1000U) / dms);
             tx_rate = (uint32_t)(((uint64_t)(tx_sent - prev_tx) * 1000U) / dms);
             idle_rate = (uint32_t)(((uint64_t)(tx_idle - prev_idle) * 1000U) / dms);
+            ok_rate = (uint32_t)(((uint64_t)(tx_ok - prev_ok) * 1000U) / dms);
+            na_rate = (uint32_t)(((uint64_t)(tx_na - prev_na) * 1000U) / dms);
+            to_rate = (uint32_t)(((uint64_t)(tx_to - prev_to) * 1000U) / dms);
         }
     }
     prev_cca_fail = info.cca_fail_count;
     prev_tx_drop = info.tx_pkt_dropped;
     prev_tx = tx_sent;
     prev_idle = tx_idle;
+    prev_ok = tx_ok;
+    prev_na = tx_na;
+    prev_to = tx_to;
     prev_tick = now;
     prev_valid = true;
 
     snprintf(line, sizeof(line),
-             "[DG] " FW_VERSION_COMPACT " %lu fb=%u %-13s tx=%lu/s idle=%lu/s cca_fail=%lu/s tx_drop=%lu/s rssi=%lu.%lu rnsi=%lu.%lu lma=%lu.%lu\r\n", (unsigned long)now,
+             "[DG] " FW_VERSION_COMPACT " %lu fb=%u %-13s tx=%lu/s idle=%lu/s txok=%lu/s txna=%lu/s to=%lu/s cca_fail=%lu/s tx_drop=%lu/s rssi=%lu.%lu rnsi=%lu.%lu lma=%lu.%lu\r\n", (unsigned long)now,
              (unsigned)fb_mode, fallback_mode_name(fb_mode), (unsigned long)tx_rate, (unsigned long)idle_rate,
+             (unsigned long)ok_rate, (unsigned long)na_rate, (unsigned long)to_rate,
              (unsigned long)cca_rate, (unsigned long)drop_rate,
              (unsigned long)(tx_rssi / 10U), (unsigned long)(tx_rssi % 10U),
              (unsigned long)(tx_rnsi / 10U), (unsigned long)(tx_rnsi % 10U),
