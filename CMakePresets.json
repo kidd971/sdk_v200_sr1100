@@ -936,6 +936,42 @@
             }
         },
         {
+            "name": "unidir-u5a5-lock24k-phy-calib",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "arm-lock24k-phy with RADIO_USE_SAVED_CALIB true, which is what the SPARK audio demo passes on the same EVK while this application has always passed false, inherited from the SDK example. Calibration is what the demodulator runs on, so this moves the decode threshold rather than the link margin -- the axis section 24 identified, where txok holds at exactly 600/s from lma 35 down to 2.8 and collapses at 2.0. The arms ledger has saved calibration measured NG, but that measured drop-out distance at ISI 1 before the ladder was pinned and before any counter could see where the edge sits.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "RADIO_USE_SAVED_CALIB": "true"
+            }
+        },
+        {
+            "name": "unidir-u5a5-lock24k-phy-fec150-db",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "arm-lock24k-phy at FEC ratio 1.50, the library default, against the 1.25 this application has always passed. Carries the dB and txok/txna instrumentation so it can be read on the cliff metric. Coding gain lowers the Eb/N0 the demodulator needs, so this moves the decode threshold, not the margin -- section 13.2 called it buying margin and that was wrong. Every connection moves together; audio alone fails at init with error -44, connections sharing a timeslot must agree on the frame fields.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "CONN_FEC_RATIO": "SWC_FEC_1_5_0_0"
+            }
+        },
+        {
             "name": "unidir-u5a5-lock24k-phy-slot300",
             "inherits": [
                 "base",
