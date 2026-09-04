@@ -936,6 +936,24 @@
             }
         },
         {
+            "name": "unidir-u5a5-lock24k-phy-slot300",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "arm-lock24k-phy with every timeslot lengthened from 250 us to 300 us on both roles. Not an alignment item -- the demo runs 250 us too -- but a diagnostic: 20 percent more room in the slot for the preamble, without touching any value the demo also sets. It costs transmit opportunities, 3810 a second down to 3175, so retransmission attempts per packet fall from about 6.35 to 5.29 and the two effects pull against each other. One variable against arm-lock24k-phy, which measured 5 m with rx/s 11 and lm 0 at the drop.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "0",
+                "FALLBACK_PIN_MODE": "4",
+                "FALLBACK_PIN_SHRINK_PAYLOAD": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2",
+                "TIMESLOT_US": "300"
+            }
+        },
+        {
             "name": "unidir-u5a5-lock24k-phy-fec150",
             "inherits": [
                 "base",

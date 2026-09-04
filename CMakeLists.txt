@@ -162,6 +162,10 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(CONN_FEC_RATIO=${CONN_FEC_RATIO})
     endif()
 
+    if (DEFINED TIMESLOT_US)
+        add_compile_definitions(TIMESLOT_US=${TIMESLOT_US})
+    endif()
+
     if (DEFINED MAIN_CHANNEL_SWC_CCA_AUDIO_TRY_COUNT)
         add_compile_definitions(MAIN_CHANNEL_SWC_CCA_AUDIO_TRY_COUNT=${MAIN_CHANNEL_SWC_CCA_AUDIO_TRY_COUNT})
     endif()

@@ -121,15 +121,42 @@
 #define CONN_FEC_RATIO SWC_FEC_1_2_5_0
 #endif
 
+/* Duration of every timeslot in the schedule, in microseconds.
+ *
+ * 2026-09-04. Both this application and the SPARK audio demo run 21 slots of 250 us -- verified
+ * cell by cell in section 10 of the ledger, along with the rest of the radio and MAC layer -- so
+ * this is NOT an alignment item. It is a diagnostic knob, and one of the few remaining ways to
+ * change the physical link without changing any value the demo also sets.
+ *
+ * What a longer slot buys. The preamble has to fit in the slot alongside the frame, and the frame
+ * is sized from the connection max_payload_size rather than from what a given rung actually
+ * sends. That budget is what makes ISI level 3 fail as audible corruption at the top of the
+ * ladder, and it is why the 1.50 FEC arm has a frame that may not fit. 300 us is 20 percent more
+ * room for all of it.
+ *
+ * What it costs. The cycle grows from 21 x 250 = 5250 us to 21 x 300 = 6300 us, so the
+ * coordinator 20 slots go from 3810 transmit opportunities a second to 3175 -- the number the
+ * [DG] line reports as idle/s. The audio packet rate is set by the SAC producer, not by the
+ * schedule, so at rung 4 600 pkt/s there is still ample room; what shrinks is retransmission
+ * attempts per packet, from about 6.35 to 5.29. That is a real loss of robustness pulling against
+ * the extra preamble room, and the two are not separable in one measurement.
+ *
+ * BOTH ROLES MUST AGREE. The schedule is the frame both ends count slots against; a mismatched
+ * pair does not link at all, and that looks like a pairing failure rather than a timing one.
+ */
+#ifndef TIMESLOT_US
+#define TIMESLOT_US 250
+#endif
+
 /* Specifies the schedule configuration. */
 // clang-format off
-#define SCHEDULE                 \
-    {                            \
-        250, 250, 250, 250, 250, \
-        250, 250, 250, 250, 250, \
-        250, 250, 250, 250, 250, \
-        250, 250, 250, 250, 250, \
-        250,                     \
+#define SCHEDULE \
+    { \
+        TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, \
+        TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, \
+        TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, \
+        TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, TIMESLOT_US, \
+        TIMESLOT_US, \
     }
 #define COORD_TIMESLOTS                                                                                                       \
     {                                                                                                                         \
