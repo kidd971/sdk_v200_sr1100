@@ -2370,3 +2370,52 @@ E3 不需要新 build（bin 已存在），只需要在這個點量。這是目�
 
 深凹洞主因既是前向，ackmax 不會救深凹洞的斷音。但它仍能回答 §24.3 的
 330/s txna 底線是不是 ACK 太弱 —— 那是獨立的一格，且關係到整體重傳效率。
+
+---
+
+## 30. E3 儀器化：原廠範例只有整段 stat，改成每秒率
+
+### 30.1 為什麼那份 stat block 不能用
+
+`core-ab-coded` 是原廠 audio_unidirectional 範例，沒有 puretone 的 `[DG]`/`[HS]` 精簡行，
+只有內建的完整 stat block。三個問題：
+
+- **累積值，不是每秒率** —— 深凹洞的崩潰是動態的，累積百分比看不出來
+- **手動按鍵才印一次** —— 對不上崩潰的時間點
+- **兩個 SDK 版本格式不同**（v1.4.0 走 `sac_pipeline_format_stats`），不能直接並排
+
+（附帶：那份 v2.4.0 的 stat `Link Margin Block Average: 343` = 34.3 dB，是近距離讀數，正常。）
+
+### 30.2 加了跟 puretone 一致的 `[EX]` 行
+
+兩側 node 的 `print_stats()` 開頭各插一段，每秒印：
+
+```
+[EX] <sdk> rx=<n>/s rej=<n>/s miss=<n>/s rssi=x.x rnsi=x.x lma=x.x
+```
+
+`rx/rej/miss` 是 `swc_connection_update_stats(rx_audio_conn)` 的每秒差分，
+`rssi/rnsi/lma` 是 block average（十分之一 dB）。v2.4.0 用 `facade_get_tick_ms` 算窗口，
+v1.4.0 的 `print_stats` 本來就每秒觸發，用固定 1000 ms 窗口。**兩側欄位與尺度相同，可並排。**
+
+### 30.3 E3 的 bin（node 都重編，coord 未變）
+
+| | coord / node |
+|---|---|
+| `bin/demo-align/core-ab-coded/v240/` | `72cd2100…` / `0d667c5d…` |
+| `bin/demo-align/core-ab-coded/v140/` | `ad9085df…` / `e4e911bd…` |
+
+**一個目錄裡的兩顆一起燒；兩個 SDK 版本不互通。**
+
+### 30.4 量法與判決（同 §29.4）
+
+站上那個深凹洞點（不用遮擋就已 lma=0，加人體到崩），各錄 node 的 `[EX]` 崩潰段：
+
+| 結果 | 結論 |
+|---|---|
+| v1.4.0 `rx` 保 600、v2.4.0 崩 | **H1 定案**：v2.4.0 解調地板較高 |
+| 兩側都崩 | 範例缺 demo app 有的東西 → 回 app 層 |
+| 兩側都保 600 | 需 pinned 組態才觸發 → 交互作用 |
+
+注意：範例是 ISI 0、每包約 1.33 次嘗試（§8 附記），不是 pinned 組態；
+若兩側都保，代表 puretone 的釘階＋ISI 2 組態本身參與了崩潰，那是另一條線。
