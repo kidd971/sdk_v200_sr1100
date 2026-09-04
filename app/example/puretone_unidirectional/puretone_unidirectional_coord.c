@@ -1886,7 +1886,7 @@ static void print_stats_compact(void)
     static uint32_t prev_cca_fail, prev_tx_drop, prev_tx, prev_idle, prev_tick;
     static bool prev_valid;
 
-    char line[160];
+    char line[224];
     swc_error_t swc_err = SWC_ERR_NONE;
     sac_status_t sac_status = SAC_OK;
     uint32_t now = facade_get_tick_ms();
@@ -1901,6 +1901,12 @@ static void print_stats_compact(void)
      * "the air was empty because nothing was produced" apart from "packets were sent and did
      * not arrive". Those two look identical from either end alone. */
     uint32_t tx_idle = (tx != NULL) ? tx->no_packet_tranmission_count : 0;
+    /* Tenths of a dB, straight from the core -- see swc_statistics_t. On a TX connection these
+     * describe what the peer's acknowledgment carries back, so they read the return path rather
+     * than the audio one; the headset's [HS] line is the reading that matters for range. */
+    uint32_t tx_rssi = (tx != NULL) ? tx->rssi_avg : 0;
+    uint32_t tx_rnsi = (tx != NULL) ? tx->rnsi_avg : 0;
+    uint32_t tx_lma = (tx != NULL) ? tx->link_margin_avg : 0;
     uint32_t cca_rate = 0;
     uint32_t drop_rate = 0;
     uint32_t tx_rate = 0;
@@ -1924,9 +1930,12 @@ static void print_stats_compact(void)
     prev_valid = true;
 
     snprintf(line, sizeof(line),
-             "[DG] " FW_VERSION_COMPACT " %lu fb=%u %-13s tx=%lu/s idle=%lu/s cca_fail=%lu/s tx_drop=%lu/s\r\n", (unsigned long)now,
+             "[DG] " FW_VERSION_COMPACT " %lu fb=%u %-13s tx=%lu/s idle=%lu/s cca_fail=%lu/s tx_drop=%lu/s rssi=%lu.%lu rnsi=%lu.%lu lma=%lu.%lu\r\n", (unsigned long)now,
              (unsigned)fb_mode, fallback_mode_name(fb_mode), (unsigned long)tx_rate, (unsigned long)idle_rate,
-             (unsigned long)cca_rate, (unsigned long)drop_rate);
+             (unsigned long)cca_rate, (unsigned long)drop_rate,
+             (unsigned long)(tx_rssi / 10U), (unsigned long)(tx_rssi % 10U),
+             (unsigned long)(tx_rnsi / 10U), (unsigned long)(tx_rnsi % 10U),
+             (unsigned long)(tx_lma / 10U), (unsigned long)(tx_lma % 10U));
     facade_print_string(line);
 }
 #endif /* !STATS_VERBOSE */

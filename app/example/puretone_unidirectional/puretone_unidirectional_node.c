@@ -1636,6 +1636,13 @@ static void print_stats_compact(void)
     uint32_t rx_ok = (rx != NULL) ? rx->packet_successfully_received_count : 0;
     uint32_t rej = (rx != NULL) ? rx->packet_rejected_count : 0;
     uint32_t miss = (rx != NULL) ? rx->no_packet_reception_count : 0;
+    /* Tenths of a dB, straight from the core -- see swc_statistics_t. Unlike the 0-255
+     * link_margin byte these are absolute, so they can be compared against the SPARK audio
+     * demo at the same distance without correlating two consoles, and they separate the two
+     * things link margin cannot: less signal arriving (rssi) from more noise (rnsi). */
+    uint32_t rx_rssi = (rx != NULL) ? rx->rssi_avg : 0;
+    uint32_t rx_rnsi = (rx != NULL) ? rx->rnsi_avg : 0;
+    uint32_t rx_lma = (rx != NULL) ? rx->link_margin_avg : 0;
     uint32_t rx_rate = 0;
     uint32_t rej_rate = 0;
     uint32_t miss_rate = 0;
@@ -1674,10 +1681,13 @@ static void print_stats_compact(void)
      * Integer percent on purpose: this gets compared between distances by eye, and a decimal
      * would imply a precision a one-second window does not have.
      */
-    len = snprintf(line, sizeof(line), "[HS] " FW_VERSION_COMPACT " %lu fb=%u %-13s rx=%lu/s rej=%lu/s miss=%lu/s fill=%lu%% lm=%u",
+    len = snprintf(line, sizeof(line), "[HS] " FW_VERSION_COMPACT " %lu fb=%u %-13s rx=%lu/s rej=%lu/s miss=%lu/s fill=%lu%% lm=%u rssi=%lu.%lu rnsi=%lu.%lu lma=%lu.%lu",
                    (unsigned long)now, (unsigned)fb_mode, fallback_mode_name(fb_mode), (unsigned long)rx_rate,
                    (unsigned long)rej_rate, (unsigned long)miss_rate, (unsigned long)fill_pct,
-                   (unsigned)info.link_margin);
+                   (unsigned)info.link_margin,
+                   (unsigned long)(rx_rssi / 10U), (unsigned long)(rx_rssi % 10U),
+                   (unsigned long)(rx_rnsi / 10U), (unsigned long)(rx_rnsi % 10U),
+                   (unsigned long)(rx_lma / 10U), (unsigned long)(rx_lma % 10U));
 
     /* Scheduler-timer state on the SAME line, not a second one. It is only ever read next to
      * the packet counters -- the wedge shows as those counters going quiet WHILE the timer
