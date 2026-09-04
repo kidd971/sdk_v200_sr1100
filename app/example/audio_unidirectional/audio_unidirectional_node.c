@@ -910,41 +910,6 @@ static void volume_up(void)
         return;
     }
 
-    /* Compact per-second RX line for the null-point A/B (ledger E3). This example only prints the
-     * full stat block; that is cumulative and hand-triggered, useless for a dynamic collapse. This
-     * mirrors puretone's [HS] line: rx / rej / miss as rates, and rssi / rnsi / lma as block
-     * averages in tenths of a dB, so the two SDK versions can be read side by side at the spot. */
-    {
-        static uint32_t p_rx, p_rej, p_miss, p_tick;
-        static bool p_valid;
-        swc_error_t ex_err = SWC_ERR_NONE;
-        swc_statistics_t *ex = swc_connection_update_stats(rx_audio_conn, &ex_err);
-        uint32_t now = facade_get_tick_ms();
-        uint32_t rxc  = (ex != NULL) ? ex->packet_successfully_received_count : 0;
-        uint32_t rejc = (ex != NULL) ? ex->packet_rejected_count : 0;
-        uint32_t misc = (ex != NULL) ? ex->no_packet_reception_count : 0;
-        uint32_t rxr = 0, rejr = 0, misr = 0;
-        if (p_valid) {
-            uint32_t dms = now - p_tick;
-            if (dms > 0) {
-                rxr  = (uint32_t)(((uint64_t)(rxc  - p_rx)   * 1000U) / dms);
-                rejr = (uint32_t)(((uint64_t)(rejc - p_rej)  * 1000U) / dms);
-                misr = (uint32_t)(((uint64_t)(misc - p_miss) * 1000U) / dms);
-            }
-        }
-        p_rx = rxc; p_rej = rejc; p_miss = misc; p_tick = now; p_valid = true;
-        uint32_t rs = (ex != NULL) ? ex->rssi_block_avg_tenth_db : 0;
-        uint32_t rn = (ex != NULL) ? ex->rnsi_block_avg_tenth_db : 0;
-        uint32_t lm = (ex != NULL) ? ex->link_margin_block_avg_tenth_db : 0;
-        char exl[160];
-        snprintf(exl, sizeof(exl),
-                 "[EX] v240 %lu rx=%lu/s rej=%lu/s miss=%lu/s rssi=%lu.%lu rnsi=%lu.%lu lma=%lu.%lu\r\n",
-                 (unsigned long)now, (unsigned long)rxr, (unsigned long)rejr, (unsigned long)misr,
-                 (unsigned long)(rs / 10U), (unsigned long)(rs % 10U),
-                 (unsigned long)(rn / 10U), (unsigned long)(rn % 10U),
-                 (unsigned long)(lm / 10U), (unsigned long)(lm % 10U));
-        facade_print_string(exl);
-    }
 
 
     sac_processing_ctrl(volume_processing, sac_pipeline, SAC_VOLUME_INCREASE, SAC_NO_ARG, &sac_status);
@@ -1051,6 +1016,49 @@ static void print_stats(void)
     if (device_pairing_state != DEVICE_PAIRED) {
         return;
     }
+    /* Compact per-second RX line for the null-point A/B (ledger E3). This example only prints the
+     * full stat block; that is cumulative and hand-triggered, useless for a dynamic collapse. This
+     * mirrors puretone's [HS] line: rx / rej / miss as rates, and rssi / rnsi / lma as block
+     * averages in tenths of a dB, so the two SDK versions can be read side by side at the spot. */
+    {
+        static uint32_t p_rx, p_rej, p_miss, p_tick;
+        static bool p_valid;
+        swc_error_t ex_err = SWC_ERR_NONE;
+        swc_statistics_t *ex = swc_connection_update_stats(rx_audio_conn, &ex_err);
+        uint32_t now = facade_get_tick_ms();
+        uint32_t rxc  = (ex != NULL) ? ex->packet_successfully_received_count : 0;
+        uint32_t rejc = (ex != NULL) ? ex->packet_rejected_count : 0;
+        uint32_t misc = (ex != NULL) ? ex->no_packet_reception_count : 0;
+        uint32_t rxr = 0, rejr = 0, misr = 0;
+        if (p_valid) {
+            uint32_t dms = now - p_tick;
+            if (dms > 0) {
+                rxr  = (uint32_t)(((uint64_t)(rxc  - p_rx)   * 1000U) / dms);
+                rejr = (uint32_t)(((uint64_t)(rejc - p_rej)  * 1000U) / dms);
+                misr = (uint32_t)(((uint64_t)(misc - p_miss) * 1000U) / dms);
+            }
+        }
+        p_rx = rxc; p_rej = rejc; p_miss = misc; p_tick = now; p_valid = true;
+        uint32_t rs = (ex != NULL) ? ex->rssi_block_avg_tenth_db : 0;
+        uint32_t rn = (ex != NULL) ? ex->rnsi_block_avg_tenth_db : 0;
+        uint32_t lm = (ex != NULL) ? ex->link_margin_block_avg_tenth_db : 0;
+        char exl[160];
+        snprintf(exl, sizeof(exl),
+                 "[EX] v240 %lu rx=%lu/s rej=%lu/s miss=%lu/s rssi=%lu.%lu rnsi=%lu.%lu lma=%lu.%lu\r\n",
+                 (unsigned long)now, (unsigned long)rxr, (unsigned long)rejr, (unsigned long)misr,
+                 (unsigned long)(rs / 10U), (unsigned long)(rs % 10U),
+                 (unsigned long)(rn / 10U), (unsigned long)(rn % 10U),
+                 (unsigned long)(lm / 10U), (unsigned long)(lm % 10U));
+        facade_print_string(exl);
+    }
+
+#ifndef EX_ONLY
+#define EX_ONLY 1
+#endif
+#if EX_ONLY
+    return;
+#endif
+
 
     static char stats_string[STATS_ARRAY_LENGTH];
     int string_length = 0;
