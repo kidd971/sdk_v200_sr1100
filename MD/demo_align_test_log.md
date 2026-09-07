@@ -2402,8 +2402,13 @@ v1.4.0 的 `print_stats` 本來就每秒觸發，用固定 1000 ms 窗口。**�
 
 | | coord / node |
 |---|---|
-| `bin/demo-align/core-ab-coded/v240/` | `72cd2100…` / `0d667c5d…` |
-| `bin/demo-align/core-ab-coded/v140/` | `ad9085df…` / `e4e911bd…` |
+| `bin/demo-align/core-ab-coded/v240/` | `72cd2100…` / `064da381…` |
+| `bin/demo-align/core-ab-coded/v140/` | `ad9085df…` / `25b95bf9…` |
+
+> **node 的 hash 於 2026-09-07 更正。** 本節寫於 09-04 11:36，而 `b3b8686`（11:47）修掉
+> 「v2.4.0 範例的 `[EX]` 插在錯的函式裡」之後兩顆 node 重編過，原本記的
+> `0d667c5d…` / `e4e911bd…` 是**修正前**的。coord 未受影響，兩個仍相符。
+> 燒錄前對 hash 的話，以這一版為準。
 
 **一個目錄裡的兩顆一起燒；兩個 SDK 版本不互通。**
 
