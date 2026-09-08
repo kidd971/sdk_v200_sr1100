@@ -858,6 +858,47 @@ static void print_stats(void)
     if (device_pairing_state != DEVICE_PAIRED) {
         return;
     }
+    /* Compact per-second TX line for the null-point A/B (ledger E3), mirroring the node's [EX].
+     * The node answers whether a packet that arrived could be decoded; this answers whether the
+     * coordinator kept sending at all, which is the confound that makes a low rx on the node
+     * ambiguous. Rates are normalised by the measured window, as on this side's node. */
+    {
+        static uint32_t p_ok, p_na, p_cf, p_tick;
+        static bool p_valid;
+        swc_error_t ex_err = SWC_ERR_NONE;
+        swc_statistics_t *ex = swc_connection_update_stats(tx_audio_conn, &ex_err);
+        uint32_t now = facade_get_tick_ms();
+        uint32_t okc = (ex != NULL) ? ex->packet_sent_and_acked_count : 0;
+        uint32_t nac = (ex != NULL) ? ex->packet_sent_and_not_acked_count : 0;
+        uint32_t cfc = (ex != NULL) ? ex->cca_fail_count : 0;
+        uint32_t okr = 0, nar = 0, cfr = 0;
+        if (p_valid) {
+            uint32_t dms = now - p_tick;
+            if (dms > 0) {
+                okr = (uint32_t)(((uint64_t)(okc - p_ok) * 1000U) / dms);
+                nar = (uint32_t)(((uint64_t)(nac - p_na) * 1000U) / dms);
+                cfr = (uint32_t)(((uint64_t)(cfc - p_cf) * 1000U) / dms);
+            }
+        }
+        p_ok = okc; p_na = nac; p_cf = cfc; p_tick = now; p_valid = true;
+        uint32_t rs = (ex != NULL) ? ex->rssi_block_avg_tenth_db : 0;
+        uint32_t rn = (ex != NULL) ? ex->rnsi_block_avg_tenth_db : 0;
+        uint32_t lm = (ex != NULL) ? ex->link_margin_block_avg_tenth_db : 0;
+        char exl[160];
+        snprintf(exl, sizeof(exl),
+                 "[EX] v240 DG %lu txok=%lu/s txna=%lu/s ccaf=%lu/s rssi=%lu.%lu rnsi=%lu.%lu lma=%lu.%lu\r\n",
+                 (unsigned long)now, (unsigned long)okr, (unsigned long)nar, (unsigned long)cfr,
+                 (unsigned long)(rs / 10U), (unsigned long)(rs % 10U),
+                 (unsigned long)(rn / 10U), (unsigned long)(rn % 10U),
+                 (unsigned long)(lm / 10U), (unsigned long)(lm % 10U));
+        facade_print_string(exl);
+    }
+#ifndef EX_ONLY
+#define EX_ONLY 1
+#endif
+#if EX_ONLY
+    return;
+#endif
 
     static char stats_string[STATS_ARRAY_LENGTH];
     int string_length = 0;
