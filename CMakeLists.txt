@@ -39,6 +39,16 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(CERTIF_FORCE_MODE=${CERTIF_FORCE_MODE})
     endif()
 
+    # What the SR1100 drives on its SYNC_TXEN pin (pin 5), through the MAINDEBUG field of
+    # register 0x2D. Undefined keeps the SDK default of 5 (RX and TX status on SYNC).
+    #   0 = chip reset value, no debug output on SYNC (idle level is undocumented)
+    #   4 = TX status on SYNC, RX status on S_IN
+    # Bench measurement only: the register is not in the public datasheet.
+    if (DEFINED WPS_DEFAULT_RADIO_MAIN_DEBUG)
+        message("WPS_DEFAULT_RADIO_MAIN_DEBUG = ${WPS_DEFAULT_RADIO_MAIN_DEBUG}")
+        add_compile_definitions(WPS_DEFAULT_RADIO_MAIN_DEBUG=${WPS_DEFAULT_RADIO_MAIN_DEBUG})
+    endif()
+
     if (TRANSCEIVER STREQUAL "SR1100")
         add_compile_definitions(SR1100=1)
         add_compile_definitions(SR1000=0)

@@ -67,6 +67,22 @@
             }
         },
         {
+            "name": "puretone-headset-quasar-u5a5-slave-rjf-sync-off",
+            "inherits": ["puretone-headset-quasar-u5a5-slave-rjf"],
+            "description": "U5A5 slave-rjf, SR1100 SYNC pin debug output off (MAINDEBUG=0) -- bench measurement",
+            "cacheVariables": {
+                "WPS_DEFAULT_RADIO_MAIN_DEBUG": "0"
+            }
+        },
+        {
+            "name": "puretone-headset-quasar-u5a5-slave-rjf-sync-tx",
+            "inherits": ["puretone-headset-quasar-u5a5-slave-rjf"],
+            "description": "U5A5 slave-rjf, SR1100 SYNC pin carries TX status only (MAINDEBUG=4) -- bench measurement",
+            "cacheVariables": {
+                "WPS_DEFAULT_RADIO_MAIN_DEBUG": "4"
+            }
+        },
+        {
             "name": "puretone-headset-quasar-u5a5-slave-rjf-nocodec",
             "inherits": ["puretone-headset-quasar-u5a5"],
             "description": "Puretone headset U5A5, I2S slave, RJF, no codec (default external I2S port; AT command switches the mux)",
