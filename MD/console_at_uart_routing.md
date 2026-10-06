@@ -13,7 +13,7 @@
 | 應用 / 板子 | AT（需要**收**） | console / stats（只**發**） | 同一條線？ |
 |---|---|---|---|
 | **unidir** u5a5 | USART2 PA2=TX PA3=RX | **USB CDC** | ❌ 分離 |
-| **unidir** u535 **LDO** | UART4 PC10/PC11（ST-Link VCP） | LPUART1 PA3 | ❌ 分離 |
+| **unidir** u535 **LDO** | UART4 PC10/PC11（ST-Link VCP） | UART4（**併入 AT 的 queue**，`CONSOLE_ON_AT_PORT=1`，預設；`=0` 才回到 LPUART1 PA3） | ✅ 共用 |
 | **unidir** u535 **SMPS** | LPUART1 PA3/PA2 | LPUART1（**併入 AT 的 queue**） | ✅ 共用 |
 | **headset** u5a5 | USART2 PA2/PA3 | **USB CDC** | ❌ 分離 |
 | **headset** u535（兩變體同） | LPUART1 PA3/PA2 | UART4 PC10/PC11（ST-Link VCP） | ❌ 分離 |

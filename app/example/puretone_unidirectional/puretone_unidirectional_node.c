@@ -36,6 +36,7 @@
 #include "fw_version.h"
 #include "at_cmd_core.h"
 #include "at_cmd_core_facade.h"
+#include "puretone_boot_info.h"
 #include "puretone_link_data.h"  /* user_data_t: the wire format, shared with the coordinator */
 #include "reconnect_store.h"
 #include "swc_cfg.h"
@@ -58,8 +59,11 @@
 /* The data connection supports up to 16 bytes. */
 /* MAX_DATA_PAYLOAD_SIZE comes from puretone_link_data.h, next to the struct it has to hold. */
 
-/** @brief How long to wait for the stored peer before giving up on a silent reconnect, ms. */
-#define RECONNECT_TIMEOUT_MS 10000
+/** @brief How long to wait for the stored peer before giving up on a silent reconnect, ms.
+ *
+ *  Three seconds, after which try_boot_reconnect() starts one pairing attempt. Equal to the
+ *  coordinator's value on purpose: both sides must reach the pairing window together. */
+#define RECONNECT_TIMEOUT_MS 3000
 
 /** @brief How long without a packet from the coordinator before the link counts as down.
  *
@@ -382,10 +386,11 @@ int main(void)
      * silence, which looks like something else entirely.
      */
     {
-        char banner[112];
+        char banner[128];
 
         snprintf(banner, sizeof(banner), "\r\n[BOOT] puretone_unidirectional node " BOARD_NAME " " RADIO_TAG " " FW_VERSION_STRING " "
-                                         __DATE__ " " __TIME__ "\r\n");
+                                         __DATE__ " " __TIME__ " 96k=%d force=%d\r\n",
+                 (int)MAIN_CHANNEL_ALLOW_96K, (int)FALLBACK_FORCE_MODE);
         facade_print_string(banner);
     }
 
@@ -449,6 +454,7 @@ int main(void)
     while (1) {
         facade_button_handling();
         at_cmd_core_process();
+        puretone_boot_info_service("node", facade_get_tick_ms(), facade_print_string);
 
         /* Statistics are displayed at intervals set by the timer when paired; timer stops if unpaired. */
         if (should_print_stats()) {
@@ -1361,6 +1367,18 @@ static void app_audio_core_init(void)
     ASSERT_SAC_STATUS(sac_status);
 #endif
 
+#if FALLBACK_FORCE_MODE >= 0
+    /* Start on the rung the coordinator is pinned to, so the node's pipeline is already in the
+     * mode the first packet will announce. Starting is all this does: the node has no manual
+     * mode of its own, and the RX branch of sac_fallback.c follows the mode in the received
+     * header whatever it was started on, so a mismatched coordinator still wins after the
+     * first packet. The coordinator is what pins the ladder -- see its app_audio_core_init(). */
+    sac_fallback_mode_set_active_state(&main_channel_fallback_instance, FALLBACK_FORCE_MODE, true, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    sac_fallback_set_current_mode(&main_channel_fallback_instance, FALLBACK_FORCE_MODE, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+#endif
+
     /* Second pipeline stage: Accumulator -> Audio output. */
     dummy_audio_producer = sac_endpoint_init(NULL, "ACC EP (Producer)", dummy_iface, dummy_consumer_cfg, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
@@ -1711,7 +1729,7 @@ static void print_stats_compact(void)
      * would imply a precision a one-second window does not have.
      */
     len = snprintf(line, sizeof(line),
-                   "[HS] " FW_VERSION_COMPACT " %lu fb=%u %-13s rx=%lu/s rej=%lu/s miss=%lu/s fill=%lu%% lm=%u dgap=%lums",
+                   "[HS] " FW_VERSION_COMPACT " " RADIO_TAG " %lu fb=%u %-13s rx=%lu/s rej=%lu/s miss=%lu/s fill=%lu%% lm=%u dgap=%lums",
                    (unsigned long)now, (unsigned)fb_mode, fallback_mode_name(fb_mode), (unsigned long)rx_rate,
                    (unsigned long)rej_rate, (unsigned long)miss_rate, (unsigned long)fill_pct,
                    (unsigned)info.link_margin, (unsigned long)gap_ms);
@@ -1963,6 +1981,7 @@ static boot_reconnect_result_t try_boot_reconnect(void)
         }
         facade_button_handling();
         at_cmd_core_process();
+        puretone_boot_info_service("node", facade_get_tick_ms(), facade_print_string);
 
         if (s_boot_reconnect_abort) {
             break;
@@ -1982,17 +2001,18 @@ static boot_reconnect_result_t try_boot_reconnect(void)
         return BOOT_RECONNECT_PAIR;
     }
 
-    /* Timeout with the core still up: the coordinator just is not on yet. Leave the wireless
-     * core running and keep waiting, exactly as the coordinator does.
+    /* Timeout: pair once, exactly as the coordinator does.
      *
-     * This side could instead fall through to pairing, and that would be wrong in a way that
-     * is not obvious: a coordinator that timed out is sitting with its core running and
-     * transmitting a schedule -- it is NOT in pairing mode. A node that answered a timeout by
-     * entering pairing would therefore never meet it. Whichever device is switched on second
-     * has to be able to join the first, and both waiting is what makes that true. Pairing
-     * stays reachable through the button. */
-    facade_print_string("[BOOT] stored pair did not answer; core left running\r\n");
-    return BOOT_RECONNECT_IDLE;
+     * This replaces waiting with the core left running, which was chosen because a coordinator
+     * that timed out is transmitting a schedule and is NOT in pairing mode, so a node that
+     * paired on its own timeout could never meet it, and whichever box is switched on second
+     * could no longer join the first. That cost is accepted here: both sides now time out at
+     * the same 3 s and pair together, and a peer that comes up after the pairing window has
+     * closed has to be brought in by the button or a reset. The flash record is erased (see
+     * coordinator's try_boot_reconnect()). */
+    facade_print_string("[BOOT] stored pair did not answer; erasing it, pairing once\r\n");
+    unpair_device(true);
+    return BOOT_RECONNECT_PAIR;
 }
 
 /** @brief Unpair the device. This will reset its internal state.
@@ -2058,6 +2078,7 @@ static void pairing_process_callback(void)
      *       which might take a variable amount of time.
      */
     facade_button_handling();
+    puretone_boot_info_service("node", facade_get_tick_ms(), facade_print_string);
 
     /* And the AT channel, for the same reason. pairing_coordinator_start() does not return
      * until the procedure succeeds, times out or is aborted, so this callback is the only

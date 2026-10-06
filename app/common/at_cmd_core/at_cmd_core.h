@@ -64,7 +64,7 @@ typedef enum {
  *  trying. The status is stamped just before the window opens, so CONNECT_FAIL is still
  *  reported before the application gives up and powers down with UWB_DISCONNECTED.
  */
-#define AT_UWB_CONNECT_TIMEOUT_MS  10000
+#define AT_UWB_CONNECT_TIMEOUT_MS  3000
 
 /** @brief How long the link must read down before +EVENT: LE_UWB_DISCONNECTED is sent.
  *

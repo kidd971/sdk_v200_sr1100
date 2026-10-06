@@ -537,7 +537,27 @@ static bool at_console_ready;
  *  statistics are handed to its queue instead. Named rather than repeated because the helper
  *  below and both of its call sites have to agree; when they did not, the helper was compiled
  *  in with no callers and the build warned. */
-#if AT_CONSOLE_ON_STLINK || defined(U535_PWR_LDO)
+/** @brief Send the console through the AT port's queue instead of a UART of its own.
+ *
+ *  Default ON for the u535 LDO, where the AT port is UART4 on the ST-Link VCP: one USB cable
+ *  then carries both the statistics and the AT traffic, and the LPUART1 pad (PA3) no longer has
+ *  to be probed to read anything. It was OFF while the LDO console went to LPUART1 on its own,
+ *  which is what the routing document describes and what a board without that header reachable
+ *  cannot use. Same mechanism as the SMPS variant, so the cost is the same: whole lines
+ *  interleave with +EVENT: lines, and a string printed before the AT console is initialised is
+ *  dropped -- see facade_print_string(). -DCONSOLE_ON_AT_PORT=0 restores the separate LPUART1
+ *  console. Meaningless on SMPS, which has no other port, and on the u5a5. */
+#ifndef CONSOLE_ON_AT_PORT
+#if AT_CONSOLE_ON_STLINK && defined(U535_PWR_LDO)
+#define CONSOLE_ON_AT_PORT 1
+#else
+#define CONSOLE_ON_AT_PORT 0
+#endif
+#endif
+
+#if CONSOLE_ON_AT_PORT
+#define CONSOLE_HAS_OWN_UART 0
+#elif AT_CONSOLE_ON_STLINK || defined(U535_PWR_LDO)
 #define CONSOLE_HAS_OWN_UART 1
 #else
 #define CONSOLE_HAS_OWN_UART 0
@@ -627,7 +647,7 @@ void facade_print_string(char *string)
 #if CONSOLE_HAS_OWN_UART && !AT_CONSOLE_ON_STLINK
     static bool stlink_ready;
 #endif
-#if AT_CONSOLE_ON_STLINK
+#if AT_CONSOLE_ON_STLINK && CONSOLE_HAS_OWN_UART
     static bool expansion_ready;
 #endif
 
@@ -643,7 +663,7 @@ void facade_print_string(char *string)
                        QUASAR_DEF_STLINK_UART_RX_PIN, &stlink_ready, string);
 #endif
 
-#if AT_CONSOLE_ON_STLINK
+#if AT_CONSOLE_ON_STLINK && CONSOLE_HAS_OWN_UART
     console_port_write(QUASAR_DEF_UART_SELECTION_EXPANSION, QUASAR_DEF_EXPANSION_UART_TX_PORT,
                        QUASAR_DEF_EXPANSION_UART_TX_PIN, QUASAR_DEF_EXPANSION_UART_RX_PORT,
                        QUASAR_DEF_EXPANSION_UART_RX_PIN, &expansion_ready, string);

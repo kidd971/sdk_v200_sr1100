@@ -33,6 +33,7 @@
 #include "at_cmd_core.h"
 #include "at_cmd_core_facade.h"
 #include "at_cmd_core.h"
+#include "puretone_boot_info.h"
 #include "puretone_link_data.h"  /* user_data_t: the wire format, shared with the node */
 #include "reconnect_store.h"
 #include "swc_cfg.h"
@@ -59,10 +60,12 @@
 /** @brief How long to wait for the stored peer to answer before giving up on a silent
  *         reconnect, in ms.
  *
- *  Ten seconds. Long enough for a node that is powering up at the same moment, short enough
- *  that a user who is actually waiting to pair does not conclude the device is dead.
+ *  Three seconds, after which try_boot_reconnect() starts one pairing attempt instead of
+ *  waiting for the peer -- see the comment at the end of that function. It was ten seconds
+ *  while a timeout meant "keep waiting"; now that a timeout costs a pairing window, a node
+ *  that powers up more than three seconds late has to be caught by that window, not here.
  */
-#define RECONNECT_TIMEOUT_MS 10000
+#define RECONNECT_TIMEOUT_MS 3000
 
 /** @brief How long without a packet from the node before link_is_up() calls the link down.
  *
@@ -417,10 +420,11 @@ int main(void)
      * silence, which looks like something else entirely.
      */
     {
-        char banner[112];
+        char banner[128];
 
         snprintf(banner, sizeof(banner), "\r\n[BOOT] puretone_unidirectional coordinator " BOARD_NAME " " RADIO_TAG " " FW_VERSION_STRING " "
-                                         __DATE__ " " __TIME__ "\r\n");
+                                         __DATE__ " " __TIME__ " 96k=%d force=%d\r\n",
+                 (int)MAIN_CHANNEL_ALLOW_96K, (int)FALLBACK_FORCE_MODE);
         facade_print_string(banner);
     }
 
@@ -488,6 +492,7 @@ int main(void)
     while (1) {
         facade_button_handling();
         at_cmd_core_process();
+        puretone_boot_info_service("coordinator", facade_get_tick_ms(), facade_print_string);
 
         if (device_pairing_state == DEVICE_PAIRED) {
             fallback_hold_handler();
@@ -2238,6 +2243,7 @@ static boot_reconnect_result_t try_boot_reconnect(void)
         }
         facade_button_handling();
         at_cmd_core_process();
+        puretone_boot_info_service("coordinator", facade_get_tick_ms(), facade_print_string);
 
         if (s_boot_reconnect_abort) {
             break;
@@ -2261,12 +2267,22 @@ static boot_reconnect_result_t try_boot_reconnect(void)
         return BOOT_RECONNECT_PAIR;
     }
 
-    /* Plain timeout with the core still up: the node just is not on yet. This side is mains
-     * powered and IS the timebase master, so leave the wireless core running -- it keeps
-     * transmitting the schedule and the node syncs whenever it boots. Do not tear down and
-     * do not re-pair. */
-    facade_print_string("[BOOT] stored pair did not answer; core left running\r\n");
-    return BOOT_RECONNECT_IDLE;
+    /* Plain timeout: the stored peer did not answer within RECONNECT_TIMEOUT_MS, so pair once.
+     *
+     * This replaces the earlier behaviour of leaving the core running and waiting (that is
+     * what BOOT_RECONNECT_IDLE still describes, and nothing returns it now on this side). The
+     * reasoning it replaces was sound and is the cost here: a coordinator that waits is
+     * transmitting a schedule, not sitting in pairing mode, so a node that pairs on its own
+     * timeout cannot meet it, and a peer switched on after the pairing window has closed is
+     * left unpaired until the next reset or button press instead of joining. Both roles do
+     * this at the same 3 s, so two boxes powered together do meet in the pairing window.
+     *
+     * The flash record is ERASED (unpair_device(true)): a peer that does not answer is treated
+     * as gone, so a failed pairing leaves the device with no stored peer and the next boot goes
+     * straight to pairing. A pairing that succeeds saves the new one. */
+    facade_print_string("[BOOT] stored pair did not answer; erasing it, pairing once\r\n");
+    unpair_device(true);
+    return BOOT_RECONNECT_PAIR;
 }
 
 /** @brief Unpair the device. This will reset its discovery list.
@@ -2340,6 +2356,7 @@ static void pairing_process_callback(void)
      *       which might take a variable amount of time.
      */
     facade_button_handling();
+    puretone_boot_info_service("coordinator", facade_get_tick_ms(), facade_print_string);
 
     /* And the AT channel, for the same reason. pairing_coordinator_start() does not return
      * until the procedure succeeds, times out or is aborted, so this callback is the only

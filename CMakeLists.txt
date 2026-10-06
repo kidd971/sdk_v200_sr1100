@@ -86,7 +86,7 @@ if (NOT BUILD_TESTS)
             add_compile_definitions(RADIO_TAG="dual")
         endif()
     else()
-        add_compile_definitions(RADIO_TAG="r${SWC_SINGLE_RADIO_ID}")
+        add_compile_definitions(RADIO_TAG="single-r${SWC_SINGLE_RADIO_ID}")
     endif()
 
     if (DEFINED I2S_MASTER_MODE)
@@ -242,6 +242,12 @@ if (NOT BUILD_TESTS)
 
     if (U535_PWR_LDO)
         add_compile_definitions(U535_PWR_LDO=1)
+    endif()
+
+    # u535 LDO only: 1 (the default there) sends the console through the AT port instead of out of
+    # LPUART1; 0 puts it back. Forwarded because the backend default alone cannot be overridden.
+    if (DEFINED CONSOLE_ON_AT_PORT)
+        add_compile_definitions(CONSOLE_ON_AT_PORT=${CONSOLE_ON_AT_PORT})
     endif()
 
     # Scope marker on the expansion debug IO (PA4 -- u5a5 J802 pin 2, and the only debug IO the
