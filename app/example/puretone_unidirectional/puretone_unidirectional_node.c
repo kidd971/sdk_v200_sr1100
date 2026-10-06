@@ -1634,7 +1634,7 @@ static void print_stats(void)
 static const char *fallback_mode_name(uint8_t mode)
 {
     static const char *const names[] = {
-        "96kHz 24-bit", "48kHz 24-bit", "48kHz 16-bit", "48kHz ADPCM", "24kHz ADPCM",
+        "96k-24b", "48k-24b", "48k-16b", "48k-adpcm", "24k-adpcm",
     };
 
     return (mode < ARRAY_SIZE(names)) ? names[mode] : "?";
@@ -1729,7 +1729,7 @@ static void print_stats_compact(void)
      * would imply a precision a one-second window does not have.
      */
     len = snprintf(line, sizeof(line),
-                   "[HS] " FW_VERSION_COMPACT " " RADIO_TAG " %lu fb=%u %-13s rx=%lu/s rej=%lu/s miss=%lu/s fill=%lu%% lm=%u dgap=%lums",
+                   "[HS] " FW_VERSION_COMPACT " " RADIO_TAG " %lu fb=%u %s rx=%lu/s rej=%lu/s miss=%lu/s fill=%lu%% lm=%u dgap=%lums",
                    (unsigned long)now, (unsigned)fb_mode, fallback_mode_name(fb_mode), (unsigned long)rx_rate,
                    (unsigned long)rej_rate, (unsigned long)miss_rate, (unsigned long)fill_pct,
                    (unsigned)info.link_margin, (unsigned long)gap_ms);

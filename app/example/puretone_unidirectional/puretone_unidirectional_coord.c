@@ -1883,7 +1883,7 @@ static void print_stats(void)
 static const char *fallback_mode_name(uint8_t mode)
 {
     static const char *const names[] = {
-        "96kHz 24-bit", "48kHz 24-bit", "48kHz 16-bit", "48kHz ADPCM", "24kHz ADPCM",
+        "96k-24b", "48k-24b", "48k-16b", "48k-adpcm", "24k-adpcm",
     };
 
     return (mode < ARRAY_SIZE(names)) ? names[mode] : "?";
@@ -1990,7 +1990,7 @@ static void print_stats_compact(void)
     /* dtx/dack go last so that anything already splitting this line on its first fields reads
      * them where it always has. */
     snprintf(line, sizeof(line),
-             "[DG] " FW_VERSION_COMPACT " %lu fb=%u %-13s tx=%lu/s idle=%lu/s cca_fail=%lu/s tx_drop=%lu/s"
+             "[DG] " FW_VERSION_COMPACT " %lu fb=%u %s tx=%lu/s idle=%lu/s cca_fail=%lu/s tx_drop=%lu/s"
              " dtx=%lu/s dack=%lu/s dslot=%lu/s dcca=%lu/s dfull=%lu/s\r\n",
              (unsigned long)now, (unsigned)fb_mode, fallback_mode_name(fb_mode), (unsigned long)tx_rate,
              (unsigned long)idle_rate, (unsigned long)cca_rate, (unsigned long)drop_rate, (unsigned long)dtx_rate,
