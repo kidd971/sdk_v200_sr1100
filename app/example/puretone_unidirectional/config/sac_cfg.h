@@ -208,6 +208,15 @@
  *  still open. See the ceiling itself in the coordinator's app_audio_core_init(). Set to 1
  *  only to test whether that has been fixed.
  *
+ *  2026-10-06, branch investigate/u535-96k: the drop did NOT reproduce. Booting on mode 0
+ *  (this flag at 1, ISI 1) was bench-tested on u5a5 DG + u5a5 dual-radio HS, u535 LDO DG + u5a5
+ *  single-radio HS and u535 LDO DG + u5a5 dual-radio HS, and audio was fine in all three. That
+ *  is three short bench runs, not a fix: nothing was run for long, at range or with
+ *  interference, and the 2026-08-20 failure may need one of those. The default stays 0 until
+ *  that has been tried -- see MD/radio_stall_wedge_open_issue.md. One thing that looked like a
+ *  96 kHz failure on the way was not: the DG showed tx=0/s with healthy data traffic because the
+ *  I2S source was off and no clock reached the slave.
+ *
  *  Defined here, in the config both roles include, rather than in one of them. Both ends
  *  have to agree about it: the coordinator decides what goes on the air, but the node holds
  *  its own fallback instance and its own starting mode, and a node that begins at 96 kHz
@@ -271,7 +280,7 @@
 #endif
 
 #if (FALLBACK_FORCE_MODE) == 0 && !MAIN_CHANNEL_ALLOW_96K
-#error "FALLBACK_FORCE_MODE=0 also needs -DMAIN_CHANNEL_ALLOW_96K=1: mode 0 is deactivated by default because 96 kHz parks a dual-radio node."
+#error "FALLBACK_FORCE_MODE=0 also needs -DMAIN_CHANNEL_ALLOW_96K=1: mode 0 is deactivated by default because 96 kHz once parked a dual-radio node (not reproduced on 2026-10-06; see sac_cfg.h)."
 #endif
 
 #ifndef MAIN_CHANNEL_ALLOW_96K

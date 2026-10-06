@@ -1434,7 +1434,11 @@ static void app_audio_core_init(void)
      * node is affected more directly than the headset ever was, because this ladder STARTS at
      * mode 0: a dual-radio node boots straight into the parking condition.
      *
-     * Re-enable with -DMAIN_CHANNEL_ALLOW_96K=1 once the park is fixed, and only then. */
+     * Re-enable with -DMAIN_CHANNEL_ALLOW_96K=1 once the park is fixed, and only then.
+     *
+     * 2026-10-06 note: booting on mode 0 did not park on three short bench pairings (u5a5 DG +
+     * dual HS, u535 LDO DG + single HS, u535 LDO DG + dual HS) -- see MAIN_CHANNEL_ALLOW_96K in
+     * sac_cfg.h. That does not show the park is gone, only that it did not show up there. */
     sac_fallback_mode_set_active_state(&sac_fallback_instance, 0, false, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
     sac_fallback_set_current_mode(&sac_fallback_instance, 1, &sac_status);

@@ -12,6 +12,15 @@
 > 但 96 kHz 本身確實是壞的 —— 2026-08-20 在 ISI 1 + dual radio 下實測，
 > **96 kHz 還是會斷**。所以 cap 留著，而這個 park 仍然是一個沒修的真問題。
 > 兩件事互相獨立。
+>
+> **2026-10-06 實測（branch `investigate/u535-96k`）：96 kHz 沒有重現。** 以
+> `MAIN_CHANNEL_ALLOW_96K=1`（開機即在 mode 0）、ISI 1 測了三組，音訊都正常：
+> u5a5 DG + u5a5 dual HS、u535 LDO DG + u5a5 single HS、u535 LDO DG + u5a5 dual HS。
+> 這只是三次短時間的桌面測試，**不能證明 park 已修好**：沒有長時間運行、沒有距離、
+> 沒有干擾，而 2026-08-20 的失敗可能需要其中之一才會出現。所以預設仍是 0，
+> cap 還在，這份記錄的狀態不變。
+> 順帶一個容易誤判的現象：DG 顯示 `tx=0/s`、`idle≈3706/s` 而 `dtx`/`dack` 正常，
+> 是 I2S 音源沒開、slave 沒有時脈，不是 96 kHz 的問題。
 > 相關：`dualradio_resync_HQ_report.md`（含 `_brief`）、`dualradio_HQ_update_digest.md`、
 > `dualradio_fb0_park_HQ_followup.md` —— 現象本身已報給 SPARK HQ。
 
