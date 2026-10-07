@@ -290,6 +290,18 @@
 #define MAIN_CHANNEL_ALLOW_96K 0
 #endif
 
+/** @brief Whether the COORDINATOR drives the I2S clock. 0 (the default) is a slave.
+ *
+ *  Every preset so far has the coordinator as an I2S slave, fed by an external source, so this
+ *  is 0 and nothing sets it. It exists as a separate knob from I2S_MASTER_MODE (which the node
+ *  reads) so that one preset can build both ends of a u535 pair, whose roles need opposite
+ *  settings. Set it to 1 for a source-less bench: the coordinator then generates the clock
+ *  itself, and must not be wired to a source that also drives one. Both ends of a link must
+ *  disagree, and a mismatch is silent -- no clock, no audio. */
+#ifndef I2S_MASTER_MODE_COORD
+#define I2S_MASTER_MODE_COORD 0
+#endif
+
 /** @brief The same rate as an SAI enum, for the master clock generator.
  *
  *  Kept next to I2S_SAMPLE_RATE_HZ so the two cannot drift: this one is only read when this

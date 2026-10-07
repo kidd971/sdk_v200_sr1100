@@ -47,9 +47,15 @@
 #endif
 
 #if defined(I2S_MASTER_MODE) && I2S_MASTER_MODE
-#define BOOT_INFO_I2S "i2s-master"
+#define BOOT_INFO_I2S_NODE "i2s-master"
 #else
-#define BOOT_INFO_I2S "i2s-slave"
+#define BOOT_INFO_I2S_NODE "i2s-slave"
+#endif
+
+#if I2S_MASTER_MODE_COORD
+#define BOOT_INFO_I2S_COORD "i2s-master"
+#else
+#define BOOT_INFO_I2S_COORD "i2s-slave"
 #endif
 
 /* PUBLIC FUNCTIONS ***********************************************************/
@@ -70,7 +76,7 @@ static inline void puretone_boot_info_print(const char *role, void (*print)(char
              "[BOOT] info: %s " BOARD_NAME " pwr=%s radio=%s isi=%d 96k=%d force=%d %s %s " FW_VERSION_STRING " "
              __DATE__ " " __TIME__ "\r\n",
              role, BOOT_INFO_POWER, RADIO_TAG, (int)NODE_ISI_MITIG, (int)MAIN_CHANNEL_ALLOW_96K,
-             (int)FALLBACK_FORCE_MODE, BOOT_INFO_I2S, BOOT_INFO_CODEC);
+             (int)FALLBACK_FORCE_MODE, (role[0] == 'c') ? BOOT_INFO_I2S_COORD : BOOT_INFO_I2S_NODE, BOOT_INFO_CODEC);
     print(line);
 }
 

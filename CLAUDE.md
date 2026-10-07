@@ -45,7 +45,7 @@ PRESET=unidir-u5a5-rjf-single-radio-isi2 ./.pixi/bin/pixi.exe run _build_preset
 - Build tree: `build/<presetName>/`, and each app's artifacts land under
   `build/<preset>/app/example/<app>/`. A `.bin` is produced next to each `.elf` by a POST_BUILD
   `objcopy`.
-- 80 configure presets, 12 of them visible; the rest are hidden bases or the withdrawn headset line.
+- 78 configure presets, 10 of them visible; the rest are hidden bases or the withdrawn headset line.
 - Add a one-off flag by appending it to the configure step, e.g.
   `cmake --preset=<p> -G Ninja -DSTATS_VERBOSE=1 && cmake --build build/<p>`.
 - Interactive debug is VS Code + cortex-debug + pyocd (`.vscode/launch.json` has per-ST-Link-serial
@@ -78,9 +78,12 @@ preset's description says which of the two it is *for*; the other one it produce
 
 - On **u5a5** one preset serves both roles (`unidir-u5a5-rjf-single-radio-isi2` → flash the coordinator
   binary to the DG and the node binary to the HS).
-- On **u535** the roles need different `I2S_MASTER_MODE` (DG = I2S slave, HS = I2S master), so DG
-  and HS have **separate presets** (`unidir-u535-ldo-DG` vs `unidir-u535-ldo-HS-single-radio`).
-  Taking both binaries from one u535 preset produces a silent link.
+- On **u535** the roles still need opposite I2S clock roles (DG = slave, HS = master), but that is now
+  per binary: the node reads `I2S_MASTER_MODE`, the coordinator reads `I2S_MASTER_MODE_COORD` (default 0,
+  `config/sac_cfg.h`). So one preset builds both ends (`unidir-u535-ldo-single-radio`,
+  `unidir-u535-smps-single-radio`: coordinator = DG, node = HS), and its coordinator is also the DG for the
+  matching `*-HS-dual-radio`. The same holds on u5a5 (`unidir-u5a5-rjf-single-radio-isi1`). Before this split
+  the u535 needed a DG preset and an HS preset, and taking both binaries from one gave a silent link.
 - The DG is **single-radio only** — the app's `CMakeLists.txt` skips the coordinator target entirely
   when `MULTI_TRANSCEIVER=DUAL_TRANSCEIVER`, so a `*-dual-radio` preset builds *one* executable.
   Build the DG half from the matching single-radio preset.

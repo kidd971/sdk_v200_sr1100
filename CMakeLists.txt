@@ -93,6 +93,12 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(I2S_MASTER_MODE=${I2S_MASTER_MODE})
     endif()
 
+    # The coordinator's I2S role. Separate from I2S_MASTER_MODE, which only the node reads, so one
+    # u535 preset can build a slave coordinator and a master node. Default 0 lives in sac_cfg.h.
+    if (DEFINED I2S_MASTER_MODE_COORD)
+        add_compile_definitions(I2S_MASTER_MODE_COORD=${I2S_MASTER_MODE_COORD})
+    endif()
+
     if (DEFINED I2S_FMT_DEFAULT)
         add_compile_definitions(I2S_FMT_DEFAULT=${I2S_FMT_DEFAULT})
     endif()

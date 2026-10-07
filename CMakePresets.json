@@ -799,29 +799,12 @@
             }
         },
         {
-            "name": "unidir-u535-ldo-DG",
+            "name": "unidir-u535-ldo-single-radio",
             "inherits": [
                 "base",
                 "quasar-u535"
             ],
-            "description": "Puretone unidirectional, u535 LDO, DG (coordinator): I2S slave, standard format, no codec. The DG is single radio only -- there is no dual-radio DG. Use the coordinator binary. 96 kHz ENABLED (MAIN_CHANNEL_ALLOW_96K=1, boots on rung 0) to match unidir-u535-ldo-HS-single-radio.",
-            "cacheVariables": {
-                "APP": "Puretone-Unidirectional",
-                "TRANSCEIVER": "SR1100",
-                "I2S_MASTER_MODE": "0",
-                "I2S_FMT_DEFAULT": "2",
-                "NO_CODEC": "1",
-                "U535_PWR_LDO": "1",
-                "MAIN_CHANNEL_ALLOW_96K": "1"
-            }
-        },
-        {
-            "name": "unidir-u535-ldo-HS-single-radio",
-            "inherits": [
-                "base",
-                "quasar-u535"
-            ],
-            "description": "Puretone unidirectional, u535 LDO, HS (node), single radio: I2S master, standard format, no codec. Use the node binary. 96 kHz ENABLED (MAIN_CHANNEL_ALLOW_96K=1, boots on rung 0); pair only with unidir-u535-ldo-DG, which carries the same flag.",
+            "description": "Puretone unidirectional, u535 LDO, single radio: builds BOTH ends -- the coordinator binary is the DG (I2S slave, fed by an external source), the node binary is the HS (I2S master, standard format, no codec). The DG is single radio whatever the HS is, so this coordinator is also the DG for unidir-u535-ldo-HS-dual-radio. 96 kHz ENABLED (MAIN_CHANNEL_ALLOW_96K=1, boots on rung 0).",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
@@ -838,7 +821,7 @@
                 "base",
                 "quasar-u535"
             ],
-            "description": "Puretone unidirectional, u535 LDO, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio.",
+            "description": "Puretone unidirectional, u535 LDO, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio, so use the coordinator binary of unidir-u535-ldo-single-radio as its DG.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "MAIN_CHANNEL_ALLOW_96K": "1",
@@ -851,30 +834,13 @@
             }
         },
         {
-            "name": "unidir-u535-smps-DG",
+            "name": "unidir-u535-smps-single-radio",
             "hidden": false,
             "inherits": [
                 "base",
                 "quasar-u535"
             ],
-            "description": "Puretone unidirectional, u535 SMPS, DG (coordinator): I2S slave, standard format, no codec. The DG is single radio only -- there is no dual-radio DG. Use the coordinator binary.",
-            "cacheVariables": {
-                "APP": "Puretone-Unidirectional",
-                "TRANSCEIVER": "SR1100",
-                "I2S_MASTER_MODE": "0",
-                "I2S_FMT_DEFAULT": "2",
-                "NO_CODEC": "1",
-                "U535_PWR_LDO": "0"
-            }
-        },
-        {
-            "name": "unidir-u535-smps-HS-single-radio",
-            "hidden": false,
-            "inherits": [
-                "base",
-                "quasar-u535"
-            ],
-            "description": "Puretone unidirectional, u535 SMPS, HS (node), single radio: I2S master, standard format, no codec. Use the node binary.",
+            "description": "Puretone unidirectional, u535 SMPS, single radio: builds BOTH ends -- the coordinator binary is the DG (I2S slave, fed by an external source), the node binary is the HS (I2S master, standard format, no codec). The DG is single radio whatever the HS is, so this coordinator is also the DG for unidir-u535-smps-HS-dual-radio.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
@@ -891,7 +857,7 @@
                 "base",
                 "quasar-u535"
             ],
-            "description": "Puretone unidirectional, u535 SMPS, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio.",
+            "description": "Puretone unidirectional, u535 SMPS, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio, so use the coordinator binary of unidir-u535-smps-single-radio as its DG.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",

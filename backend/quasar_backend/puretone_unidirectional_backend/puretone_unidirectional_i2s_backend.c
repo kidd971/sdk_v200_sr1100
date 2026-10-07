@@ -27,6 +27,8 @@ typedef struct sai_cfg {
     uint8_t rx_nb_ch;
     /*! SAI sample rate. Read ONLY when this side drives the clock -- see configure_sai(). */
     quasar_sai_frequency_t sai_frequency;
+    /*! Whether this side drives the I2S clock (master) or takes it from the other side (slave). */
+    quasar_sai_mode_t sai_mode;
 } sai_cfg_t;
 
 /* PRIVATE FUNCTION PROTOTYPES ************************************************/
@@ -44,14 +46,25 @@ static void restore_i2s_mux(void);
 bool unidir_backend_i2s_mux_is_ext(void);
 
 /* PRIVATE GLOBALS ************************************************************/
-/* I2S clock role. 0 (the default) makes the SOC the slave and takes MCLK from the other side,
- * which is what the u5a5 boards want; 1 makes it the master, which is what the u535 node wants.
- * The two roles on a link must disagree -- one side supplies the clock -- so this is set per
- * preset per role, not once per board. */
+/* I2S clock role, one per binary. 0 (the default) makes the SOC the slave and takes MCLK from
+ * the other side, which is what the u5a5 boards want; 1 makes it the master, which is what the
+ * u535 node wants. The two roles on a link must disagree -- one side supplies the clock.
+ *
+ * The node reads I2S_MASTER_MODE and the coordinator reads I2S_MASTER_MODE_COORD (sac_cfg.h,
+ * default 0). They are separate so that ONE u535 preset can build both ends: the coordinator
+ * stays a slave -- it is fed by an external source -- while the node, with I2S_MASTER_MODE=1,
+ * drives the clock to the codec-less output. Before the split a single flag served both roles
+ * and the u535 therefore needed one preset per role, and taking both binaries from one preset
+ * gave a silent link. */
 #if defined(I2S_MASTER_MODE) && (I2S_MASTER_MODE) == 1
-static const quasar_sai_mode_t s_sai_mode = QUASAR_SAI_MASTER_MODE;
+#define NODE_SAI_MODE QUASAR_SAI_MASTER_MODE
 #else
-static const quasar_sai_mode_t s_sai_mode = QUASAR_SAI_SLAVE_MODE_MCLK;
+#define NODE_SAI_MODE QUASAR_SAI_SLAVE_MODE_MCLK
+#endif
+#if (I2S_MASTER_MODE_COORD) == 1
+#define COORD_SAI_MODE QUASAR_SAI_MASTER_MODE
+#else
+#define COORD_SAI_MODE QUASAR_SAI_SLAVE_MODE_MCLK
 #endif
 
 /* I2S frame format. Default is LSB-justified (right-justified), which is what the u5a5 boards
@@ -81,6 +94,7 @@ void facade_audio_coord_init(void)
         .bit_depth = I2S_BIT_DEPTH,
         .rx_nb_ch = MAIN_CHANNEL_CHANNEL_COUNT,
         .sai_frequency = SAI_FREQUENCY,
+        .sai_mode = COORD_SAI_MODE,
     };
 
 #if !NO_CODEC
@@ -111,6 +125,7 @@ void facade_audio_node_init(void)
         .bit_depth = I2S_BIT_DEPTH,
         .tx_nb_ch = MAIN_CHANNEL_CHANNEL_COUNT,
         .sai_frequency = SAI_FREQUENCY,
+        .sai_mode = NODE_SAI_MODE,
     };
 
 #if !NO_CODEC
@@ -287,7 +302,7 @@ static void configure_sai(sai_cfg_t sai_cfg)
     quasar_bsp_status_t quasar_err = QUASAR_OK;
 
     quasar_sai_config_t sai_config = {
-        .sai_mode = s_sai_mode,
+        .sai_mode = sai_cfg.sai_mode,
         .sai_protocol = s_sai_protocol,
         /* Read only on the branch that drives the clock. quasar_audio_init_sai() validates it
          * against the five rates a master can generate and returns
