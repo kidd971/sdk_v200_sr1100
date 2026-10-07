@@ -121,8 +121,8 @@ snapshot could be misread either way.
 | Item | Value |
 | --- | --- |
 | Source | branch `investigate/u535-96k` of the puretone fork, at `51d64c1` or later; node banner stamp `Oct 6 2026 16:49:13` |
-| Coordinator | preset `unidir-u5a5-rjf-single-radio-isi1`, coordinator image (ISI 1) |
-| Node | preset `unidir-u535-ldo-HS-dual-radio`, node image (`MULTI_TRANSCEIVER=DUAL_TRANSCEIVER`, ISI 1) |
+| Coordinator | preset `unidir-u5a5-rjf-single-DG+HS-isi1`, coordinator image (ISI 1) |
+| Node | preset `unidir-u535-ldo-dual-HS`, node image (`MULTI_TRANSCEIVER=DUAL_TRANSCEIVER`, ISI 1) |
 | 96 kHz | `MAIN_CHANNEL_ALLOW_96K=1` on both; 48 kHz arm = coordinator rebuilt with it set to 0 |
 | Radio | `SWC_TIMESLOT_US=250`, 21 timeslots; the application sets no `tx_wakeup_mode` or fast-sync of its own, so these are SDK defaults — please check against the earlier reports' values |
 | Link | close range, `link_margin` 200–250 |

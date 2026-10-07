@@ -33,7 +33,7 @@ Everything runs through **pixi** (vendored at `.pixi/bin/pixi.exe`), which suppl
 
 ```bash
 # Build one preset (configure + build). PRESET is the configure-preset name.
-PRESET=unidir-u5a5-rjf-single-radio-isi2 ./.pixi/bin/pixi.exe run _build_preset
+PRESET=unidir-u5a5-rjf-single-DG+HS-isi2 ./.pixi/bin/pixi.exe run _build_preset
 
 # Build every visible preset (skips hidden ones, and any named datacom/unit-tests)
 ./.pixi/bin/pixi.exe run build-all
@@ -76,13 +76,13 @@ A `puretone_unidirectional` preset normally builds **two** executables,
 `puretone_unidirectional_coordinator.elf` (DG) and `puretone_unidirectional_node.elf` (HS). A
 preset's description says which of the two it is *for*; the other one it produces is a by-product.
 
-- On **u5a5** one preset serves both roles (`unidir-u5a5-rjf-single-radio-isi2` → flash the coordinator
+- On **u5a5** one preset serves both roles (`unidir-u5a5-rjf-single-DG+HS-isi2` → flash the coordinator
   binary to the DG and the node binary to the HS).
 - On **u535** the roles still need opposite I2S clock roles (DG = slave, HS = master), but that is now
   per binary: the node reads `I2S_MASTER_MODE`, the coordinator reads `I2S_MASTER_MODE_COORD` (default 0,
-  `config/sac_cfg.h`). So one preset builds both ends (`unidir-u535-ldo-single-radio`,
-  `unidir-u535-smps-single-radio`: coordinator = DG, node = HS), and its coordinator is also the DG for the
-  matching `*-HS-dual-radio`. The same holds on u5a5 (`unidir-u5a5-rjf-single-radio-isi1`). Before this split
+  `config/sac_cfg.h`). So one preset builds both ends (`unidir-u535-ldo-single-DG+HS`,
+  `unidir-u535-smps-single-DG+HS`: coordinator = DG, node = HS), and its coordinator is also the DG for the
+  matching `*-dual-HS`. The same holds on u5a5 (`unidir-u5a5-rjf-single-DG+HS-isi1`). Before this split
   the u535 needed a DG preset and an HS preset, and taking both binaries from one gave a silent link.
 - The DG is **single-radio only** — the app's `CMakeLists.txt` skips the coordinator target entirely
   when `MULTI_TRANSCEIVER=DUAL_TRANSCEIVER`, so a `*-dual-radio` preset builds *one* executable.
