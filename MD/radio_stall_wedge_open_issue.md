@@ -24,8 +24,10 @@
 > | u5a5 | u535 LDO single | 正常 |
 > | u5a5 | **u535 LDO dual** | **連上後 2～3 秒 park**；同一顆 HS 在 48 kHz 正常 |
 >
-> park 的樣子與下面一致：`tim4: arr=65533`、`rx=0` 且 `miss=0`、`dgap` 每秒加 1000 ms、
-> `cnt` 在動。重現的是 **node 端為 u535 dual**，不是「dual 都會」，也不是「兩端同 MCU」
+> park 的樣子與下面一致：`rx=0` 且 `miss=0`、`dgap` 每秒加 1000 ms、`tim4: arr` 連續
+> 多行都卡在 65533 而 `cnt` 亂跳。**注意：單看 `arr=65533` 不能判定 park** ——
+> 健康的 dual node 每秒取樣一次，`arr` 也大多讀到 65533，與 5100～5300 交替出現；
+> 判斷要看 `rx`/`miss` 是否同時歸零。重現的是 **node 端為 u535 dual**，不是「dual 都會」，也不是「兩端同 MCU」
 > （這組 DG 與 HS 是不同 MCU）。其餘四組只是短時間桌面測試，沒有長時間、距離、干擾，
 > 不代表那四組不會 park。預設仍是 0、cap 還在。完整資料與給 HQ 的整理見
 > `dualradio_96k_u535_node_HQ_update.md`。

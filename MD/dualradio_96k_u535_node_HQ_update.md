@@ -26,6 +26,17 @@ radio — this application has no dual-radio coordinator.
 | U5A5 | U535 (LDO), single radio | fine | not run |
 | U5A5 | **U535 (LDO), dual radio** | **parks 2–3 s after connecting** | fine (same node) |
 
+Follow-up runs the same day, same pairing family:
+
+| Coordinator (DG) | Node (HS) | Result at 96 kHz |
+| --- | --- | --- |
+| U5A5, 250 µs | U535 (LDO), **single radio on radio 2** (`SWC_SINGLE_RADIO_ID=2`) | no park; `rx` steady at 2400/s, `dgap` 11–13 ms, `rej` mostly 0 with bursts to 3 and 17/s, `lm` swinging 25–175; audible faint hiss |
+| U5A5, **260 µs** | U535 (LDO), dual radio, **260 µs** | no park over the 41–57 s of uptime captured: `rx` steady at 2400/s, `rej=0`, `dgap` 14–19 ms, `lm` 225–255; then the coordinator's ladder dropped 0 → 4 within one second (no link loss: `dgap` 38 ms, no `LE_UWB_DISCONNECTED`) and climbed back one rung at a time |
+
+The single-radio-on-radio-2 node did not park at 250 µs, so the dual node's park is not simply
+"something wrong with the U535's radio 2". Its `dgap` (11–13 ms) is smaller than the dual node's
+(14–19 ms at 260 µs), which fits more per-slot work with two radios but proves nothing about the cause.
+
 "Fine" means audio played and the node's counters kept moving for the length of the bench session.
 **The session lengths were not recorded and were short — minutes at most.** Nothing was soaked, and
 no range or interference was tried, so a "fine" cell is not evidence the pairing cannot park; given
@@ -58,18 +69,27 @@ Read against the earlier signature:
 
 | Signature item (follow-up §2) | This run |
 | --- | --- |
-| `tim4: arr=65533` pinned at max period | yes, from the first line after sync |
+| `tim4: arr=65533` pinned at max period | see the caveat below: this value alone does not distinguish a park |
 | radio IRQ / DMA counters frozen | `rx=0` **and** `miss=0` from t = 4.3 s — not even scheduled receptions are counted |
 | `cnt` still advancing | yes, but jumping (55235, 1831, 13961) — free-running, no sync |
 | recovers on its own | not within the ~5 s captured; the application tears nothing down on dropout, so nothing else tried to revive it |
 
+**Caveat on `arr`.** We sample once per second, and on a healthy dual-radio node `arr` also reads 65533
+on most samples, alternating with roughly 5100–5300 (a 41–57 s healthy run at 260 µs, `rx` steady at
+2400/s throughout, shows both values). So on our builds a single `arr=65533` snapshot is **not** a
+symptom. What marks the park in the capture above is `rx=0` and `miss=0` together, `dgap` growing by
+1000 ms per line, and `arr` never leaving 65533 across many consecutive lines while `cnt` free-runs.
+We mention it because the earlier reports list the pinned `arr` as a signature, and a one-line
+snapshot could be misread either way.
+
 ## 3. Two things that differ from the original reproduction
 
 1. **Time to park.** Previously ~11 s after reaching `fb = 0` at 250 µs, on a link that had been
-   running at a lower mode. Here the node **starts** on mode 0 and `arr` is already 65533 on the first
-   line after sync, ~1 s after connecting; the stream is gone by 3 s. There is no up-shift event to
-   point at. We have not tried 260 µs on this pairing, so we cannot say whether the slot-width
-   behaviour in follow-up §4 carries over, and the slot count here (21) differs from that sweep (9).
+   running at a lower mode. Here the node **starts** on mode 0 and `rx` is already falling (1604/s against 2400 needed) one
+   second after connecting; the stream is gone by 3 s. There is no up-shift event to point at. At
+   260 µs the same pairing did not park over the 41–57 s of uptime we captured (see the follow-up
+   table in §1), which fits follow-up §4 in direction, but the slot count here (21) differs from that
+   sweep (9) and we have not looked for the edge between 250 and 260.
 2. **Mixed MCU.** The follow-up's inference for the "same-MCU-only" pattern was that identical
    clocks hold a bad phase while mixed clocks slide through it. This pairing is U5A5 → U535 and parks
    within seconds. Meanwhile U5A5 ↔ U5A5 and U535 → U5A5 (dual) did not park in our short runs. The
