@@ -1436,9 +1436,11 @@ static void app_audio_core_init(void)
      *
      * Re-enable with -DMAIN_CHANNEL_ALLOW_96K=1 once the park is fixed, and only then.
      *
-     * 2026-10-06 note: booting on mode 0 did not park on three short bench pairings (u5a5 DG +
-     * dual HS, u535 LDO DG + single HS, u535 LDO DG + dual HS) -- see MAIN_CHANNEL_ALLOW_96K in
-     * sac_cfg.h. That does not show the park is gone, only that it did not show up there. */
+     * 2026-10-06 note: it parked again, on exactly one of five bench pairings -- u5a5 DG + u535
+     * LDO dual-radio HS, within 2 to 3 s of connecting. The other four were fine. See
+     * MAIN_CHANNEL_ALLOW_96K in sac_cfg.h. The ceiling is therefore this side's decision and
+     * stays: the node follows the header, so a coordinator that never sends mode 0 keeps every
+     * node off it. */
     sac_fallback_mode_set_active_state(&sac_fallback_instance, 0, false, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
     sac_fallback_set_current_mode(&sac_fallback_instance, 1, &sac_status);

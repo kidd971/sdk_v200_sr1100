@@ -208,14 +208,17 @@
  *  still open. See the ceiling itself in the coordinator's app_audio_core_init(). Set to 1
  *  only to test whether that has been fixed.
  *
- *  2026-10-06, branch investigate/u535-96k: the drop did NOT reproduce. Booting on mode 0
- *  (this flag at 1, ISI 1) was bench-tested on u5a5 DG + u5a5 dual-radio HS, u535 LDO DG + u5a5
- *  single-radio HS and u535 LDO DG + u5a5 dual-radio HS, and audio was fine in all three. That
- *  is three short bench runs, not a fix: nothing was run for long, at range or with
- *  interference, and the 2026-08-20 failure may need one of those. The default stays 0 until
- *  that has been tried -- see MD/radio_stall_wedge_open_issue.md. One thing that looked like a
- *  96 kHz failure on the way was not: the DG showed tx=0/s with healthy data traffic because the
- *  I2S source was off and no clock reached the slave.
+ *  2026-10-06, branch investigate/u535-96k: booting on mode 0 (this flag at 1, ISI 1, 250 us
+ *  slots) was bench-tested on five DG/HS pairings. Four were fine -- u5a5 DG + u5a5 dual HS,
+ *  u535 LDO DG + u5a5 single HS, u535 LDO DG + u5a5 dual HS, u5a5 DG + u535 LDO single HS --
+ *  and one was not: u5a5 DG + u535 LDO DUAL-radio HS played for 2 to 3 s and then parked, with
+ *  the TIM4 ARR = 65533 signature and rx/miss both at 0, while the same HS was fine at 48 kHz.
+ *  So the park is real and it follows the node (u535 dual), not "dual radio" in general and not
+ *  a matched MCU pair. The fine results are short bench runs with no soak, range or
+ *  interference, so they say little about how often the others would park. The default stays 0
+ *  -- see MD/radio_stall_wedge_open_issue.md and MD/dualradio_96k_u535_node_HQ_update.md. One
+ *  thing that looked like a 96 kHz failure on the way was not: the DG showed tx=0/s with healthy
+ *  data traffic because the I2S source was off and no clock reached the slave.
  *
  *  Defined here, in the config both roles include, rather than in one of them. Both ends
  *  have to agree about it: the coordinator decides what goes on the air, but the node holds
@@ -280,7 +283,7 @@
 #endif
 
 #if (FALLBACK_FORCE_MODE) == 0 && !MAIN_CHANNEL_ALLOW_96K
-#error "FALLBACK_FORCE_MODE=0 also needs -DMAIN_CHANNEL_ALLOW_96K=1: mode 0 is deactivated by default because 96 kHz once parked a dual-radio node (not reproduced on 2026-10-06; see sac_cfg.h)."
+#error "FALLBACK_FORCE_MODE=0 also needs -DMAIN_CHANNEL_ALLOW_96K=1: mode 0 is deactivated by default because 96 kHz once parked a dual-radio node (reproduced on 2026-10-06 on a u535 dual node; see sac_cfg.h)."
 #endif
 
 #ifndef MAIN_CHANNEL_ALLOW_96K
