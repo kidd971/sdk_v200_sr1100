@@ -100,9 +100,9 @@
  * CMakePresets.json: an all-single-radio pair has nothing to conflict with, and level 2 is
  * what the near field wants there. It cannot be chosen per board automatically -- the DG is
  * always single radio and has no way to know which HS it will meet -- so it is chosen per
- * PAIR, by preset, and a u5a5 DG for a dual-radio HS has its own ISI-1 preset
- * (unidir-u5a5-rjf-DG-dual-radio). The consequence to remember: a u5a5 single-radio half no
- * longer links with a u535 half. */
+ * PAIR, by preset, and the u5a5 DG for a dual-radio HS is the coordinator of
+ * unidir-u5a5-rjf-single-radio-isi1, which is ISI 1. The consequence to remember: a u5a5
+ * single-radio half at ISI 2 no longer links with a u535 half. */
 #ifndef NODE_ISI_MITIG
 #define NODE_ISI_MITIG SWC_ISI_MITIG_1
 #endif

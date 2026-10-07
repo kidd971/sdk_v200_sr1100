@@ -772,7 +772,7 @@
                 "base",
                 "quasar"
             ],
-            "description": "Puretone unidirectional, u5a5, single radio: I2S slave, right-justified, MAX98091 codec. Builds both DG (coordinator) and HS (node). ISI mitigation 1 -- what every u5a5 image before v2.4.1_rc5 ran, so it links with those, with a u535 half and with a dual-radio HS; not with an -isi2 half. 96 kHz ENABLED (MAIN_CHANNEL_ALLOW_96K=1, boots on rung 0) in both binaries.",
+            "description": "Puretone unidirectional, u5a5, single radio: I2S slave, right-justified, MAX98091 codec. Builds both DG (coordinator) and HS (node). Its coordinator is also THE u5a5 DG for a dual-radio HS (the DG is single radio whatever the HS is; there is no separate DG preset). ISI mitigation 1 -- what every u5a5 image before v2.4.1_rc5 ran, so it links with those, with a u535 half and with a dual-radio HS; not with an -isi2 half. 96 kHz ENABLED (MAIN_CHANNEL_ALLOW_96K=1, boots on rung 0) in both binaries.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
@@ -780,23 +780,6 @@
                 "I2S_FMT_DEFAULT": "0",
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_1",
                 "MAIN_CHANNEL_ALLOW_96K": "1"
-            }
-        },
-        {
-            "name": "unidir-u5a5-rjf-HS-single-radio-rung4",
-            "inherits": [
-                "base",
-                "quasar"
-            ],
-            "description": "Puretone unidirectional, u5a5 HS (node), single radio, ISI 1, STARTING on the bottom rung 4 (24 kHz ADPCM stereo): identical to unidir-u5a5-rjf-single-radio-isi1 except FALLBACK_FORCE_MODE=4. The node only starts there and follows the received header afterwards. Use the node binary, with unidir-u535-ldo-DG-rung4 as its DG. The coordinator it also builds is a rung-4-pinned DG at ISI 1.",
-            "cacheVariables": {
-                "APP": "Puretone-Unidirectional",
-                "TRANSCEIVER": "SR1100",
-                "I2S_MASTER_MODE": "0",
-                "I2S_FMT_DEFAULT": "0",
-                "NODE_ISI_MITIG": "SWC_ISI_MITIG_1",
-                "MAIN_CHANNEL_ALLOW_96K": "1",
-                "FALLBACK_FORCE_MODE": "4"
             }
         },
         {
@@ -805,26 +788,11 @@
                 "base",
                 "quasar"
             ],
-            "description": "Puretone unidirectional, u5a5 HS (node), dual radio: I2S slave, right-justified, MAX98091 codec. HS only -- the DG does not support dual radio, so flash its half from unidir-u5a5-rjf-DG-dual-radio. NOT from unidir-u5a5-rjf-single-radio-isi2: that one runs ISI 2, this runs ISI 1, and a mismatched pair does not link. 96 kHz ENABLED (MAIN_CHANNEL_ALLOW_96K=1, boots on rung 0) to retest the dual-radio park; pair only with the DG-dual-radio preset, which carries the same flag.",
+            "description": "Puretone unidirectional, u5a5 HS (node), dual radio: I2S slave, right-justified, MAX98091 codec. HS only -- the DG does not support dual radio, so flash its half from unidir-u5a5-rjf-single-radio-isi1 (its coordinator binary). NOT from unidir-u5a5-rjf-single-radio-isi2: that one runs ISI 2, this runs ISI 1, and a mismatched pair does not link. 96 kHz ENABLED (MAIN_CHANNEL_ALLOW_96K=1, boots on rung 0) to retest the dual-radio park; pair only with the DG-dual-radio preset, which carries the same flag.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
-                "I2S_MASTER_MODE": "0",
-                "I2S_FMT_DEFAULT": "0",
-                "MAIN_CHANNEL_ALLOW_96K": "1"
-            }
-        },
-        {
-            "name": "unidir-u5a5-rjf-DG-dual-radio",
-            "inherits": [
-                "base",
-                "quasar"
-            ],
-            "description": "Puretone unidirectional, u5a5 DG (coordinator) for a DUAL-radio HS: single-radio hardware at ISI 1, to match unidir-u5a5-rjf-HS-dual-radio. Use the coordinator binary; the node binary is an ordinary single-radio HS at ISI 1. 96 kHz ENABLED (MAIN_CHANNEL_ALLOW_96K=1, boots on rung 0) to match the HS-dual-radio preset.",
-            "cacheVariables": {
-                "APP": "Puretone-Unidirectional",
-                "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "0",
                 "MAIN_CHANNEL_ALLOW_96K": "1"
@@ -845,23 +813,6 @@
                 "NO_CODEC": "1",
                 "U535_PWR_LDO": "1",
                 "MAIN_CHANNEL_ALLOW_96K": "1"
-            }
-        },
-        {
-            "name": "unidir-u535-ldo-DG-rung4",
-            "inherits": [
-                "base",
-                "quasar-u535"
-            ],
-            "description": "Puretone unidirectional, u535 LDO, DG (coordinator), PINNED on the bottom rung 4 (24 kHz ADPCM stereo): identical to unidir-u535-ldo-DG except FALLBACK_FORCE_MODE=4, which starts on rung 4 and disables the ladder for the whole run. A diagnostic for whether any audio crosses the link, not a shipping build; pair with any HS -- the node follows the mode in the received header. Use the coordinator binary.",
-            "cacheVariables": {
-                "APP": "Puretone-Unidirectional",
-                "FALLBACK_FORCE_MODE": "4",
-                "TRANSCEIVER": "SR1100",
-                "I2S_MASTER_MODE": "0",
-                "I2S_FMT_DEFAULT": "2",
-                "NO_CODEC": "1",
-                "U535_PWR_LDO": "1"
             }
         },
         {
