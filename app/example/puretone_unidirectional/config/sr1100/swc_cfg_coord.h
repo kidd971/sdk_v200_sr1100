@@ -203,6 +203,39 @@
 #define TX_AUDIO_FB_L4_WIDTH_B4 7
 #endif
 
+/** @brief Explicit level-4 audio power, one (width, gain) pair applied to all four bands.
+ *
+ *  A range arm for walking the pulse count / width / PA gain table of the SR1100 datasheet one row
+ *  at a time (-DFB4_PWR_WIDTH=6 -DFB4_PWR_GAIN=1 is the "Default" row). The pulse count of that
+ *  triple is SR1100_PULSE_COUNT, which is global, so it is passed separately.
+ *
+ *  Overrides FBK4_TX_POWER_REF and TX_PULSE_WIDTH_MAX for level 4 only. The node reads the same two
+ *  macros for its audio ACK (swc_cfg_node.h), so the DG's level-4 audio and the HS's acknowledgment
+ *  always move together -- a range number taken with only one of them changed would not say which
+ *  direction ran out first. Lab arm; emissions compliance not considered. */
+#if defined(FB4_PWR_WIDTH) != defined(FB4_PWR_GAIN)
+#error "FB4_PWR_WIDTH and FB4_PWR_GAIN come as a pair: define both or neither."
+#endif
+
+#if defined(FB4_PWR_WIDTH)
+#undef TX_AUDIO_FB_L4_WIDTH_B1
+#undef TX_AUDIO_FB_L4_WIDTH_B2
+#undef TX_AUDIO_FB_L4_WIDTH_B3
+#undef TX_AUDIO_FB_L4_WIDTH_B4
+#undef TX_AUDIO_FB_L4_GAIN_B1
+#undef TX_AUDIO_FB_L4_GAIN_B2
+#undef TX_AUDIO_FB_L4_GAIN_B3
+#undef TX_AUDIO_FB_L4_GAIN_B4
+#define TX_AUDIO_FB_L4_WIDTH_B1 FB4_PWR_WIDTH
+#define TX_AUDIO_FB_L4_WIDTH_B2 FB4_PWR_WIDTH
+#define TX_AUDIO_FB_L4_WIDTH_B3 FB4_PWR_WIDTH
+#define TX_AUDIO_FB_L4_WIDTH_B4 FB4_PWR_WIDTH
+#define TX_AUDIO_FB_L4_GAIN_B1  FB4_PWR_GAIN
+#define TX_AUDIO_FB_L4_GAIN_B2  FB4_PWR_GAIN
+#define TX_AUDIO_FB_L4_GAIN_B3  FB4_PWR_GAIN
+#define TX_AUDIO_FB_L4_GAIN_B4  FB4_PWR_GAIN
+#endif
+
 /* Sets the offsets for output power configuration in fallback mode. One entry per SWC fallback
  * level, so each list carries SWC_FALLBACK_MODE_COUNT values. Levels 1 to 3 are identical to
  * SPARK's own audio demo; level 4 comes from the switch above. */

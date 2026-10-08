@@ -138,7 +138,29 @@
 #define ACK_TX_POWER_MAX 0
 #endif
 
-#if ACK_TX_POWER_MAX
+/* FB4_PWR_WIDTH / FB4_PWR_GAIN (see swc_cfg_coord.h): the same pair the DG uses for level-4 audio,
+ * applied here to the audio ACK on all four bands so the two directions of the link move together. */
+#if defined(FB4_PWR_WIDTH) != defined(FB4_PWR_GAIN)
+#error "FB4_PWR_WIDTH and FB4_PWR_GAIN come as a pair: define both or neither."
+#endif
+
+#if defined(FB4_PWR_WIDTH)
+#define TX_ACK_PULSE_WIDTH \
+    {                      \
+        FB4_PWR_WIDTH,     \
+        FB4_PWR_WIDTH,     \
+        FB4_PWR_WIDTH,     \
+        FB4_PWR_WIDTH,     \
+    }
+
+#define TX_ACK_PULSE_GAIN \
+    {                     \
+        FB4_PWR_GAIN,     \
+        FB4_PWR_GAIN,     \
+        FB4_PWR_GAIN,     \
+        FB4_PWR_GAIN,     \
+    }
+#elif ACK_TX_POWER_MAX
 #define TX_ACK_PULSE_WIDTH \
     {                      \
         7,                 \

@@ -206,6 +206,15 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(FBK4_TX_POWER_REF=${FBK4_TX_POWER_REF})
     endif()
 
+    # Level-4 audio power and the node's audio ACK, one (width, gain) pair; both or neither.
+    if (DEFINED FB4_PWR_WIDTH OR DEFINED FB4_PWR_GAIN)
+        if (NOT (DEFINED FB4_PWR_WIDTH AND DEFINED FB4_PWR_GAIN))
+            message(FATAL_ERROR "FB4_PWR_WIDTH and FB4_PWR_GAIN come as a pair: define both or neither.")
+        endif()
+        message("FB4_PWR_WIDTH = ${FB4_PWR_WIDTH}, FB4_PWR_GAIN = ${FB4_PWR_GAIN}")
+        add_compile_definitions(FB4_PWR_WIDTH=${FB4_PWR_WIDTH} FB4_PWR_GAIN=${FB4_PWR_GAIN})
+    endif()
+
     if (DEFINED RADIO_USE_SAVED_CALIB)
         add_compile_definitions(RADIO_USE_SAVED_CALIB=${RADIO_USE_SAVED_CALIB})
     endif()
