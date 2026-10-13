@@ -108,7 +108,22 @@ def sdk_version():
     return m.group(1)
 
 
-def build_one(preset, release, full, compact, out_dir, keep_build):
+def board_tag(cache):
+    """Short board+format tag from the build's own cache: u5a5_rjf, u535smps_std, u535ldo_std_mst, ..."""
+    # The quasar (u5a5) base preset sets no MCU_VARIANT at all; only the u535 base does.
+    mcu = cache.get("MCU_VARIANT", "u5a5").lower()
+    if mcu == "u535":
+        mcu += "ldo" if cache.get("U535_PWR_LDO", "1") == "1" else "smps"
+    fmt = {"0": "rjf", "1": "ljf", "2": "std"}.get(cache.get("I2S_FMT_DEFAULT", "0"), "fmt?")
+    tag = f"{mcu}_{fmt}"
+    if cache.get("I2S_MASTER_MODE") == "1":
+        tag += "_mst"  # HS drives the I2S clock; a slave pair has no suffix
+    if cache.get("MULTI_TRANSCEIVER") == "DUAL_TRANSCEIVER":
+        tag += "_dual"
+    return tag
+
+
+def build_one(preset, release, full, compact, out_dir, keep_build, written):
     """Build one preset in a fresh directory, verify it, copy its images. Returns (build_dir, cache, rows)."""
     build_dir = Path("build") / f"rel-{compact}-{preset}"
     if (REPO / build_dir).exists() and not keep_build:
@@ -137,7 +152,10 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
         found = {m.decode() for m in re.findall(rb"\+FW_VERSION: ([^\x00\r\n]+)", data)}
         if found != {full}:
             sys.exit(f"{preset}: {src.name} carries version {sorted(found) or 'absent'}, wanted {full}")
-        dst = out_dir / f"{compact}_{preset}_{tag}.bin"
+        dst = out_dir / f"{compact}_{board_tag(cache)}_{tag}.bin"
+        if dst.name in {r[1] for r in written}:
+            sys.exit(f"{preset}: would overwrite {dst.name} from another preset in this package; "
+                     "two presets with the same board/format/radio tag cannot share a package")
         shutil.copyfile(src, dst)
         rows.append((preset, dst.name, hashlib.md5(data).hexdigest()[:12], len(data)))
         print(f"ok  {dst.name}  {full}  md5 {rows[-1][2]}")
@@ -151,22 +169,20 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("release", help="release suffix, e.g. rc7 (a leading underscore is added if missing)")
     ap.add_argument("presets", nargs="+", help="configure-preset name(s)")
-    ap.add_argument("--name", help="package folder suffix; required with more than one preset")
+    ap.add_argument("--name", help="title for MANIFEST.md, e.g. the customer; defaults to the preset names")
     ap.add_argument("--allow-dirty", action="store_true", help="package a tree with uncommitted changes")
     ap.add_argument("--keep-build", action="store_true", help="reuse build/rel-... if it already exists")
     args = ap.parse_args()
 
-    if len(args.presets) > 1 and not args.name:
-        sys.exit("more than one preset: give the package a folder name with --name")
     if len(set(args.presets)) != len(args.presets):
         sys.exit("the same preset is listed twice")
-    name = args.name or args.presets[0]
+    name = args.name or ", ".join(args.presets)
 
     release = args.release if args.release.startswith("_") else "_" + args.release
     sdk = sdk_version()
     full = sdk + release  # v2.4.1_rc7, the string every image must carry
     compact = sdk.replace(".", "") + release.lstrip("_")  # v241rc7
-    out_dir = REPO / "bin" / f"{compact}_{name}"
+    out_dir = REPO / "bin" / f"Puretone_gen2_{full}"
 
     known = (REPO / "CMakePresets.json").read_text(encoding="utf-8")
     for p in args.presets:
@@ -185,7 +201,7 @@ def main():
     sections = []
     all_rows = []
     for preset in args.presets:
-        build_dir, cache, rows = build_one(preset, release, full, compact, out_dir, args.keep_build)
+        build_dir, cache, rows = build_one(preset, release, full, compact, out_dir, args.keep_build, all_rows)
         all_rows += rows
         knobs = "\n".join(f"| `{k}` | `{cache[k]}` |" for k in SHOWN_KNOBS if k in cache)
         sections.append(f"""### `{preset}`
