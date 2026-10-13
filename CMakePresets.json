@@ -911,6 +911,25 @@
             }
         },
         {
+            "name": "unidir-u535-smps-slave-std-DR-set-H",
+            "hidden": false,
+            "inherits": [
+                "base",
+                "quasar-u535"
+            ],
+            "description": "Puretone unidirectional, u535 SMPS, customer setting H, DUAL radio: HS (node) only -- the DG does not support dual radio, so pair it with the DG from unidir-u535-smps-slave-std-SR-set-H. I2S slave + MCLK, standard format, no codec, ISI 1 -- the same clocking as the single-radio setting-H preset, which is not what unidir-u535-smps-HS-dual-radio does (its HS is I2S master). Use the node binary.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "2",
+                "NO_CODEC": "1",
+                "U535_PWR_LDO": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_1"
+            }
+        },
+        {
             "name": "unidir-u535-smps-HS-dual-radio",
             "hidden": false,
             "inherits": [

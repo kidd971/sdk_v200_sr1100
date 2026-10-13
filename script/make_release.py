@@ -24,7 +24,7 @@ A customer package that spans boards takes several presets and a name for the fo
       unidir-u5a5-rjf-single-radio-isi1 unidir-u535-smps-slave-std-SR-set-H
 
 Output lands in bin/Puretone_gen2_<version>/ (bin/ is gitignored), the folder name every earlier package
-used, with one sub-folder per board (u5a5, u535_smps, u535_ldo); --name is only the title in MANIFEST.md. Every binary carries its preset name, so two presets
+used, with one sub-folder per board and radio count (u5a5, u535_smps/single_radio, u535_smps/dual_radio, ...); --name is only the title in MANIFEST.md. Every binary carries its preset name, so two presets
 that both produce a coordinator.bin do not overwrite each other.
 """
 
@@ -113,7 +113,10 @@ def board_dir(cache):
     mcu = cache.get("MCU_VARIANT", "u5a5").lower()
     if mcu == "u535":
         mcu += "_ldo" if cache.get("U535_PWR_LDO", "1") == "1" else "_smps"
-    return mcu
+    # u535 always gets a radio level, so single and dual never share a folder; u5a5 single stays flat.
+    if cache.get("MULTI_TRANSCEIVER") == "DUAL_TRANSCEIVER":
+        return f"{mcu}/dual_radio"
+    return f"{mcu}/single_radio" if mcu.startswith("u535") else mcu
 
 
 def build_one(preset, release, full, compact, out_dir, keep_build):
