@@ -24,7 +24,7 @@ A customer package that spans boards takes several presets and a name for the fo
       unidir-u5a5-rjf-single-radio-isi1 unidir-u535-smps-slave-std-SR-set-H
 
 Output lands in bin/Puretone_gen2_<version>/ (bin/ is gitignored), the folder name every earlier package
-used; --name is only the title in MANIFEST.md. Every binary carries its preset name, so two presets
+used, with one sub-folder per board (u5a5, u535_smps, u535_ldo); --name is only the title in MANIFEST.md. Every binary carries its preset name, so two presets
 that both produce a coordinator.bin do not overwrite each other.
 """
 
@@ -107,6 +107,15 @@ def sdk_version():
     return m.group(1)
 
 
+def board_dir(cache):
+    """Sub-folder for one board family, from the build's own cache: u5a5, u535_smps, u535_ldo."""
+    # The quasar (u5a5) base preset sets no MCU_VARIANT at all; only the u535 base does.
+    mcu = cache.get("MCU_VARIANT", "u5a5").lower()
+    if mcu == "u535":
+        mcu += "_ldo" if cache.get("U535_PWR_LDO", "1") == "1" else "_smps"
+    return mcu
+
+
 def build_one(preset, release, full, compact, out_dir, keep_build):
     """Build one preset in a fresh directory, verify it, copy its images. Returns (build_dir, cache, rows)."""
     build_dir = Path("build") / f"rel-{compact}-{preset}"
@@ -136,10 +145,12 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
         found = {m.decode() for m in re.findall(rb"\+FW_VERSION: ([^\x00\r\n]+)", data)}
         if found != {full}:
             sys.exit(f"{preset}: {src.name} carries version {sorted(found) or 'absent'}, wanted {full}")
-        dst = out_dir / f"{compact}_{preset}_{tag}.bin"
+        sub = board_dir(cache)
+        (out_dir / sub).mkdir(parents=True, exist_ok=True)
+        dst = out_dir / sub / f"{compact}_{preset}_{tag}.bin"
         shutil.copyfile(src, dst)
-        rows.append((preset, dst.name, hashlib.md5(data).hexdigest()[:12], len(data)))
-        print(f"ok  {dst.name}  {full}  md5 {rows[-1][2]}")
+        rows.append((preset, f"{sub}/{dst.name}", hashlib.md5(data).hexdigest()[:12], len(data)))
+        print(f"ok  {sub}/{dst.name}  {full}  md5 {rows[-1][2]}")
 
     if not rows:
         sys.exit(f"{preset}: no binaries were produced")
