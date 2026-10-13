@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Cut a release package for puretone_unidirectional from one preset, in a fresh build directory.
+"""Cut a release package for puretone_unidirectional from one or more presets, each in a fresh build directory.
 
 What this exists to prevent, all of which have shipped at least once:
 
   * A cache variable set once on build/<preset>/ lives there forever, so a stale
     -DFW_VERSION_RELEASE (or I2S_FMT_DEFAULT, FALLBACK_FORCE_MODE, ...) silently stamps every
-    later build in that directory. This script always configures a NEW directory.
+    later build in that directory. This script always configures a NEW directory per preset.
   * A binary whose version string was assumed, not read. Every image is searched for
     "+FW_VERSION: " and compared with the version asked for; a mismatch is a hard failure.
   * A package nobody can trace back to source. MANIFEST.md records the git commit and whether the
@@ -14,12 +14,19 @@ What this exists to prevent, all of which have shipped at least once:
 It does NOT run anything on hardware. The MANIFEST has an empty "Verified" section on purpose:
 write down what was actually run, not what was meant to be.
 
-Run it through pixi so cmake / ninja / the arm toolchain are on PATH:
+Run it through pixi so cmake / ninja / the arm toolchain are on PATH. One preset:
 
-  ./.pixi/bin/pixi.exe run python script/make_release.py unidir-u535-smps-slave-std-SR-set-H rc7
+  ./.pixi/bin/pixi.exe run python script/make_release.py rc7 unidir-u535-smps-slave-std-SR-set-H
 
-Output lands in bin/<compact version>_<preset>/ (bin/ is gitignored). Keep that folder suffix equal to
-FW_VERSION_RELEASE.
+A customer package that spans boards takes several presets and a name for the folder:
+
+  ./.pixi/bin/pixi.exe run python script/make_release.py rc7 --name H \\
+      unidir-u5a5-rjf-single-radio-isi1 unidir-u535-smps-slave-std-SR-set-H
+
+Output lands in bin/<compact version>_<name>/ (bin/ is gitignored); the name defaults to the preset
+when there is only one. Every binary is prefixed with the preset's short role-and-board tag, so two
+presets that both produce a coordinator.bin do not overwrite each other. Keep the folder suffix
+equal to FW_VERSION_RELEASE.
 """
 
 import argparse
@@ -33,7 +40,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-# Only the version SDK half is spelled out here; fw_version.h owns it and is read below.
 APP_DIR = Path("app/example/puretone_unidirectional")
 ROLES = (
     ("coordinator", "DG_coord"),
@@ -65,6 +71,7 @@ ARM_KNOBS = (
 )
 # Knobs the preset legitimately sets; shown in the MANIFEST so the package says what it is.
 SHOWN_KNOBS = (
+    "MCU_VARIANT",
     "I2S_MASTER_MODE",
     "I2S_FMT_DEFAULT",
     "NO_CODEC",
@@ -101,24 +108,70 @@ def sdk_version():
     return m.group(1)
 
 
+def build_one(preset, release, full, compact, out_dir, keep_build):
+    """Build one preset in a fresh directory, verify it, copy its images. Returns (build_dir, cache, rows)."""
+    build_dir = Path("build") / f"rel-{compact}-{preset}"
+    if (REPO / build_dir).exists() and not keep_build:
+        print(f"removing stale {build_dir}")
+        shutil.rmtree(REPO / build_dir)
+
+    run(["cmake", f"--preset={preset}", "-B", str(build_dir), "-G", "Ninja", f"-DFW_VERSION_RELEASE={release}"])
+    run(["cmake", "--build", str(build_dir)])
+
+    cache = read_cache(REPO / build_dir / "CMakeCache.txt")
+    leaked = [k for k in ARM_KNOBS if k in cache and cache[k] not in ("", "0", "OFF")]
+    if leaked:
+        sys.exit(f"{preset}: experiment knobs present in the cache, not a shipping configuration: "
+                 + ", ".join(f"{k}={cache[k]}" for k in leaked))
+    if cache.get("FW_VERSION_RELEASE") != release:
+        sys.exit(f"{preset}: cache FW_VERSION_RELEASE={cache.get('FW_VERSION_RELEASE')!r}, wanted {release!r}")
+
+    rows = []
+    for target, tag in ROLES:
+        src = REPO / build_dir / APP_DIR / f"puretone_unidirectional_{target}.bin"
+        if not src.exists():
+            # The DG is single-radio only; a dual-radio preset has no coordinator. Say so, don't hide it.
+            print(f"note: {preset}: {src.name} not produced by this preset, skipped")
+            continue
+        data = src.read_bytes()
+        found = {m.decode() for m in re.findall(rb"\+FW_VERSION: ([^\x00\r\n]+)", data)}
+        if found != {full}:
+            sys.exit(f"{preset}: {src.name} carries version {sorted(found) or 'absent'}, wanted {full}")
+        dst = out_dir / f"{compact}_{preset}_{tag}.bin"
+        shutil.copyfile(src, dst)
+        rows.append((preset, dst.name, hashlib.md5(data).hexdigest()[:12], len(data)))
+        print(f"ok  {dst.name}  {full}  md5 {rows[-1][2]}")
+
+    if not rows:
+        sys.exit(f"{preset}: no binaries were produced")
+    return build_dir, cache, rows
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("preset", help="configure-preset name, e.g. unidir-u535-smps-slave-std-SR-set-H")
     ap.add_argument("release", help="release suffix, e.g. rc7 (a leading underscore is added if missing)")
+    ap.add_argument("presets", nargs="+", help="configure-preset name(s)")
+    ap.add_argument("--name", help="package folder suffix; required with more than one preset")
     ap.add_argument("--allow-dirty", action="store_true", help="package a tree with uncommitted changes")
     ap.add_argument("--keep-build", action="store_true", help="reuse build/rel-... if it already exists")
     args = ap.parse_args()
 
+    if len(args.presets) > 1 and not args.name:
+        sys.exit("more than one preset: give the package a folder name with --name")
+    if len(set(args.presets)) != len(args.presets):
+        sys.exit("the same preset is listed twice")
+    name = args.name or args.presets[0]
+
     release = args.release if args.release.startswith("_") else "_" + args.release
     sdk = sdk_version()
-    full = sdk + release  # v2.4.1_rc7, the string the image must carry
+    full = sdk + release  # v2.4.1_rc7, the string every image must carry
     compact = sdk.replace(".", "") + release.lstrip("_")  # v241rc7
-    build_dir = Path("build") / f"rel-{compact}-{args.preset}"
-    out_dir = REPO / "bin" / f"{compact}_{args.preset}"
+    out_dir = REPO / "bin" / f"{compact}_{name}"
 
-    presets = (REPO / "CMakePresets.json").read_text(encoding="utf-8")
-    if f'"name": "{args.preset}"' not in presets:
-        sys.exit(f"preset '{args.preset}' is not in CMakePresets.json")
+    known = (REPO / "CMakePresets.json").read_text(encoding="utf-8")
+    for p in args.presets:
+        if f'"name": "{p}"' not in known:
+            sys.exit(f"preset '{p}' is not in CMakePresets.json")
 
     commit = git("rev-parse", "--short", "HEAD")
     subject = git("log", "-1", "--format=%s")
@@ -128,71 +181,47 @@ def main():
         sys.exit("working tree has uncommitted changes (the MANIFEST commit would not identify the source):\n  "
                  + "\n  ".join(dirty) + "\ncommit them, or pass --allow-dirty and accept the package says so.")
 
-    if (REPO / build_dir).exists() and not args.keep_build:
-        print(f"removing stale {build_dir}")
-        shutil.rmtree(REPO / build_dir)
-
-    run(["cmake", f"--preset={args.preset}", "-B", str(build_dir), "-G", "Ninja",
-         f"-DFW_VERSION_RELEASE={release}"])
-    run(["cmake", "--build", str(build_dir)])
-
-    cache = read_cache(REPO / build_dir / "CMakeCache.txt")
-    leaked = [k for k in ARM_KNOBS if k in cache and cache[k] not in ("", "0", "OFF")]
-    if leaked:
-        sys.exit("experiment knobs present in the cache, not a shipping configuration: "
-                 + ", ".join(f"{k}={cache[k]}" for k in leaked))
-    if cache.get("FW_VERSION_RELEASE") != release:
-        sys.exit(f"cache FW_VERSION_RELEASE={cache.get('FW_VERSION_RELEASE')!r}, wanted {release!r}")
-
     out_dir.mkdir(parents=True, exist_ok=True)
-    rows = []
-    for target, tag in ROLES:
-        src = REPO / build_dir / APP_DIR / f"puretone_unidirectional_{target}.bin"
-        if not src.exists():
-            # The DG is single-radio only; a dual-radio preset has no coordinator. Say so, don't hide it.
-            print(f"note: {src.name} not produced by this preset, skipped")
-            continue
-        data = src.read_bytes()
-        found = {m.decode() for m in re.findall(rb"\+FW_VERSION: ([^\x00\r\n]+)", data)}
-        if found != {full}:
-            sys.exit(f"{src.name}: version string in the image is {sorted(found) or 'absent'}, wanted {full}")
-        dst = out_dir / f"{compact}_{args.preset}_{tag}.bin"
-        shutil.copyfile(src, dst)
-        rows.append((dst.name, hashlib.md5(data).hexdigest()[:12], len(data)))
-        print(f"ok  {dst.name}  {full}  md5 {rows[-1][1]}")
+    sections = []
+    all_rows = []
+    for preset in args.presets:
+        build_dir, cache, rows = build_one(preset, release, full, compact, out_dir, args.keep_build)
+        all_rows += rows
+        knobs = "\n".join(f"| `{k}` | `{cache[k]}` |" for k in SHOWN_KNOBS if k in cache)
+        sections.append(f"""### `{preset}`
 
-    if not rows:
-        sys.exit("no binaries were packaged")
-    if len({r[1] for r in rows}) != len(rows):
-        sys.exit("two role images have the same MD5 -- the role split did not happen")
+Build directory `{build_dir.as_posix()}` (fresh; configured once, for this package).
 
-    knob_lines = "\n".join(f"| `{k}` | `{cache[k]}` |" for k in SHOWN_KNOBS if k in cache)
-    file_lines = "\n".join(f"| `{n}` | `{h}` | {s} |" for n, h, s in rows)
-    manifest = f"""# {full} -- {args.preset}
+| Cache variable | Value |
+|---|---|
+{knobs}
+""")
+
+    md5s = [r[2] for r in all_rows]
+    if len(set(md5s)) != len(md5s):
+        sys.exit("two images in this package have the same MD5 -- a role or board split did not happen")
+
+    file_lines = "\n".join(f"| `{n}` | `{p}` | `{h}` | {s} |" for p, n, h, s in all_rows)
+    manifest = f"""# {full} -- {name}
 
 | | |
 |---|---|
 | Git commit | `{commit}` (`{subject}`) |
 | Branch | `{branch}` |
 | Working tree | {'**DIRTY** -- ' + str(len(dirty)) + ' tracked file(s) modified' if dirty else 'clean'} |
-| Preset | `{args.preset}` |
-| Build directory | `{build_dir.as_posix()}` (fresh; configured once, for this package) |
 | Packaged | {date.today().isoformat()} |
 | Version string | `{full}` -- read back out of every image, not assumed |
 
-## What the preset sets
-
-| Cache variable | Value |
-|---|---|
-{knob_lines}
-
 No experiment knob (`FALLBACK_FORCE_MODE`, `FB4_PWR_*`, `FBK4_TX_POWER_REF`, `TX_PULSE_WIDTH_MAX`,
-`CERTIF_FORCE_MODE`, ... ) is present in this build's cache; the power table is the source default.
+`CERTIF_FORCE_MODE`, ... ) is present in any build's cache; the power table is the source default.
 
+## Presets
+
+{chr(10).join(sections)}
 ## Files
 
-| Binary | MD5 (first 12) | Bytes |
-|---|---|---|
+| Binary | Preset | MD5 (first 12) | Bytes |
+|---|---|---|---|
 {file_lines}
 
 ## Verified
