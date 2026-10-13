@@ -907,7 +907,8 @@
                 "I2S_FMT_DEFAULT": "2",
                 "NO_CODEC": "1",
                 "U535_PWR_LDO": "0",
-                "NODE_ISI_MITIG": "SWC_ISI_MITIG_1"
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_1",
+                "CONSOLE_SILENT": "1"
             }
         },
         {
@@ -926,7 +927,8 @@
                 "I2S_FMT_DEFAULT": "2",
                 "NO_CODEC": "1",
                 "U535_PWR_LDO": "0",
-                "NODE_ISI_MITIG": "SWC_ISI_MITIG_1"
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_1",
+                "CONSOLE_SILENT": "1"
             }
         },
         {

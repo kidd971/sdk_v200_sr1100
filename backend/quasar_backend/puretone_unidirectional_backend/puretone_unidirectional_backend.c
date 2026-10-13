@@ -622,6 +622,26 @@ static void console_port_write(quasar_uart_selection_t selection, GPIO_TypeDef *
  */
 #endif /* CONSOLE_HAS_OWN_UART */
 
+/** @brief Turn the u535 console off entirely: statistics, boot banner and fatal-error trace.
+ *
+ *  Off by default. A -DCONSOLE_SILENT=1 on the configure line (the customer "setting H" u535
+ *  presets set it) makes facade_print_string() return without writing anywhere.
+ *
+ *  What stays: AT replies, "+EVENT:" lines and the "+DBG OK:" echo. They do not go through
+ *  facade_print_string() -- at_module writes them to the AT UART itself -- so a host that talks
+ *  AT to this board sees exactly what it saw before. What goes: every "[HS] ..." / "[DG] ..."
+ *  statistics line, the boot banner (which is what says WHICH binary is on the board), and the
+ *  "Quasar Error! Code: %d" that quasar_bsp_error_handler() prints before it blinks blue for
+ *  ever. With this on, a fatal error on a u535 leaves the blinking LED and nothing else.
+ *
+ *  Why it exists: on the SMPS board the statistics share the AT port's queue, so every line a
+ *  customer's host reads is interleaved with a "[HS] ..." line it has to be taught to ignore.
+ *  u5a5 is not affected -- its console is USB CDC and does not touch the AT port -- and the
+ *  flag is refused there rather than quietly doing nothing (see CMakeLists.txt). */
+#ifndef CONSOLE_SILENT
+#define CONSOLE_SILENT 0
+#endif
+
 void facade_print_string(char *string)
 {
 #if CONSOLE_HAS_OWN_UART && !AT_CONSOLE_ON_STLINK
@@ -631,7 +651,7 @@ void facade_print_string(char *string)
     static bool expansion_ready;
 #endif
 
-    if (string == NULL) {
+    if ((string == NULL) || CONSOLE_SILENT) {
         return;
     }
 

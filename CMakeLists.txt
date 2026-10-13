@@ -142,6 +142,20 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(CONSOLE_ON_CDC=${CONSOLE_ON_CDC})
     endif()
 
+    # Silence the u535 console (statistics, banner, fatal-error trace). AT is untouched.
+    # Refused anywhere else: on a u5a5 the console is USB CDC, a binary that accepted the flag
+    # and still printed would look like the flag worked on the wrong board.
+    if (DEFINED CONSOLE_SILENT)
+        if (NOT APP STREQUAL "Puretone-Unidirectional")
+            message(FATAL_ERROR "CONSOLE_SILENT is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
+        endif()
+        if (NOT "${MCU_VARIANT}" STREQUAL "U535")
+            message(FATAL_ERROR "CONSOLE_SILENT is only implemented for the u535 (MCU_VARIANT='${MCU_VARIANT}')")
+        endif()
+        message("CONSOLE_SILENT = ${CONSOLE_SILENT}")
+        add_compile_definitions(CONSOLE_SILENT=${CONSOLE_SILENT})
+    endif()
+
     # Radio-tuning knobs whose headers guard them with #ifndef, so that a comparison arm is a
     # -D on the configure line instead of an edit that has to be remembered and undone. Both
     # take their value through rather than being turned into a flag: NODE_ISI_MITIG is an
