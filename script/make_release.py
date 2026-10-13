@@ -41,8 +41,8 @@ REPO = Path(__file__).resolve().parent.parent
 
 APP_DIR = Path("app/example/puretone_unidirectional")
 ROLES = (
-    ("coordinator", "DG_coord"),
-    ("node", "HS_node"),
+    ("coordinator", "DG"),
+    ("node", "HS"),
 )
 
 # Cache variables that mean "this build is an experiment arm". None of them may be in a release
@@ -147,7 +147,7 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
             sys.exit(f"{preset}: {src.name} carries version {sorted(found) or 'absent'}, wanted {full}")
         sub = board_dir(cache)
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
-        dst = out_dir / sub / f"{compact}_{preset}_{tag}.bin"
+        dst = out_dir / sub / f"{preset}_{tag}.bin"
         shutil.copyfile(src, dst)
         rows.append((preset, f"{sub}/{dst.name}", hashlib.md5(data).hexdigest()[:12], len(data)))
         print(f"ok  {sub}/{dst.name}  {full}  md5 {rows[-1][2]}")
