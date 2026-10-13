@@ -379,6 +379,6 @@ know; finding out is not.
 - `middleware/tinyusb/` and `third-party/` are vendored upstream — including the `CLAUDE.md` and
   `AGENTS.md` at `middleware/tinyusb/src/`, which describe TinyUSB's build system, not this one.
   Leave them alone.
-- This checkout is **one of five git worktrees** sharing a repository (`git worktree list`). The
+- This checkout is **one of several git worktrees** sharing a repository (`git worktree list`). The
   stash stack is shared; use a WIP commit or a uniquely named `git stash push -m` rather than bare
   `git stash`.
