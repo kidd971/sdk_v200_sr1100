@@ -751,6 +751,21 @@
             }
         },
         {
+            "name": "unidir-u5a5-std-single-radio-isi1",
+            "inherits": [
+                "base",
+                "quasar"
+            ],
+            "description": "Puretone unidirectional, u5a5, single radio: I2S slave, I2S standard format, MAX98091 codec. Builds both DG (coordinator) and HS (node). ISI mitigation 1, so it links with a u535 half and with the -rjf-isi1 u5a5 half; not with an -isi2 half. The format is local to each board's I2S port, so it does not have to match the other end's.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "2",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_1"
+            }
+        },
+        {
             "name": "unidir-u5a5-rjf-single-radio-isi2",
             "inherits": [
                 "base",
