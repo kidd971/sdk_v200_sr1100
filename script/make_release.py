@@ -166,6 +166,8 @@ def main():
     ap.add_argument("release", help="release suffix, e.g. rc7 (a leading underscore is added if missing)")
     ap.add_argument("presets", nargs="+", help="configure-preset name(s)")
     ap.add_argument("--name", help="title for MANIFEST.md, e.g. the customer; defaults to the preset names")
+    ap.add_argument("--folder-suffix", help="appended to the package folder, e.g. off_dbg_msg -> "
+                    "Puretone_gen2_v2.4.1_rc7_off_dbg_msg; use it when the same version has two variants")
     ap.add_argument("--allow-dirty", action="store_true", help="package a tree with uncommitted changes")
     ap.add_argument("--keep-build", action="store_true", help="reuse build/rel-... if it already exists")
     args = ap.parse_args()
@@ -178,7 +180,7 @@ def main():
     sdk = sdk_version()
     full = sdk + release  # v2.4.1_rc7, the string every image must carry
     compact = sdk.replace(".", "") + release.lstrip("_")  # v241rc7
-    out_dir = REPO / "bin" / f"Puretone_gen2_{full}"
+    out_dir = REPO / "bin" / (f"Puretone_gen2_{full}" + (f"_{args.folder_suffix}" if args.folder_suffix else ""))
 
     known = (REPO / "CMakePresets.json").read_text(encoding="utf-8")
     for p in args.presets:
