@@ -275,6 +275,13 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(DEBUG_IO_TXEN=${DEBUG_IO_TXEN})
     endif()
 
+    # BSP validator only: replace the radio 1 suite with the SR1120 wake-from-sleep diagnostic
+    # (bsp_validator.c, run_sr1120_wake_diag). 0 = off, 1..4 = one variant, 9 = all variants.
+    # Bench instrumentation only: leave it out of release builds.
+    if (DEFINED SR1120_WAKE_DIAG)
+        add_compile_definitions(SR1120_WAKE_DIAG=${SR1120_WAKE_DIAG})
+    endif()
+
     project(IDP CXX C ASM)
     add_subdirectory(library)
     add_subdirectory(third-party)

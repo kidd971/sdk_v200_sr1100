@@ -19,6 +19,13 @@
 /* CONSTANTS ******************************************************************/
 #define LOG_LEVEL LOG_LEVEL_INFO
 
+/*! SR1120 wake-from-sleep diagnostic, replacing the normal radio 1 suite when non-zero.
+ *  0 = off, 1..4 = run one variant (between the baseline and the extra-wake control),
+ *  9 = run every variant. See run_sr1120_wake_diag(). Forwarded by the root CMakeLists.txt. */
+#ifndef SR1120_WAKE_DIAG
+#define SR1120_WAKE_DIAG 0
+#endif
+
 /* MACROS *********************************************************************/
 /*! Retrieve the LSB of a 16 bits register value. */
 #define LSB_VALUE(VALUE_16BITS) ((VALUE_16BITS) & 0x00FF)
@@ -183,6 +190,9 @@ static void mocked_context_switch_callback(void);
 static void print_log(log_level_t level, const char *fmt, ...);
 static void run_radio_1_bsp_validator_tests(void);
 static void run_radio_2_bsp_validator_tests(void);
+#if SR1120_WAKE_DIAG
+static void run_sr1120_wake_diag(bsp_radio_t radio_index);
+#endif
 
 /* PUBLIC FUNCTIONS ***********************************************************/
 int main(void)
@@ -224,6 +234,11 @@ int main(void)
     //     uint8_t rx2[5] = {0};
     //     read_sfd(RADIO_ID_2, rx2);
     // }
+
+#if SR1120_WAKE_DIAG
+    run_sr1120_wake_diag(RADIO_ID_1);
+    while (1);
+#endif
 
     run_radio_1_bsp_validator_tests();
 
@@ -1281,3 +1296,214 @@ static void print_log(log_level_t level, const char *fmt, ...)
     }
     va_end(args);
 }
+
+#if SR1120_WAKE_DIAG
+/* SR1120 WAKE-FROM-SLEEP DIAGNOSTIC ******************************************/
+/*
+ * Why this exists: on a customer's AB1595 port, validate_transceiver_irq_pin() fails and the
+ * logic analyser shows the IRQ pin never moves. The SPI bytes on that bus match this file
+ * exactly (41 00 30 / 10 00 00 / 50 00 01 4F 00 40 7B 01 / 7B 00), the module is the same
+ * PCA318, and the radio sits in Deep Sleep after reset on both boards (~0.5 uA) -- yet the
+ * single wake-up leaves the customer's radio at uA level, while one extra 0x3B=0 written
+ * straight after reset does wake it. So the difference is what precedes the wake-up: the
+ * merged frame that enables WAKEUPE, sets SLPDEPTH to Idle (0x4000) and issues go-sleep,
+ * followed ~1 ms later by the wake. Each variant below changes exactly one of those.
+ *
+ * The verdict per run comes from the radio itself, not from the mocked callback, which
+ * fires spuriously on that port: 0x3C AWAKE (bit 4, read-only, not cleared by reading,
+ * SPI is live in every sleep depth -- datasheet Table 1.2) and 0x10 WAKEUPI (bit 8,
+ * cleared by the read, so it is read last). The 0x3C trace is sampled first and printed
+ * afterwards, so log I/O does not stretch the timing being measured.
+ *
+ * SPI only (full-duplex blocking); the QSPI path is not exercised.
+ */
+#if RADIO_QSPI_ENABLED
+#error "SR1120_WAKE_DIAG drives the radio over plain SPI; build it with RADIO_INTERFACE_QSPI=OFF."
+#endif
+
+#define WAKE_DIAG_REG_STATUS    0x3C
+#define WAKE_DIAG_AWAKE         BIT(4)
+#define WAKE_DIAG_WAKEUPI       BIT(8)
+#define WAKE_DIAG_DEPTH_IDLE_WO 0x4000 /* SLPDEPTH_WAKEONCE = 1, what the validator writes. */
+#define WAKE_DIAG_SAMPLES       20     /* 0x3C / IRQ samples after the wake, 1 ms apart. */
+
+/** @brief One way of reaching the wake-up under test. */
+typedef enum wake_diag_run {
+    /*! validate_transceiver_irq_pin() as shipped: merged frame, 1 ms, wake. */
+    WAKE_DIAG_BASE,
+    /*! V1: as BASE, but 10 ms between go-sleep and wake. */
+    WAKE_DIAG_V1_10MS,
+    /*! V1: as BASE, but 100 ms between go-sleep and wake. */
+    WAKE_DIAG_V1_100MS,
+    /*! V2: as BASE, but 0x0F is not written (stays at its reset value). */
+    WAKE_DIAG_V2_NO_DEPTH,
+    /*! V3: as BASE, but no go-sleep (0x3B=1) before the wake. */
+    WAKE_DIAG_V3_NO_SLEEP,
+    /*! V4: as BASE, but the three writes go out as three CS frames. */
+    WAKE_DIAG_V4_SPLIT,
+    /*! Control: the customer's workaround, one wake straight after reset first. */
+    WAKE_DIAG_EXTRA_WAKE,
+} wake_diag_run_t;
+
+static const char *const WAKE_DIAG_NAME[] = {"BASE", "V1 10ms", "V1 100ms", "V2 no 0x0F", "V3 no sleep",
+                                             "V4 split", "EXTRA WAKE"};
+
+/** @brief Read a register with one non-burst SPI transaction.
+ *
+ *  @param[in] radio_index  Selected radio index.
+ *  @param[in] addr         Register address.
+ *  @param[in] width        Register width in bytes (1 or 2).
+ *  @return The register value, LSB first on the wire.
+ */
+static uint16_t wake_diag_read(bsp_radio_t radio_index, uint8_t addr, uint8_t width)
+{
+    uint8_t tx[3] = {addr, 0, 0};
+    uint8_t rx[3] = {0};
+
+    swc_hal[radio_index].begin_transfer();
+    swc_hal[radio_index].transfer_full_duplex_blocking(tx, rx, 1 + width);
+    swc_hal[radio_index].end_transfer();
+
+    return (width == 2) ? (uint16_t)(rx[1] | (rx[2] << 8)) : rx[1];
+}
+
+/** @brief Write a register with one non-burst SPI transaction.
+ *
+ *  @param[in] radio_index  Selected radio index.
+ *  @param[in] addr         Register address.
+ *  @param[in] value        Value to write.
+ *  @param[in] width        Register width in bytes (1 or 2).
+ */
+static void wake_diag_write(bsp_radio_t radio_index, uint8_t addr, uint16_t value, uint8_t width)
+{
+    uint8_t tx[3] = {addr | REG_WRITE, LSB_VALUE(value), MSB_VALUE(value)};
+    uint8_t rx[3] = {0};
+
+    swc_hal[radio_index].begin_transfer();
+    swc_hal[radio_index].transfer_full_duplex_blocking(tx, rx, 1 + width);
+    swc_hal[radio_index].end_transfer();
+}
+
+/** @brief Run one variant from a fresh reset and print what the radio did.
+ *
+ *  @param[in] radio_index  Selected radio index.
+ *  @param[in] run          Variant to run.
+ */
+static void wake_diag_run(bsp_radio_t radio_index, wake_diag_run_t run)
+{
+    uint8_t status[WAKE_DIAG_SAMPLES];
+    bool pin[WAKE_DIAG_SAMPLES];
+    char line[3 * WAKE_DIAG_SAMPLES + 1];
+    uint32_t sleep_to_wake_ms = 1;
+    uint16_t flags;
+    uint8_t status_before;
+    bool pin_before;
+
+    reset_transceiver(radio_index);
+    mocked_radio_1_irq_flag = false;
+    (void)wake_diag_read(radio_index, INTERRUPT_FLAG_REGISTER, 2); /* Clear latched flags. */
+
+    if (run == WAKE_DIAG_EXTRA_WAKE) {
+        wake_diag_write(radio_index, MAIN_COMMAND_REGISTER, 0x00, 1);
+        facade_time_delay(5);
+        (void)wake_diag_read(radio_index, INTERRUPT_FLAG_REGISTER, 2); /* Drop this wake's WAKEUPI. */
+    }
+
+    if (run == WAKE_DIAG_V4_SPLIT) {
+        wake_diag_write(radio_index, INTERRUPT_FLAG_REGISTER, SET_BIT_OFFSET(WAKEUPE_POSITION), 2);
+        wake_diag_write(radio_index, SLEEP_CONFIG_REGISTER, WAKE_DIAG_DEPTH_IDLE_WO, 2);
+        wake_diag_write(radio_index, MAIN_COMMAND_REGISTER, SET_BIT_OFFSET(GO_SLEEP_POSITION), 1);
+    } else {
+        /* One CS frame, chained exactly as config_radio_wakeup_irq() sends it, minus what the
+         * variant drops. */
+        uint8_t tx[8];
+        uint8_t rx[8];
+        uint8_t len = 0;
+
+        tx[len++] = INTERRUPT_FLAG_REGISTER | REG_WRITE;
+        tx[len++] = LSB_VALUE(SET_BIT_OFFSET(WAKEUPE_POSITION));
+        tx[len++] = MSB_VALUE(SET_BIT_OFFSET(WAKEUPE_POSITION));
+        if (run != WAKE_DIAG_V2_NO_DEPTH) {
+            tx[len++] = SLEEP_CONFIG_REGISTER | REG_WRITE;
+            tx[len++] = LSB_VALUE(WAKE_DIAG_DEPTH_IDLE_WO);
+            tx[len++] = MSB_VALUE(WAKE_DIAG_DEPTH_IDLE_WO);
+        }
+        if (run != WAKE_DIAG_V3_NO_SLEEP) {
+            tx[len++] = MAIN_COMMAND_REGISTER | REG_WRITE;
+            tx[len++] = LSB_VALUE(SET_BIT_OFFSET(GO_SLEEP_POSITION));
+        }
+        swc_hal[radio_index].begin_transfer();
+        swc_hal[radio_index].transfer_full_duplex_blocking(tx, rx, len);
+        swc_hal[radio_index].end_transfer();
+    }
+
+    if (run == WAKE_DIAG_V1_10MS) {
+        sleep_to_wake_ms = 10;
+    } else if (run == WAKE_DIAG_V1_100MS) {
+        sleep_to_wake_ms = 100;
+    }
+    facade_time_delay(sleep_to_wake_ms);
+
+    status_before = (uint8_t)wake_diag_read(radio_index, WAKE_DIAG_REG_STATUS, 1);
+    pin_before = swc_hal[radio_index].read_irq_pin();
+
+    /* The wake-up under test. */
+    wake_diag_write(radio_index, MAIN_COMMAND_REGISTER, 0x00, 1);
+    for (uint8_t i = 0; i < WAKE_DIAG_SAMPLES; i++) {
+        facade_time_delay(1);
+        status[i] = (uint8_t)wake_diag_read(radio_index, WAKE_DIAG_REG_STATUS, 1);
+        pin[i] = swc_hal[radio_index].read_irq_pin();
+    }
+    flags = wake_diag_read(radio_index, INTERRUPT_FLAG_REGISTER, 2); /* Last: clears the flags. */
+
+    print_log(LOG_LEVEL_INFO, "[%s] before wake: 3C=%02x pin=%d", WAKE_DIAG_NAME[run], status_before,
+              pin_before);
+    for (uint8_t i = 0; i < WAKE_DIAG_SAMPLES; i++) {
+        snprintf(&line[3 * i], 4, "%02x ", status[i]);
+    }
+    print_log(LOG_LEVEL_INFO, "  3C/ms: %s", line);
+    for (uint8_t i = 0; i < WAKE_DIAG_SAMPLES; i++) {
+        line[i] = pin[i] ? '1' : '0';
+    }
+    line[WAKE_DIAG_SAMPLES] = '\0';
+    print_log(LOG_LEVEL_INFO, "  pin/ms: %s", line);
+    print_log(LOG_LEVEL_INFO, "  0x10=%04x WAKEUPI=%d AWAKE(end)=%d cb=%d => %s", flags,
+              (flags & WAKE_DIAG_WAKEUPI) ? 1 : 0, (status[WAKE_DIAG_SAMPLES - 1] & WAKE_DIAG_AWAKE) ? 1 : 0,
+              mocked_radio_1_irq_flag,
+              ((status[WAKE_DIAG_SAMPLES - 1] & WAKE_DIAG_AWAKE) && (flags & WAKE_DIAG_WAKEUPI)) ? "WOKE+IRQ"
+                                                                                               : "NO");
+}
+
+/** @brief Run the wake-from-sleep diagnostic selected by SR1120_WAKE_DIAG.
+ *
+ *  The baseline and the extra-wake control bracket every selection, so each boot carries
+ *  its own reference: BASE is expected to fail and EXTRA WAKE to pass on the customer's
+ *  board, and both to pass on the u5a5.
+ *
+ *  @param[in] radio_index  Selected radio index.
+ */
+static void run_sr1120_wake_diag(bsp_radio_t radio_index)
+{
+    print_log(LOG_LEVEL_INFO, "[==========] SR1120 wake diag, variant %d", SR1120_WAKE_DIAG);
+    swc_hal[radio_index].disable_radio_irq();
+    swc_hal_set_radio_1_irq_callback(mocked_radio_1_irq_callback);
+    swc_hal[radio_index].enable_radio_irq();
+
+    wake_diag_run(radio_index, WAKE_DIAG_BASE);
+#if SR1120_WAKE_DIAG == 1 || SR1120_WAKE_DIAG == 9
+    wake_diag_run(radio_index, WAKE_DIAG_V1_10MS);
+    wake_diag_run(radio_index, WAKE_DIAG_V1_100MS);
+#endif
+#if SR1120_WAKE_DIAG == 2 || SR1120_WAKE_DIAG == 9
+    wake_diag_run(radio_index, WAKE_DIAG_V2_NO_DEPTH);
+#endif
+#if SR1120_WAKE_DIAG == 3 || SR1120_WAKE_DIAG == 9
+    wake_diag_run(radio_index, WAKE_DIAG_V3_NO_SLEEP);
+#endif
+#if SR1120_WAKE_DIAG == 4 || SR1120_WAKE_DIAG == 9
+    wake_diag_run(radio_index, WAKE_DIAG_V4_SPLIT);
+#endif
+    wake_diag_run(radio_index, WAKE_DIAG_EXTRA_WAKE);
+    print_log(LOG_LEVEL_INFO, "[==========] SR1120 wake diag done");
+}
+#endif /* SR1120_WAKE_DIAG */
