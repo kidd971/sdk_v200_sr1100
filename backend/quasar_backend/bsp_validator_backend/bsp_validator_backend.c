@@ -13,6 +13,32 @@
 #include "quasar_def.h"
 #include "quasar_gpio.h"
 
+/* CONSTANTS ******************************************************************/
+/*
+ * Where the validator log goes. The u535 keeps the expansion LPUART1 (PA3=TX, PA2=RX, AF8):
+ * its ST-Link UART4 (PC10/PC11) is not wired on the dual-radio board, so logging there
+ * produces nothing. The u5a5 cannot reuse that block: the alternate function is per
+ * PERIPHERAL, and its expansion pins carry USART2 (AF7), not LPUART1 -- the AF8 this file
+ * used to hard-code on both boards muxed the u5a5 pins to a peripheral that was not driving
+ * them, so the u5a5 validator printed nothing at all. The u5a5 logs on the ST-Link virtual
+ * COM port instead (UART4, PC10/PC11, AF8), which needs no extra wiring on that board.
+ */
+#ifdef QUASAR_U535
+#define VALIDATOR_LOG_UART      QUASAR_DEF_UART_SELECTION_EXPANSION
+#define VALIDATOR_LOG_TX_PORT   QUASAR_DEF_EXPANSION_UART_TX_PORT
+#define VALIDATOR_LOG_TX_PIN    QUASAR_DEF_EXPANSION_UART_TX_PIN
+#define VALIDATOR_LOG_RX_PORT   QUASAR_DEF_EXPANSION_UART_RX_PORT
+#define VALIDATOR_LOG_RX_PIN    QUASAR_DEF_EXPANSION_UART_RX_PIN
+#define VALIDATOR_LOG_GPIO_AF   QUASAR_GPIO_ALTERNATE_AF8 /* LPUART1 on PA3/PA2 */
+#else
+#define VALIDATOR_LOG_UART      QUASAR_DEF_UART_SELECTION_DEBUG
+#define VALIDATOR_LOG_TX_PORT   QUASAR_DEF_STLINK_UART_TX_PORT
+#define VALIDATOR_LOG_TX_PIN    QUASAR_DEF_STLINK_UART_TX_PIN
+#define VALIDATOR_LOG_RX_PORT   QUASAR_DEF_STLINK_UART_RX_PORT
+#define VALIDATOR_LOG_RX_PIN    QUASAR_DEF_STLINK_UART_RX_PIN
+#define VALIDATOR_LOG_GPIO_AF   QUASAR_GPIO_ALTERNATE_AF8 /* UART4 on PC10/PC11 */
+#endif
+
 /* PUBLIC FUNCTIONS ***********************************************************/
 void facade_bsp_init(void)
 {
@@ -85,32 +111,28 @@ void facade_debug_led_blink(facade_debug_led_t led, uint32_t count, uint32_t del
 
 void facade_uart_init(void)
 {
-    /*
-     * Log over LPUART1 (PA3=TX, PA2=RX, AF8) - the serial port routed on this
-     * board. Note the swapped TX/RX pins. The default STLINK UART4 (PC10/PC11)
-     * is not wired on the dual-radio board, so logging there produces nothing.
-     */
+    /* Board-dependent port, see VALIDATOR_LOG_UART above. */
     quasar_gpio_config_t gpio_config_uart_tx = {
-        .port = QUASAR_DEF_EXPANSION_UART_TX_PORT,
-        .pin = QUASAR_DEF_EXPANSION_UART_TX_PIN,
+        .port = VALIDATOR_LOG_TX_PORT,
+        .pin = VALIDATOR_LOG_TX_PIN,
         .mode = QUASAR_GPIO_MODE_ALTERNATE,
         .type = QUASAR_GPIO_TYPE_PP,
         .pull = QUASAR_GPIO_PULL_UP,
         .speed = QUASAR_GPIO_SPEED_LOW,
-        .alternate = QUASAR_GPIO_ALTERNATE_AF8,
+        .alternate = VALIDATOR_LOG_GPIO_AF,
     };
     quasar_gpio_config_t gpio_config_uart_rx = {
-        .port = QUASAR_DEF_EXPANSION_UART_RX_PORT,
-        .pin = QUASAR_DEF_EXPANSION_UART_RX_PIN,
+        .port = VALIDATOR_LOG_RX_PORT,
+        .pin = VALIDATOR_LOG_RX_PIN,
         .mode = QUASAR_GPIO_MODE_ALTERNATE,
         .type = QUASAR_GPIO_TYPE_OD,
         .pull = QUASAR_GPIO_PULL_UP,
         .speed = QUASAR_GPIO_SPEED_LOW,
-        .alternate = QUASAR_GPIO_ALTERNATE_AF8,
+        .alternate = VALIDATOR_LOG_GPIO_AF,
     };
 
     quasar_uart_config_t uart_config = {
-        .uart_selection = QUASAR_DEF_UART_SELECTION_EXPANSION,
+        .uart_selection = VALIDATOR_LOG_UART,
         .baud_rate = QUASAR_UART_BAUD_RATE_115200,
         .parity = QUASAR_UART_PARITY_NONE,
         .stop = QUASAR_UART_STOP_BITS_1B,
@@ -147,6 +169,5 @@ void facade_log_io(char *string)
      */
     quasar_bsp_status_t err = QUASAR_OK;
 
-    quasar_uart_transmit_blocking(QUASAR_DEF_UART_SELECTION_EXPANSION, (uint8_t *)string, (uint16_t)strlen(string), 1000,
-                                  &err);
+    quasar_uart_transmit_blocking(VALIDATOR_LOG_UART, (uint8_t *)string, (uint16_t)strlen(string), 1000, &err);
 }
