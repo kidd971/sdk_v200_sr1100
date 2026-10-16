@@ -276,7 +276,7 @@ if (NOT BUILD_TESTS)
     endif()
 
     # BSP validator only: replace the radio 1 suite with the SR1120 wake-from-sleep diagnostic
-    # (bsp_validator.c, run_sr1120_wake_diag). 0 = off, 1..4 = one variant, 9 = all variants.
+    # (bsp_validator.c, run_sr1120_wake_diag). 0 = off, 1..4 = one variant, 6 = long wait, 9 = all.
     # Bench instrumentation only: leave it out of release builds.
     if (DEFINED SR1120_WAKE_DIAG)
         add_compile_definitions(SR1120_WAKE_DIAG=${SR1120_WAKE_DIAG})

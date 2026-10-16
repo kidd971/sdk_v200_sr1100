@@ -1313,9 +1313,13 @@ static void print_log(log_level_t level, const char *fmt, ...)
  * piece of it.
  *
  * c2343ec briefly described the opposite (the first bare wake-up failing); that came from a
- * mis-relayed bench result and is withdrawn. Its extra runs are kept but now aimed at the
- * shipped sequence: LONG WAIT tells a wake-up that does nothing from a slow one, DOUBLE WAKE
- * whether simply re-issuing the wake-up recovers -- a software-only fix if it does.
+ * mis-relayed bench result and is withdrawn. LONG WAIT is kept, aimed at the shipped
+ * sequence, to tell a wake-up that does nothing from a slow one.
+ *
+ * The goal is the break point and then its cause, not a workaround: a fix that issues the
+ * wake-up twice (or wakes the radio once before arming) is ruled out as a final answer. That
+ * is why the DOUBLE WAKE run (re-issue the wake-up) was removed, and why EXTRA WAKE is only a
+ * control -- it shows the same sequence on an already awake radio, not a fix.
  *
  * The customer also fits R2 instead of R3 on the PCA318 (VDD_PA on the SR1120's own 1.0 V
  * DC-DC rather than a 1.8 V LDO). Since a bare wake-up from Deep Sleep, which has to start
@@ -1582,39 +1586,6 @@ static void wake_diag_extra_wake(bsp_radio_t radio_index)
     wake_diag_print_verdict("wake 2", flags2, status2[WAKE_DIAG_SAMPLES - 1]);
 }
 
-/** @brief The shipped sequence, then the wake-up re-issued after a gap.
- *
- *  Tells whether simply sending 0x3B=0 again recovers the wake-up the shipped sequence
- *  loses, and how long to wait before doing so. The 0x3C snapshot taken just before the
- *  retry says whether the first wake-up had worked after all.
- *
- *  @param[in] radio_index  Selected radio index.
- *  @param[in] gap_ms       Delay between the first wake-up and the retry.
- */
-static void wake_diag_double_wake(bsp_radio_t radio_index, uint32_t gap_ms)
-{
-    uint8_t status[WAKE_DIAG_SAMPLES];
-    bool pin[WAKE_DIAG_SAMPLES];
-    uint8_t status_mid;
-    bool pin_mid;
-    uint16_t flags;
-
-    wake_diag_arm(radio_index, WAKE_DIAG_BASE);
-
-    wake_diag_write(radio_index, MAIN_COMMAND_REGISTER, 0x00, 1);
-    facade_time_delay(gap_ms);
-    status_mid = (uint8_t)wake_diag_read(radio_index, WAKE_DIAG_REG_STATUS, 1);
-    pin_mid = swc_hal[radio_index].read_irq_pin();
-    wake_diag_write(radio_index, MAIN_COMMAND_REGISTER, 0x00, 1);
-    wake_diag_trace(radio_index, status, pin, 1);
-    flags = wake_diag_read(radio_index, INTERRUPT_FLAG_REGISTER, 2);
-
-    print_log(LOG_LEVEL_INFO, "[DOUBLE WAKE gap %lums] before retry: 3C=%02x (AWAKE=%d) pin=%d",
-              (unsigned long)gap_ms, status_mid, (status_mid & WAKE_DIAG_AWAKE) ? 1 : 0, pin_mid);
-    wake_diag_print_trace("1ms", status, pin);
-    wake_diag_print_verdict("after retry", flags, status[WAKE_DIAG_SAMPLES - 1]);
-}
-
 /** @brief The shipped sequence, its wake-up watched for 2 s.
  *
  *  Separates "the wake-up does nothing" from "the wake-up is slow": 20 samples 1 ms apart,
@@ -1645,7 +1616,7 @@ static void wake_diag_long_wait(bsp_radio_t radio_index)
 
 /** @brief Run the wake-from-sleep diagnostic selected by SR1120_WAKE_DIAG.
  *
- *  1..4: one V variant; 5: DOUBLE WAKE (retry after 1/5/20/100 ms); 6: LONG WAIT; 9: all.
+ *  1..4: one V variant; 6: LONG WAIT; 9: all. (5 is retired.)
  *  BASE and EXTRA WAKE bracket every selection, so each boot carries its own reference:
  *  on the customer's board BASE is expected not to wake, and EXTRA WAKE to wake on both of
  *  its wake-ups, the second with an IRQ; on the u5a5 every wake-up is expected to wake.
@@ -1672,12 +1643,6 @@ static void run_sr1120_wake_diag(bsp_radio_t radio_index)
 #endif
 #if SR1120_WAKE_DIAG == 4 || SR1120_WAKE_DIAG == 9
     wake_diag_single(radio_index, WAKE_DIAG_V4_SPLIT);
-#endif
-#if SR1120_WAKE_DIAG == 5 || SR1120_WAKE_DIAG == 9
-    wake_diag_double_wake(radio_index, 1);
-    wake_diag_double_wake(radio_index, 5);
-    wake_diag_double_wake(radio_index, 20);
-    wake_diag_double_wake(radio_index, 100);
 #endif
 #if SR1120_WAKE_DIAG == 6 || SR1120_WAKE_DIAG == 9
     wake_diag_long_wait(radio_index);
