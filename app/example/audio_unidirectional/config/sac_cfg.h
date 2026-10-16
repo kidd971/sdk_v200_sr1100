@@ -53,5 +53,14 @@
 /* Number of extra packets to buffer when receiving from USB FS. */
 #define MAIN_CHANNEL_USB_FS_PRODUCER_BUFFERING (((MAIN_CHANNEL_SAMPLE_RATE_HZ / 1000) / MAIN_CHANNEL_SAMPLE_COUNT))
 
+/* Bit depth the Coordinator's UAC2 speaker interface advertises to the USB host. It is deliberately decoupled from
+ * MAIN_CHANNEL_BIT_DEPTH: the Nintendo Switch 2 is reported to stream 48 kHz / 16-bit only, and the stock descriptor
+ * offers a single 24-bit alt setting with no 16-bit alternative. Only the USB side changes; the Coordinator scales
+ * 16 -> 24 bits before the air (mode 0), so the over-the-air format, the 16-bit fallback and the Node binary are all
+ * unchanged and an existing Node still pairs and plays.
+ */
+#define MAIN_CHANNEL_USB_BIT_DEPTH    16
+#define MAIN_CHANNEL_USB_PAYLOAD_SIZE \
+    SAC_CALCULATE_PAYLOAD_SIZE(MAIN_CHANNEL_SAMPLE_COUNT, MAIN_CHANNEL_CHANNEL_COUNT, MAIN_CHANNEL_USB_BIT_DEPTH)
 
 #endif /* SAC_CFG_H_ */

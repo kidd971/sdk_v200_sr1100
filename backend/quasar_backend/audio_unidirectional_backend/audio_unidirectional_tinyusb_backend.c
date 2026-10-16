@@ -29,21 +29,25 @@ void facade_audio_node_init(void)
 
 void facade_configure_coord_usb_audio(void)
 {
-    /* Configure the payload size that the application expects to receive. */
-    app_expected_rx_payload_size = MAIN_CHANNEL_SWC_PAYLOAD_SIZE;
+    /* Configure the payload size that the application expects to receive. The host streams at the USB bit depth, not
+     * the air bit depth, so the RX threshold must be the USB-sized packet or the producer reads misaligned frames.
+     */
+    app_expected_rx_payload_size = MAIN_CHANNEL_USB_PAYLOAD_SIZE;
 
     /* Configure main channel interface. */
     tud_audio_config_t audio_cfg = {
         .sampling_rate = MAIN_CHANNEL_SAMPLE_RATE_HZ,
-        .bytes_per_sample = MAIN_CHANNEL_BIT_DEPTH / 8,
-        .resolution = MAIN_CHANNEL_BIT_DEPTH,
+        .bytes_per_sample = MAIN_CHANNEL_USB_BIT_DEPTH / 8,
+        .resolution = MAIN_CHANNEL_USB_BIT_DEPTH,
         .nb_ch = MAIN_CHANNEL_CHANNEL_COUNT,
     };
 
-    /* Set unique PID to avoid conflicts between configurations. */
+    /* Set unique PID to avoid conflicts between configurations. 0xFF05 rather than the stock 0xFF03, so that a host
+     * which already cached the 24-bit descriptor under 0xFF03 (Windows does) enumerates this one afresh.
+     */
     tusb_desc_device_t *desc_device = (tusb_desc_device_t *)tud_descriptor_device_cb();
 
-    desc_device->idProduct = 0xFF03;
+    desc_device->idProduct = 0xFF05;
     tud_audio_set_epout_cfg(audio_cfg);
 }
 

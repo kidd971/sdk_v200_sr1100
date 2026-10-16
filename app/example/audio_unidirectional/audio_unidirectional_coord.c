@@ -565,12 +565,13 @@ static void app_audio_core_init(void)
      * ==============
      *
      * ***** NORMAL MODE USB (Fallback mode 0) *****
-     * Input:      Stereo stream of 48kHz/24-bit depth samples.
+     * Input:      Stereo stream of 48kHz/16-bit depth samples (MAIN_CHANNEL_USB_BIT_DEPTH).
+     * Processing: Scaling from 16 bits to 24 bits audio samples.
      * Output:     Stereo stream at 48 kHz/24 bits is sent over the air to the Node.
      *
-     * +-----+    +-----+
-     * | USB | -> | SWC |
-     * +-----+    +-----+
+     * +-----+    +--------------------+    +-----+
+     * | USB | -> | Scaling to 24 bits | -> | SWC |
+     * +-----+    +--------------------+    +-----+
      *
      * **** NORMAL MODE I2S (Fallback mode 0) *****
      * Input:      Stereo stream of 48kHz/24-bit depth samples, encoded on 32 bits.
@@ -582,9 +583,9 @@ static void app_audio_core_init(void)
      * +-----+    +--------------------+    +-----+
      *
      * **** FALLBACK MODE (Fallback mode 1) *****
-     * Input(USB): Stereo stream of 48kHz/24-bit depth samples.
+     * Input(USB): Stereo stream of 48kHz/16-bit depth samples, already the fallback air format: sent as is.
      * Input(I2S): Stereo stream of 48kHz/24-bit depth samples, encoded on 32 bits.
-     * Processing: Packing from 32 bits to 16 bits audio samples.
+     * Processing: Packing from 32 bits to 16 bits audio samples (I2S only).
      * Output:     Stereo stream at 48 kHz/16 bits is sent over the air to the Node.
      *
      * +-------+    +--------------------+    +-----+
@@ -597,7 +598,7 @@ static void app_audio_core_init(void)
         .use_encapsulation = false,
         .delayed_action = !USB_AUDIO_ENABLED,
         .channel_count = MAIN_CHANNEL_CHANNEL_COUNT,
-        .audio_payload_size = USB_AUDIO_ENABLED ? MAIN_CHANNEL_SWC_PAYLOAD_SIZE : MAIN_CHANNEL_I2S_PAYLOAD_SIZE,
+        .audio_payload_size = USB_AUDIO_ENABLED ? MAIN_CHANNEL_USB_PAYLOAD_SIZE : MAIN_CHANNEL_I2S_PAYLOAD_SIZE,
         .queue_size = SAC_MIN_PRODUCER_QUEUE_SIZE + (USB_AUDIO_ENABLED ? MAIN_CHANNEL_USB_FS_PRODUCER_BUFFERING : 0),
     };
     audio_producer = sac_endpoint_init(NULL, "Audio EP (Producer)", producer_iface, producer_cfg, &sac_status);
@@ -611,8 +612,10 @@ static void app_audio_core_init(void)
                                                         &sac_status);
     ASSERT_SAC_STATUS(sac_status);
 
-    /* Processing stage that packs into 24 bits before sending if fallback is deactivated. */
-    audio_packing_instance.packing_mode = SAC_PACK_24BITS;
+    /* Processing stage that packs into 24 bits before sending if fallback is deactivated. With USB the host's 16-bit
+     * samples are scaled up instead, so the air keeps carrying 24 bits and the Node needs no change.
+     */
+    audio_packing_instance.packing_mode = USB_AUDIO_ENABLED ? SAC_SCALE_16BITS_24BITS : SAC_PACK_24BITS;
     sac_packing_processing = sac_processing_stage_init((void *)&audio_packing_instance, "Audio Fallback Packing",
                                                        packing_iface, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
@@ -646,14 +649,17 @@ static void app_audio_core_init(void)
     sac_pipeline_add_processing(sac_pipeline, sac_fallback_processing, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
 
-#if !USB_AUDIO_ENABLED
-    /* When using I2S, packing is required to convert 24-bit audio aligned on 32-bit words. */
+    /* I2S: packing converts 24-bit audio aligned on 32-bit words. USB: scaling converts the host's 16-bit samples. */
     sac_pipeline_add_processing(sac_pipeline, sac_packing_processing, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
-#endif
 
+#if !USB_AUDIO_ENABLED
+    /* USB input already is the 16-bit fallback format, so mode 1 needs no stage there: the gate leaves the stream
+     * untouched, exactly as the stock USB build already did for mode 0.
+     */
     sac_pipeline_add_processing(sac_pipeline, sac_packing_fallback_processing, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
+#endif
 
     /* Setup audio pipeline. */
     sac_pipeline_setup(sac_pipeline, &sac_status);
