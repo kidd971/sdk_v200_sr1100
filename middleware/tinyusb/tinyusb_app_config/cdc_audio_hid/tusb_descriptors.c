@@ -162,6 +162,7 @@ int16_t epout_volume[] = {[0 ...(CFG_TUD_AUDIO_FUNC_1_MAX_N_CHANNELS_OUT + 1)] =
                                                                                               */
 #endif
 
+#if USB_ITF_HID
 /** @brief HID report descriptor.
  */
 uint8_t const desc_hid_report1[] = {
@@ -243,7 +244,9 @@ uint8_t const desc_hid_report1[] = {
     /* End Collection. */
     0xC0,
 };
+#endif
 
+#if USB_ITF_CDC
 typedef struct TU_ATTR_PACKED cdc_desc {
     tusb_desc_interface_assoc_t itf_assoc;
     tusb_desc_interface_t ctrl_itf;
@@ -256,6 +259,7 @@ typedef struct TU_ATTR_PACKED cdc_desc {
     tusb_desc_endpoint_t out_ep;
     tusb_desc_endpoint_t in_ep;
 } cdc_desc_t;
+#endif
 
 /// AUDIO Feature Unit Descriptor(4.7.2.8) for multiple channels
 typedef struct TU_ATTR_PACKED audio_mono_epout_mono_epin_desc {
@@ -434,66 +438,91 @@ typedef struct TU_ATTR_PACKED audio_stereo_epin_desc {
     audio20_desc_cs_as_iso_data_ep_t epin_cs_as_iso_data_ep;
 } audio_stereo_epin_desc_t;
 
+#if USB_ITF_HID
 typedef struct TU_ATTR_PACKED hid_desc {
     tusb_desc_interface_t itf;
     tusb_hid_descriptor_hid_t hid_desc;
     tusb_desc_endpoint_t ep;
 } hid_desc_t;
+#endif
+
+/* The CDC and HID interfaces are optional (USB_ITF_CDC / USB_ITF_HID). Each configuration below appears twice, as a
+ * packed struct and as a byte array, and tud_descriptor_configuration_cb() TU_ASSERTs that both match the
+ * *_CONFIG_TOTAL_LEN computed from CFG_TUD_CDC / CFG_TUD_HID -- so the struct member and the array entry must come and
+ * go together, which is what these pairs are for. Dropping one but not the other compiles and then fails at enumeration.
+ */
+#if USB_ITF_CDC
+#define CDC_DESC_MEMBER cdc_desc_t cdc_desc;
+/* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
+#define CDC_DESC_ENTRY(_itf)                                                                                              TUD_CDC_DESCRIPTOR(_itf, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,                                         (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+#else
+#define CDC_DESC_MEMBER
+#define CDC_DESC_ENTRY(_itf)
+#endif
+
+#if USB_ITF_HID
+#define HID_DESC_MEMBER hid_desc_t hid_desc;
+/* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
+#define HID_DESC_ENTRY(_itf)                                                                                              TUD_HID_DESCRIPTOR(_itf, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID, CFG_TUD_HID_EP_BUFSIZE, 2),
+#else
+#define HID_DESC_MEMBER
+#define HID_DESC_ENTRY(_itf)
+#endif
 
 typedef struct TU_ATTR_PACKED mono_epout_mono_epin_device_configuration {
     tusb_desc_configuration_t config_descriptor;
-    cdc_desc_t cdc_desc;
+    CDC_DESC_MEMBER
     audio_mono_epout_mono_epin_desc_t audio_desc;
-    hid_desc_t hid_desc;
+    HID_DESC_MEMBER
 } mono_epout_mono_epin_device_configuration_t;
 
 typedef struct TU_ATTR_PACKED mono_epout_stereo_epin_device_configuration {
     tusb_desc_configuration_t config_descriptor;
-    cdc_desc_t cdc_desc;
+    CDC_DESC_MEMBER
     audio_mono_epout_stereo_epin_desc_t audio_desc;
-    hid_desc_t hid_desc;
+    HID_DESC_MEMBER
 } mono_epout_stereo_epin_device_configuration_t;
 
 typedef struct TU_ATTR_PACKED stereo_epout_mono_epin_device_configuration {
     tusb_desc_configuration_t config_descriptor;
-    cdc_desc_t cdc_desc;
+    CDC_DESC_MEMBER
     audio_stereo_epout_mono_epin_desc_t audio_desc;
-    hid_desc_t hid_desc;
+    HID_DESC_MEMBER
 } stereo_epout_mono_epin_device_configuration_t;
 
 typedef struct TU_ATTR_PACKED stereo_epout_stereo_epin_device_configuration {
     tusb_desc_configuration_t config_descriptor;
-    cdc_desc_t cdc_desc;
+    CDC_DESC_MEMBER
     audio_stereo_epout_stereo_epin_desc_t audio_desc;
-    hid_desc_t hid_desc;
+    HID_DESC_MEMBER
 } stereo_epout_stereo_epin_device_configuration_t;
 
 typedef struct TU_ATTR_PACKED mono_epout_device_configuration {
     tusb_desc_configuration_t config_descriptor;
-    cdc_desc_t cdc_desc;
+    CDC_DESC_MEMBER
     audio_mono_epout_desc_t audio_desc;
-    hid_desc_t hid_desc;
+    HID_DESC_MEMBER
 } mono_epout_device_configuration_t;
 
 typedef struct TU_ATTR_PACKED stereo_epout_device_configuration {
     tusb_desc_configuration_t config_descriptor;
-    cdc_desc_t cdc_desc;
+    CDC_DESC_MEMBER
     audio_stereo_epout_desc_t audio_desc;
-    hid_desc_t hid_desc;
+    HID_DESC_MEMBER
 } stereo_epout_device_configuration_t;
 
 typedef struct TU_ATTR_PACKED mono_epin_device_configuration {
     tusb_desc_configuration_t config_descriptor;
-    cdc_desc_t cdc_desc;
+    CDC_DESC_MEMBER
     audio_mono_epin_desc_t audio_desc;
-    hid_desc_t hid_desc;
+    HID_DESC_MEMBER
 } mono_epin_device_configuration_t;
 
 typedef struct TU_ATTR_PACKED stereo_epin_device_configuration {
     tusb_desc_configuration_t config_descriptor;
-    cdc_desc_t cdc_desc;
+    CDC_DESC_MEMBER
     audio_stereo_epin_desc_t audio_desc;
-    hid_desc_t hid_desc;
+    HID_DESC_MEMBER
 } stereo_epin_device_configuration_t;
 
 /** @brief High speed device configutation.
@@ -502,99 +531,67 @@ typedef struct TU_ATTR_PACKED stereo_epin_device_configuration {
 uint8_t mono_epout_mono_epin_desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_EPOUT_EPIN_NUM_TOTAL, 0, MONO_EPOUT_MONO_EPIN_CONFIG_TOTAL_LEN, 0x00, 100),
-    /* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
-    TUD_CDC_DESCRIPTOR(ITF_EPOUT_EPIN_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
-                       (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+    CDC_DESC_ENTRY(ITF_EPOUT_EPIN_NUM_CDC_0)
     /* String index, EP Out, EP In, EPInt address. */
     TUD_AUDIO_MONO_EPOUT_MONO_EPIN_DESCRIPTOR(STRID_PRODUCT, EPNUM_AUDIO_OUT, EPNUM_AUDIO_IN, EPNUM_AUDIO_INT),
-    /* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
-    TUD_HID_DESCRIPTOR(ITF_EPOUT_EPIN_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID,
-                       CFG_TUD_HID_EP_BUFSIZE, 2),
+    HID_DESC_ENTRY(ITF_EPOUT_EPIN_HID)
 };
 /* Per USB specs: high speed capable device must report device_qualifier and other_speed_configuration */
 uint8_t mono_epout_stereo_epin_desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_EPOUT_EPIN_NUM_TOTAL, 0, STEREO_EPOUT_MONO_EPIN_CONFIG_TOTAL_LEN, 0x00, 100),
-    /* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
-    TUD_CDC_DESCRIPTOR(ITF_EPOUT_EPIN_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
-                       (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+    CDC_DESC_ENTRY(ITF_EPOUT_EPIN_NUM_CDC_0)
     /* String index, EP Out, EP In, EPInt address. */
     TUD_AUDIO_MONO_EPOUT_STEREO_EPIN_DESCRIPTOR(STRID_PRODUCT, EPNUM_AUDIO_OUT, EPNUM_AUDIO_IN, EPNUM_AUDIO_INT),
-    /* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
-    TUD_HID_DESCRIPTOR(ITF_EPOUT_EPIN_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID,
-                       CFG_TUD_HID_EP_BUFSIZE, 2),
+    HID_DESC_ENTRY(ITF_EPOUT_EPIN_HID)
 };
 uint8_t stereo_epout_mono_epin_desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_EPOUT_EPIN_NUM_TOTAL, 0, STEREO_EPOUT_MONO_EPIN_CONFIG_TOTAL_LEN, 0x00, 100),
-    /* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
-    TUD_CDC_DESCRIPTOR(ITF_EPOUT_EPIN_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
-                       (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+    CDC_DESC_ENTRY(ITF_EPOUT_EPIN_NUM_CDC_0)
     /* String index, EP Out, EP In, EPInt address. */
     TUD_AUDIO_STEREO_EPOUT_MONO_EPIN_DESCRIPTOR(STRID_PRODUCT, EPNUM_AUDIO_OUT, EPNUM_AUDIO_IN, EPNUM_AUDIO_INT),
-    /* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
-    TUD_HID_DESCRIPTOR(ITF_EPOUT_EPIN_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID,
-                       CFG_TUD_HID_EP_BUFSIZE, 2),
+    HID_DESC_ENTRY(ITF_EPOUT_EPIN_HID)
 };
 uint8_t stereo_epout_stereo_epin_desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_EPOUT_EPIN_NUM_TOTAL, 0, STEREO_EPOUT_STEREO_EPIN_CONFIG_TOTAL_LEN, 0x00, 100),
-    /* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
-    TUD_CDC_DESCRIPTOR(ITF_EPOUT_EPIN_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
-                       (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+    CDC_DESC_ENTRY(ITF_EPOUT_EPIN_NUM_CDC_0)
     /* String index, EP Out, EP In, EPInt address. */
     TUD_AUDIO_STEREO_EPOUT_STEREO_EPIN_DESCRIPTOR(STRID_PRODUCT, EPNUM_AUDIO_OUT, EPNUM_AUDIO_IN, EPNUM_AUDIO_INT),
-    /* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
-    TUD_HID_DESCRIPTOR(ITF_EPOUT_EPIN_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID,
-                       CFG_TUD_HID_EP_BUFSIZE, 2),
+    HID_DESC_ENTRY(ITF_EPOUT_EPIN_HID)
 };
 uint8_t mono_epout_desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_EPOUT_NUM_TOTAL, 0, STEREO_EPOUT_CONFIG_TOTAL_LEN, 0x00, 100),
-    /* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
-    TUD_CDC_DESCRIPTOR(ITF_EPOUT_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
-                       (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+    CDC_DESC_ENTRY(ITF_EPOUT_NUM_CDC_0)
     /* String index, EP Out, EPInt address. */
     TUD_AUDIO_MONO_EPOUT_DESCRIPTOR(STRID_PRODUCT, EPNUM_AUDIO_OUT, EPNUM_AUDIO_INT),
-    /* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
-    TUD_HID_DESCRIPTOR(ITF_EPOUT_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID,
-                       CFG_TUD_HID_EP_BUFSIZE, 2),
+    HID_DESC_ENTRY(ITF_EPOUT_HID)
 };
 uint8_t stereo_epout_desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_EPOUT_NUM_TOTAL, 0, STEREO_EPOUT_CONFIG_TOTAL_LEN, 0x00, 100),
-    /* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
-    TUD_CDC_DESCRIPTOR(ITF_EPOUT_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
-                       (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+    CDC_DESC_ENTRY(ITF_EPOUT_NUM_CDC_0)
     /* String index, EP Out, EPInt address. */
     TUD_AUDIO_STEREO_EPOUT_DESCRIPTOR(STRID_PRODUCT, EPNUM_AUDIO_OUT, EPNUM_AUDIO_INT),
-    /* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
-    TUD_HID_DESCRIPTOR(ITF_EPOUT_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID,
-                       CFG_TUD_HID_EP_BUFSIZE, 2),
+    HID_DESC_ENTRY(ITF_EPOUT_HID)
 };
 uint8_t mono_epin_desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_EPIN_NUM_TOTAL, 0, MONO_EPIN_CONFIG_TOTAL_LEN, 0x00, 100),
-    /* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
-    TUD_CDC_DESCRIPTOR(ITF_EPOUT_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
-                       (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+    CDC_DESC_ENTRY(ITF_EPOUT_NUM_CDC_0)
     /* String index, EP Out, EPInt address. */
     TUD_AUDIO_MONO_EPIN_DESCRIPTOR(STRID_PRODUCT, EPNUM_AUDIO_IN, EPNUM_AUDIO_INT),
-    /* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
-    TUD_HID_DESCRIPTOR(ITF_EPOUT_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID,
-                       CFG_TUD_HID_EP_BUFSIZE, 2),
+    HID_DESC_ENTRY(ITF_EPOUT_HID)
 };
 uint8_t stereo_epin_desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_EPIN_NUM_TOTAL, 0, STEREO_EPIN_CONFIG_TOTAL_LEN, 0x00, 100),
-    /* CDC: Interface number, string index, EP notification address and size, EP data address (out, in) and size. */
-    TUD_CDC_DESCRIPTOR(ITF_EPOUT_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
-                       (TUD_OPT_HIGH_SPEED ? 512 : 64)),
+    CDC_DESC_ENTRY(ITF_EPOUT_NUM_CDC_0)
     /* String index, EP Out, EPInt address. */
     TUD_AUDIO_STEREO_EPIN_DESCRIPTOR(STRID_PRODUCT, EPNUM_AUDIO_IN, EPNUM_AUDIO_INT),
-    /* HID: Interface number, string index, protocol, report descriptor len, EP In address, size & polling interval. */
-    TUD_HID_DESCRIPTOR(ITF_EPOUT_HID, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report1), EPNUM_HID,
-                       CFG_TUD_HID_EP_BUFSIZE, 2),
+    HID_DESC_ENTRY(ITF_EPOUT_HID)
 };
 
 /* device qualifier is mostly similar to device descriptor since we don't change configuration based on speed */
@@ -646,6 +643,7 @@ uint8_t const *tud_descriptor_device_cb(void)
     return (uint8_t const *)&desc_device;
 }
 
+#if USB_ITF_HID
 uint8_t const *tud_hid_descriptor_report_cb(uint8_t itf)
 {
     if (itf == 0) {
@@ -654,6 +652,7 @@ uint8_t const *tud_hid_descriptor_report_cb(uint8_t itf)
 
     return NULL;
 }
+#endif
 /* Invoked when received GET DEVICE QUALIFIER DESCRIPTOR request
  * Application return pointer to descriptor, whose contents must exist long enough for transfer to complete.
  * device_qualifier descriptor describes information about a high-speed capable device that would
@@ -664,7 +663,10 @@ uint8_t const *tud_descriptor_device_qualifier_cb(void)
     return (uint8_t const *)&desc_device_qualifier;
 }
 
-/*! Limited config for FULL SPEED. */
+#if USB_ITF_CDC
+/*! Limited config for FULL SPEED. Not referenced by any callback here; it holds only the CDC function, so it goes
+ *  with CDC.
+ */
 uint8_t const desc_fs_configuration[] = {
     // Config number, interface count, string index, total length, attribute, power in mA
     // TUSB_DESC_CONFIGURATION
@@ -680,6 +682,7 @@ uint8_t const desc_fs_configuration[] = {
     TUD_CDC_DESCRIPTOR(ITF_EPOUT_EPIN_NUM_CDC_0, STRID_CDC_IFACE, EPNUM_CDC_0_NOTIF, 8, EPNUM_CDC_0_OUT, EPNUM_CDC_0_IN,
                        64),
 };
+#endif
 
 /* Invoked when received GET OTHER SEED CONFIGURATION DESCRIPTOR request
  * Application return pointer to descriptor, whose contents must exist long enough for transfer to complete
@@ -1282,6 +1285,7 @@ void tud_audio_set_epin_cfg(tud_audio_config_t cfg)
     }
 }
 
+#if USB_ITF_HID
 __attribute__((weak)) uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type,
                                                      uint8_t *buffer, uint16_t reqlen)
 {
@@ -1303,3 +1307,4 @@ __attribute__((weak)) void tud_hid_set_report_cb(uint8_t itf, uint8_t report_id,
     (void)buffer;
     (void)bufsize;
 }
+#endif

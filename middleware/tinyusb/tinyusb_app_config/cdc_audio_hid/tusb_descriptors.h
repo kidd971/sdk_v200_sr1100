@@ -30,6 +30,17 @@
 #ifndef _USB_DESCRIPTORS_H_
 #define _USB_DESCRIPTORS_H_
 
+/* Interfaces that ride alongside the audio function. Defined here rather than in tusb_config.h because tusb_config.h
+ * includes this header before it reaches CFG_TUD_CDC / CFG_TUD_HID, so the interface enums below could not see those.
+ * tusb_config.h derives CFG_TUD_CDC / CFG_TUD_HID from these. Forwarded from the root CMakeLists.txt.
+ */
+#ifndef USB_ITF_CDC
+#define USB_ITF_CDC 1
+#endif
+#ifndef USB_ITF_HID
+#define USB_ITF_HID 1
+#endif
+
 // Unit numbers are arbitrary selected
 #define UAC2_ENTITY_EPOUT_CLOCK 0x04
 #define UAC2_ENTITY_EPIN_CLOCK  0x05
@@ -79,30 +90,42 @@ enum audio_epin_iad {
 };
 
 enum usb_epout_epin_itf {
-    ITF_EPOUT_EPIN_NUM_CDC_0 = 0,
+#if USB_ITF_CDC
+    ITF_EPOUT_EPIN_NUM_CDC_0,
     ITF_EPOUT_EPIN_NUM_CDC_0_DATA,
+#endif
     ITF_EPOUT_EPIN_NUM_AUDIO_CONTROL,
     ITF_EPOUT_EPIN_NUM_AUDIO_STREAMING_EPOUT,
     ITF_EPOUT_EPIN_NUM_AUDIO_STREAMING_EPIN,
+#if USB_ITF_HID
     ITF_EPOUT_EPIN_HID,
+#endif
     ITF_EPOUT_EPIN_NUM_TOTAL
 };
 
 enum usb_epout_itf {
-    ITF_EPOUT_NUM_CDC_0 = 0,
+#if USB_ITF_CDC
+    ITF_EPOUT_NUM_CDC_0,
     ITF_EPOUT_NUM_CDC_0_DATA,
+#endif
     ITF_EPOUT_NUM_AUDIO_CONTROL,
     ITF_EPOUT_NUM_AUDIO_STREAMING_EPOUT,
+#if USB_ITF_HID
     ITF_EPOUT_HID,
+#endif
     ITF_EPOUT_NUM_TOTAL
 };
 
 enum usb_epin_itf {
-    ITF_EPIN_NUM_CDC_0 = 0,
+#if USB_ITF_CDC
+    ITF_EPIN_NUM_CDC_0,
     ITF_EPIN_NUM_CDC_0_DATA,
+#endif
     ITF_EPIN_NUM_AUDIO_CONTROL,
     ITF_EPIN_NUM_AUDIO_STREAMING_EPIN,
+#if USB_ITF_HID
     ITF_EPIN_HID,
+#endif
     ITF_EPIN_NUM_TOTAL
 };
 

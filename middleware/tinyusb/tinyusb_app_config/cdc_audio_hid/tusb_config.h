@@ -92,9 +92,9 @@ extern "C" {
 
 /* CLASS */
 #define CFG_TUD_AUDIO  1
-#define CFG_TUD_CDC    1
+#define CFG_TUD_CDC    USB_ITF_CDC
 #define CFG_TUD_MSC    0
-#define CFG_TUD_HID    1
+#define CFG_TUD_HID    USB_ITF_HID
 #define CFG_TUD_MIDI   0
 #define CFG_TUD_VENDOR 0
 

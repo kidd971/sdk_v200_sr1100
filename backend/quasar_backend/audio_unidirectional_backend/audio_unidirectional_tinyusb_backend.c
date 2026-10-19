@@ -43,11 +43,20 @@ void facade_configure_coord_usb_audio(void)
     };
 
     /* Set unique PID to avoid conflicts between configurations. 0xFF05 rather than the stock 0xFF03, so that a host
-     * which already cached the 24-bit descriptor under 0xFF03 (Windows does) enumerates this one afresh.
+     * which already cached the 24-bit descriptor under 0xFF03 (Windows does) enumerates this one afresh; likewise one
+     * PID per interface set, since dropping CDC or HID changes the interface numbering a host may have cached.
      */
     tusb_desc_device_t *desc_device = (tusb_desc_device_t *)tud_descriptor_device_cb();
 
-    desc_device->idProduct = 0xFF05;
+#if !CFG_TUD_CDC && !CFG_TUD_HID
+    desc_device->idProduct = 0xFF07; /* Audio only. */
+#elif !CFG_TUD_HID
+    desc_device->idProduct = 0xFF06; /* CDC + audio. */
+#elif !CFG_TUD_CDC
+    desc_device->idProduct = 0xFF08; /* Audio + HID. */
+#else
+    desc_device->idProduct = 0xFF05; /* CDC + audio + HID. */
+#endif
     tud_audio_set_epout_cfg(audio_cfg);
 }
 

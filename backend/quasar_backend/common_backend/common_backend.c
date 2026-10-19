@@ -82,17 +82,33 @@ __attribute__((weak)) void facade_delay(uint32_t ms_delay)
     quasar_timer_delay_ms(ms_delay);
 }
 
+/* The console below is gated on CFG_TUD_CDC. An #if on an undefined macro reads as 0, which would drop the console
+ * from every build without a word, so insist that tusb_config.h reached this file.
+ */
+#ifndef CFG_TUD_CDC
+#error "CFG_TUD_CDC is not defined here: tusb_config.h was not included"
+#endif
+
 __attribute__((weak)) void facade_print_string(char *string)
 {
+#if CFG_TUD_CDC
     if (tud_cdc_connected()) {
         tud_cdc_write_str(string);
         tud_cdc_write_flush();
     }
+#else
+    /* USB Audio built without the CDC interface (USB_ITF_CDC=0): the console has no transport, output is dropped. */
+    (void)string;
+#endif
 }
 
 __attribute__((weak)) bool facade_is_usb_connected(void)
 {
+#if CFG_TUD_CDC
     return tud_cdc_connected();
+#else
+    return false;
+#endif
 }
 
 __attribute__((weak)) void facade_print_error_string(char *string)

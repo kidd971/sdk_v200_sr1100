@@ -62,6 +62,23 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(USB_AUDIO_ENABLED=0)
     endif()
 
+    # Drop the CDC and/or HID interface from the USB Audio composite (cdc_audio_hid), to tell
+    # whether a host that refuses the device (Switch 2) objects to the composite rather than to the
+    # audio function. Defaults (1) live in cdc_audio_hid/tusb_descriptors.h. USB_ITF_CDC=0 also
+    # takes away the console wherever it rides on CDC, which on the u5a5 is every SDK example.
+    if (DEFINED USB_ITF_CDC)
+        if (NOT USB_AUDIO_ENABLED)
+            message(FATAL_ERROR "USB_ITF_CDC only applies to USB_AUDIO_ENABLED builds; single_cdc has no other interface")
+        endif()
+        add_compile_definitions(USB_ITF_CDC=${USB_ITF_CDC})
+    endif()
+    if (DEFINED USB_ITF_HID)
+        if (NOT USB_AUDIO_ENABLED)
+            message(FATAL_ERROR "USB_ITF_HID only applies to USB_AUDIO_ENABLED builds; single_cdc has no HID")
+        endif()
+        add_compile_definitions(USB_ITF_HID=${USB_ITF_HID})
+    endif()
+
     # Board name as a string, for anything that identifies itself to a human -- boot banners,
     # log prefixes. QUASAR_U535 exists but is a PUBLIC define on the hardware target, and the
     # chain from there to the application targets is broken by a PRIVATE link somewhere, so an

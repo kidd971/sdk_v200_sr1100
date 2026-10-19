@@ -30,8 +30,10 @@ static uint8_t mute_buf[CFG_TUD_AUDIO_FUNC_1_EP_IN_SW_BUF_SZ / 2] = {0};
 static void (*rx_callback)(void);
 /*! Fifo level threshold from which the speaker rx callback will be called. */
 static uint32_t rx_callback_fifo_threshold;
+#if CFG_TUD_HID
 /*! Whether a media key report has been sent and is awaiting completion. */
 static bool media_key_sent;
+#endif
 
 /* PUBLIC FUNCTIONS ***********************************************************/
 void tinyusb_audio_start_spk(void)
@@ -109,12 +111,19 @@ uint16_t tinyusb_audio_write(const void *samples, uint16_t size)
 
 void tinyusb_audio_send_media_key(bool play_pause, bool volume_up, bool volume_down)
 {
+#if CFG_TUD_HID
     uint8_t report = (play_pause ? USB_HID_PLAY_PAUSE : 0) | (volume_up ? USB_HID_VOL_UP : 0) |
                      (volume_down ? USB_HID_VOL_DOWN : 0);
 
     if (tud_hid_report(USB_HID_MEDIA_REPORT_ID, &report, sizeof(report))) {
         media_key_sent = true;
     }
+#else
+    /* Built without the HID interface (USB_ITF_HID=0): there is nowhere to send a media key. */
+    (void)play_pause;
+    (void)volume_up;
+    (void)volume_down;
+#endif
 }
 
 int8_t tinyusb_audio_get_epin_volume_db(void)
@@ -184,6 +193,7 @@ bool tud_audio_tx_done_isr(uint8_t rhport, uint16_t n_bytes_sent, uint8_t func_i
     return true;
 }
 
+#if CFG_TUD_HID
 void tud_hid_report_complete_cb(uint8_t instance, uint8_t const *report, uint16_t len)
 {
     (void)instance;
@@ -198,3 +208,4 @@ void tud_hid_report_complete_cb(uint8_t instance, uint8_t const *report, uint16_
         tud_hid_report(report[0], &report_code, sizeof(report_code));
     }
 }
+#endif
