@@ -118,6 +118,15 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(NO_CODEC=1)
     endif()
 
+    # HS clock drift compensation by resampling instead of PLL2 trim. The node defaults it from
+    # NO_CODEC + I2S slave; this forces it either way (e.g. a u5a5 with I2S muxed to a host).
+    if (DEFINED HS_CDC_RESAMPLE)
+        add_compile_definitions(HS_CDC_RESAMPLE=${HS_CDC_RESAMPLE})
+    endif()
+    if (DEFINED HS_CDC_MAX_DRIFT_PPM)
+        add_compile_definitions(HS_CDC_MAX_DRIFT_PPM=${HS_CDC_MAX_DRIFT_PPM})
+    endif()
+
     # Send the console to the USB CDC port instead of the expansion UART. Not a default in
     # either direction: the backend picks one per board -- ON for u5a5, OFF for u535 -- and
     # this overrides that choice. Asking for it on the u535 is refused there, not honoured.

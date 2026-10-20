@@ -17,6 +17,7 @@
 #include "pairing_cfg.h"
 #include "puretone_unidirectional_facade.h"
 #include "sac_api.h"
+#include "sac_cdc.h"
 #include "sac_cfg.h"
 #include "sac_compression.h"
 #include "sac_dummy_endpoint.h"
@@ -53,6 +54,35 @@
  * init failure, and print_stats() now reports what is actually allocated -- trim this to the
  * measured figure rather than to a calculation. */
 #define SAC_MEM_POOL_SIZE 110000
+/* Clock drift compensation by resampling instead of by trimming PLL2.
+ *
+ * The stock CDC (sac_cdc_pll, behind sac_facade_cdc_processing_init()) corrects drift by moving
+ * PLL2's FRACN, and PLL2 is the SAI kernel clock and the MCLK we output. That only reaches the
+ * playback rate when whoever generates BCLK/LRCLK is clocked from that PLL: true for an HS that is
+ * I2S master, and for the u5a5 HS whose MAX98091 runs off our MCLK. It is not true for an HS that
+ * is I2S slave to a host running its own crystal -- setting H, whose BT SoC does not derive I2S
+ * from our MCLK (confirmed 2026-10-20). There the trim moves nothing, the queue walks at the ppm
+ * difference between the two hosts' crystals, and every sample presents as periodic crackle,
+ * stutter or silence of a severity that differs from pair to pair.
+ *
+ * Default: on for a codec-less HS that is I2S slave, which is exactly that topology. A u5a5 whose
+ * I2S is muxed to an external host has the same problem and can take -DHS_CDC_RESAMPLE=1. Only
+ * the HS reads this, so a pair need not agree on it. */
+#ifndef HS_CDC_RESAMPLE
+#if NO_CODEC && !(defined(I2S_MASTER_MODE) && (I2S_MASTER_MODE) == 1)
+#define HS_CDC_RESAMPLE 1
+#else
+#define HS_CDC_RESAMPLE 0
+#endif
+#endif
+#if HS_CDC_RESAMPLE
+/* Worst-case drift to absorb: two independent hosts, each a few tens of ppm, with margin. Sets the
+ * averaging window via sac_cdc_calculate_queue_average_size(); too low and the CDC corrects more
+ * slowly than the queue drains. Same figure as audio_bidirectional, which also resamples. */
+#ifndef HS_CDC_MAX_DRIFT_PPM
+#define HS_CDC_MAX_DRIFT_PPM 100
+#endif
+#endif
 /* Total memory needed for the Wireless Core. */
 #define SWC_MEM_POOL_SIZE 10500
 /* The data connection supports up to 16 bytes. */
@@ -172,6 +202,9 @@ static sac_processing_t *main_channel_fbk_unpacking_processing;
 static sac_compression_instance_t main_channel_decompression_instance;
 static sac_processing_t *main_channel_decompression_processing;
 static sac_processing_t *main_channel_cdc_processing;
+#if HS_CDC_RESAMPLE
+static sac_cdc_instance_t main_channel_cdc_instance;
+#endif
 static sac_mute_on_underflow_instance_t main_channel_mute_on_underflow_instance;
 static sac_processing_t *main_channel_mute_on_underflow_processing;
 static src_cmsis_instance_t main_channel_upsampling_instance;
@@ -886,7 +919,12 @@ static void audio_tx_complete_callback(void)
     target_queue_size =
         main_channel_fbk_latency_queue_size[sac_fallback_get_current_mode(&main_channel_fallback_instance,
                                                                           &sac_status)];
+#if HS_CDC_RESAMPLE
+    sac_cdc_ctrl(&main_channel_cdc_instance, main_channel_accumulator_pipeline, SAC_CDC_SET_TARGET_QUEUE_SIZE,
+                 target_queue_size, &sac_status);
+#else
     facade_app_audio_cdc_set_target_queue_size(main_channel_accumulator_pipeline, target_queue_size, &sac_status);
+#endif
     ASSERT_SAC_STATUS(sac_status);
 
     sac_pipeline_consume(main_channel_accumulator_pipeline, &sac_status);
@@ -1209,7 +1247,24 @@ static void app_audio_core_init(void)
     ASSERT_SAC_STATUS(sac_status);
 
     /* Processing stage that compensates the clock drift. */
+#if HS_CDC_RESAMPLE
+    /* Runs on the I2S side, after the rung's upsampler, so the rate and payload are the I2S ones on
+     * every rung. Mirrors puretone_dongle's back channel, the SDK's other resampling CDC on I2S. */
+    sac_processing_interface_t main_channel_cdc_iface = {
+        .init = sac_cdc_init,
+        .ctrl = sac_cdc_ctrl,
+        .process = sac_cdc_process,
+        .gate = NULL,
+    };
+    main_channel_cdc_instance.cdc_resampling_length = CDC_DEFAULT_RESAMPLING_LENGTH;
+    main_channel_cdc_instance.cdc_queue_avg_size = sac_cdc_calculate_queue_average_size(
+        HS_CDC_MAX_DRIFT_PPM, I2S_SAMPLE_RATE_HZ, MAIN_CHANNEL_SAMPLE_COUNT, CDC_DEFAULT_RESAMPLING_LENGTH);
+    main_channel_cdc_instance.sample_format = MAIN_CHANNEL_CONSUMER_SAC_SAMPLE_FORMAT;
+    main_channel_cdc_processing = sac_processing_stage_init((void *)&main_channel_cdc_instance, "CDC",
+                                                            main_channel_cdc_iface, &sac_status);
+#else
     main_channel_cdc_processing = sac_facade_cdc_processing_init(MAIN_CHANNEL_CONSUMER_SAC_SAMPLE_FORMAT, &sac_status);
+#endif
     ASSERT_SAC_STATUS(sac_status);
 
     /* Processing stage that handles the mute on underflow. */
@@ -1583,6 +1638,13 @@ static void print_stats(void)
 
     sac_pipeline_update_stats(main_channel_accumulator_pipeline, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
+#if HS_CDC_RESAMPLE
+    /* Inflated/deflated packet counts: the only direct evidence the drift is being absorbed. Both
+     * staying at zero on a slave HS means the CDC is not acting; one climbing steadily is normal. */
+    string_length += sac_cdc_format_stats(&main_channel_cdc_instance, stats_string + string_length,
+                                          sizeof(stats_string) - string_length, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+#endif
     string_length += sac_pipeline_format_stats(main_channel_accumulator_pipeline, stats_string + string_length,
                                                sizeof(stats_string) - string_length, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
