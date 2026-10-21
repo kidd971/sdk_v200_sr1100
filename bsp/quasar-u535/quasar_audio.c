@@ -163,6 +163,16 @@ void quasar_audio_init_sai(quasar_sai_config_t sai_config, quasar_bsp_status_t *
     /* Get the configurations of the GPIOs associated with the SAI for audio. */
     audio_sai_gpios_config_t sai_gpios_config = audio_get_sai_gpios_config();
 
+    if (sai_config.sai_mode == QUASAR_SAI_SLAVE_MODE) {
+        /* A plain slave does not output MCLK, and its pin must not be left as an alternate-function
+         * push-pull output either: on this board the pin goes straight to the expansion port with
+         * no mux in between, so a host that drives its own MCLK on that net would be fighting a
+         * driver. Setting H's BT SoC is I2S master and outputs MCLK; with SLAVE_MODE_MCLK both
+         * ends drove 12.288 MHz into the same wire. High impedance, no pull. */
+        sai_gpios_config.gpio_mclk_config.mode = QUASAR_GPIO_MODE_INPUT;
+        sai_gpios_config.gpio_mclk_config.alternate = QUASAR_GPIO_ALTERNATE_NONE;
+    }
+
     /* Initialize each GPIO previously retrieved. */
     quasar_gpio_init(sai_gpios_config.gpio_mclk_config);
     quasar_gpio_init(sai_gpios_config.gpio_sck_config);

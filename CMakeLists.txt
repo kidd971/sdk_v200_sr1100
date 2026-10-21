@@ -114,6 +114,12 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(SINE_DEBUG_CAPTURE=1)
     endif()
 
+    # I2S slave without MCLK output (0) for a host that drives MCLK itself; default 1 keeps the
+    # slave-plus-MCLK the u5a5 codec and the existing presets rely on. Ignored when I2S_MASTER_MODE=1.
+    if (DEFINED SAI_SLAVE_MCLK_OUT)
+        add_compile_definitions(SAI_SLAVE_MCLK_OUT=${SAI_SLAVE_MCLK_OUT})
+    endif()
+
     if (DEFINED NO_CODEC)
         add_compile_definitions(NO_CODEC=1)
     endif()

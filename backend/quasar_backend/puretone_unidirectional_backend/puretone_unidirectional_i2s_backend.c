@@ -50,6 +50,10 @@ bool unidir_backend_i2s_mux_is_ext(void);
  * preset per role, not once per board. */
 #if defined(I2S_MASTER_MODE) && (I2S_MASTER_MODE) == 1
 static const quasar_sai_mode_t s_sai_mode = QUASAR_SAI_MASTER_MODE;
+#elif defined(SAI_SLAVE_MCLK_OUT) && (SAI_SLAVE_MCLK_OUT) == 0
+/* Slave that leaves MCLK alone: for a host that is I2S master AND drives MCLK itself (setting H's
+ * BT SoC). The default slave below outputs MCLK, which on such a host puts two drivers on one net. */
+static const quasar_sai_mode_t s_sai_mode = QUASAR_SAI_SLAVE_MODE;
 #else
 static const quasar_sai_mode_t s_sai_mode = QUASAR_SAI_SLAVE_MODE_MCLK;
 #endif
