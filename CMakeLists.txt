@@ -79,6 +79,18 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(USB_ITF_HID=${USB_ITF_HID})
     endif()
 
+    # Format the audio_unidirectional Coordinator offers on its UAC2 speaker interface (48000/96000,
+    # 16/24); the air format stays 48 kHz / 24-bit and the Coordinator converts. Defaults (48000/16)
+    # live in app/example/audio_unidirectional/config/sac_cfg.h. Only that app reads them.
+    foreach (knob MAIN_CHANNEL_USB_SAMPLE_RATE_HZ MAIN_CHANNEL_USB_BIT_DEPTH)
+        if (DEFINED ${knob})
+            if (NOT (USB_AUDIO_ENABLED AND APP STREQUAL "Audio-Unidirectional"))
+                message(FATAL_ERROR "${knob} only applies to the Audio-Unidirectional USB Audio build")
+            endif()
+            add_compile_definitions(${knob}=${${knob}})
+        endif()
+    endforeach()
+
     # Board name as a string, for anything that identifies itself to a human -- boot banners,
     # log prefixes. QUASAR_U535 exists but is a PUBLIC define on the hardware target, and the
     # chain from there to the application targets is broken by a PRIVATE link somewhere, so an

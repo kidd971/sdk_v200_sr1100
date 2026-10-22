@@ -53,14 +53,35 @@
 /* Number of extra packets to buffer when receiving from USB FS. */
 #define MAIN_CHANNEL_USB_FS_PRODUCER_BUFFERING (((MAIN_CHANNEL_SAMPLE_RATE_HZ / 1000) / MAIN_CHANNEL_SAMPLE_COUNT))
 
-/* Bit depth the Coordinator's UAC2 speaker interface advertises to the USB host. It is deliberately decoupled from
- * MAIN_CHANNEL_BIT_DEPTH: the Nintendo Switch 2 is reported to stream 48 kHz / 16-bit only, and the stock descriptor
- * offers a single 24-bit alt setting with no 16-bit alternative. Only the USB side changes; the Coordinator scales
- * 16 -> 24 bits before the air (mode 0), so the over-the-air format, the 16-bit fallback and the Node binary are all
- * unchanged and an existing Node still pairs and plays.
+/* Format the Coordinator's UAC2 speaker interface advertises to the USB host, decoupled from the over-the-air format
+ * (MAIN_CHANNEL_SAMPLE_RATE_HZ / MAIN_CHANNEL_BIT_DEPTH, 48 kHz / 24-bit) so a host can be offered a different format
+ * without touching the radio schedule or the Node. The Coordinator converts the USB stream to the air format in one
+ * stage ahead of the fallback packing (16 -> 24 bits scaling, or a /2 SRC for 96 kHz), after which the pipeline is
+ * the stock one; the Node binary is the same for every USB format.
+ *
+ * Why it exists: a Nintendo Switch 2 is reported to stream 48 kHz / 16-bit, and the stock descriptor offers a single
+ * 24-bit alt setting. 48 kHz / 16-bit audio-only was confirmed on a Switch 2 on 2026-10-22; the other formats are
+ * here to find out what else it accepts. Forwarded from the root CMakeLists.txt.
  */
-#define MAIN_CHANNEL_USB_BIT_DEPTH    16
+#ifndef MAIN_CHANNEL_USB_SAMPLE_RATE_HZ
+#define MAIN_CHANNEL_USB_SAMPLE_RATE_HZ 48000
+#endif
+#ifndef MAIN_CHANNEL_USB_BIT_DEPTH
+#define MAIN_CHANNEL_USB_BIT_DEPTH 16
+#endif
+
+#if (MAIN_CHANNEL_USB_SAMPLE_RATE_HZ != 48000) && (MAIN_CHANNEL_USB_SAMPLE_RATE_HZ != 96000)
+#error "MAIN_CHANNEL_USB_SAMPLE_RATE_HZ must be 48000 or 96000 (the SRC divides by an integer ratio to the air rate)"
+#endif
+#if (MAIN_CHANNEL_USB_BIT_DEPTH != 16) && (MAIN_CHANNEL_USB_BIT_DEPTH != 24)
+#error "MAIN_CHANNEL_USB_BIT_DEPTH must be 16 or 24"
+#endif
+
+/* Integer ratio between the USB rate and the air rate; the SRC divide ratio when it is not 1. */
+#define MAIN_CHANNEL_USB_RATE_RATIO (MAIN_CHANNEL_USB_SAMPLE_RATE_HZ / MAIN_CHANNEL_SAMPLE_RATE_HZ)
+/* One SAC packet covers the same duration on both sides, so the USB side carries RATIO times the samples. */
+#define MAIN_CHANNEL_USB_SAMPLE_COUNT (MAIN_CHANNEL_SAMPLE_COUNT * MAIN_CHANNEL_USB_RATE_RATIO)
 #define MAIN_CHANNEL_USB_PAYLOAD_SIZE \
-    SAC_CALCULATE_PAYLOAD_SIZE(MAIN_CHANNEL_SAMPLE_COUNT, MAIN_CHANNEL_CHANNEL_COUNT, MAIN_CHANNEL_USB_BIT_DEPTH)
+    SAC_CALCULATE_PAYLOAD_SIZE(MAIN_CHANNEL_USB_SAMPLE_COUNT, MAIN_CHANNEL_CHANNEL_COUNT, MAIN_CHANNEL_USB_BIT_DEPTH)
 
 #endif /* SAC_CFG_H_ */

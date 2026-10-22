@@ -22,6 +22,7 @@
 #include "sac_fallback_gate.h"
 #include "sac_hal_facade.h"
 #include "sac_packing.h"
+#include "sac_src_cmsis.h"
 #include "sac_stats.h"
 #include "swc_api.h"
 #include "swc_cfg.h"
@@ -31,8 +32,13 @@
 #include "swc_utils.h"
 
 /* CONSTANTS ******************************************************************/
-/* Total memory needed for the Audio Core. */
-#define SAC_MEM_POOL_SIZE 6000
+/* Total memory needed for the Audio Core. A 96 kHz USB input doubles the producer and processing queue nodes (they
+ * are sized from the larger of the two endpoints) and adds the SRC's FIR state, so the pool scales with the ratio
+ * rather than being sized for the worst case on every build.
+ */
+#define SAC_MEM_POOL_SIZE                                                                                      \
+    (6000 * (USB_AUDIO_ENABLED ? MAIN_CHANNEL_USB_RATE_RATIO : 1) +                                            \
+     ((USB_AUDIO_ENABLED && (MAIN_CHANNEL_USB_RATE_RATIO > 1)) ? 4000 : 0))
 /* Total memory needed for the Wireless Core. */
 #define SWC_MEM_POOL_SIZE 10000
 /* The data connection supports up to 16 bytes. */
@@ -99,6 +105,15 @@ static sac_packing_instance_t audio_packing_instance;
 static sac_processing_t *sac_packing_processing;
 static sac_packing_instance_t audio_packing_fallback_instance;
 static sac_processing_t *sac_packing_fallback_processing;
+#if USB_AUDIO_ENABLED
+/* Converts the USB host's format (MAIN_CHANNEL_USB_*) to the air format; NULL when the two already match. */
+#if MAIN_CHANNEL_USB_RATE_RATIO > 1
+static src_cmsis_instance_t usb_downsampling_instance;
+#elif MAIN_CHANNEL_USB_BIT_DEPTH != MAIN_CHANNEL_BIT_DEPTH
+static sac_packing_instance_t usb_scaling_instance;
+#endif
+static sac_processing_t *usb_conversion_processing;
+#endif
 
 /* **** Endpoints **** */
 static sac_endpoint_t *audio_producer;
@@ -147,6 +162,9 @@ static void pairing_button_callback(void);
 static void app_audio_core_fallback_interface_init(sac_processing_interface_t *iface);
 static void app_audio_core_packing_interface_init(sac_processing_interface_t *iface);
 static void app_audio_core_packing_fallback_interface_init(sac_processing_interface_t *iface);
+#if USB_AUDIO_ENABLED
+static void app_audio_core_usb_conversion_init(void);
+#endif
 
 /* **** Button actions **** */
 static void enter_pairing_mode(void);
@@ -565,13 +583,14 @@ static void app_audio_core_init(void)
      * ==============
      *
      * ***** NORMAL MODE USB (Fallback mode 0) *****
-     * Input:      Stereo stream of 48kHz/16-bit depth samples (MAIN_CHANNEL_USB_BIT_DEPTH).
-     * Processing: Scaling from 16 bits to 24 bits audio samples.
+     * Input:      Stereo stream at MAIN_CHANNEL_USB_SAMPLE_RATE_HZ / MAIN_CHANNEL_USB_BIT_DEPTH.
+     * Processing: USB conversion to 48 kHz/24 bits, in every mode: none (48k/24), scaling 16 -> 24 bits (48k/16),
+     *             or SRC /2 with 24-bit packed output (96k).
      * Output:     Stereo stream at 48 kHz/24 bits is sent over the air to the Node.
      *
-     * +-----+    +--------------------+    +-----+
-     * | USB | -> | Scaling to 24 bits | -> | SWC |
-     * +-----+    +--------------------+    +-----+
+     * +-----+    +----------------+    +-----+
+     * | USB | -> | USB conversion | -> | SWC |
+     * +-----+    +----------------+    +-----+
      *
      * **** NORMAL MODE I2S (Fallback mode 0) *****
      * Input:      Stereo stream of 48kHz/24-bit depth samples, encoded on 32 bits.
@@ -583,9 +602,9 @@ static void app_audio_core_init(void)
      * +-----+    +--------------------+    +-----+
      *
      * **** FALLBACK MODE (Fallback mode 1) *****
-     * Input(USB): Stereo stream of 48kHz/16-bit depth samples, already the fallback air format: sent as is.
+     * Input(USB): Stereo stream at 48kHz/24-bit depth samples, after the USB conversion above.
      * Input(I2S): Stereo stream of 48kHz/24-bit depth samples, encoded on 32 bits.
-     * Processing: Packing from 32 bits to 16 bits audio samples (I2S only).
+     * Processing: Packing (I2S) or scaling (USB) to 16 bits audio samples.
      * Output:     Stereo stream at 48 kHz/16 bits is sent over the air to the Node.
      *
      * +-------+    +--------------------+    +-----+
@@ -612,10 +631,12 @@ static void app_audio_core_init(void)
                                                         &sac_status);
     ASSERT_SAC_STATUS(sac_status);
 
-    /* Processing stage that packs into 24 bits before sending if fallback is deactivated. With USB the host's 16-bit
-     * samples are scaled up instead, so the air keeps carrying 24 bits and the Node needs no change.
-     */
-    audio_packing_instance.packing_mode = USB_AUDIO_ENABLED ? SAC_SCALE_16BITS_24BITS : SAC_PACK_24BITS;
+#if USB_AUDIO_ENABLED
+    app_audio_core_usb_conversion_init();
+#endif
+
+    /* Processing stage that packs into 24 bits before sending if fallback is deactivated. */
+    audio_packing_instance.packing_mode = SAC_PACK_24BITS;
     sac_packing_processing = sac_processing_stage_init((void *)&audio_packing_instance, "Audio Fallback Packing",
                                                        packing_iface, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
@@ -649,17 +670,20 @@ static void app_audio_core_init(void)
     sac_pipeline_add_processing(sac_pipeline, sac_fallback_processing, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
 
-    /* I2S: packing converts 24-bit audio aligned on 32-bit words. USB: scaling converts the host's 16-bit samples. */
+#if USB_AUDIO_ENABLED
+    /* Ungated: converts every packet, in every mode, so what follows sees the air format as in the stock build. */
+    if (usb_conversion_processing != NULL) {
+        sac_pipeline_add_processing(sac_pipeline, usb_conversion_processing, &sac_status);
+        ASSERT_SAC_STATUS(sac_status);
+    }
+#else
+    /* When using I2S, packing is required to convert 24-bit audio aligned on 32-bit words. */
     sac_pipeline_add_processing(sac_pipeline, sac_packing_processing, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
+#endif
 
-#if !USB_AUDIO_ENABLED
-    /* USB input already is the 16-bit fallback format, so mode 1 needs no stage there: the gate leaves the stream
-     * untouched, exactly as the stock USB build already did for mode 0.
-     */
     sac_pipeline_add_processing(sac_pipeline, sac_packing_fallback_processing, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
-#endif
 
     /* Setup audio pipeline. */
     sac_pipeline_setup(sac_pipeline, &sac_status);
@@ -681,6 +705,62 @@ static void app_audio_core_init(void)
     sac_fallback_mode_assign_process(&sac_fallback_instance, mode_index, sac_packing_fallback_processing, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
 }
+
+#if USB_AUDIO_ENABLED
+/** @brief Initialize the stage that converts the USB host's format to the air format (48 kHz / 24-bit packed).
+ *
+ *  Leaves usb_conversion_processing NULL when the USB format already is the air format (48 kHz / 24-bit).
+ */
+static void app_audio_core_usb_conversion_init(void)
+{
+    usb_conversion_processing = NULL;
+
+#if MAIN_CHANNEL_USB_RATE_RATIO > 1
+    /* 96 kHz: decimate to the air rate. The SRC changes the bit depth on the way too, so one stage covers 96k/16 as
+     * well. Its input payload is one USB-sized packet, which is what the producer reads per packet.
+     */
+    sac_status_t sac_status = SAC_OK;
+    sac_processing_interface_t iface = {0};
+    const sac_sample_format_t usb_format = {
+        .bit_depth = (sac_bit_depth_t)MAIN_CHANNEL_USB_BIT_DEPTH,
+        .sample_encoding = SAC_SAMPLE_PACKED,
+    };
+    const sac_sample_format_t air_format = {
+        .bit_depth = (sac_bit_depth_t)MAIN_CHANNEL_BIT_DEPTH,
+        .sample_encoding = SAC_SAMPLE_PACKED,
+    };
+
+    usb_downsampling_instance.cfg.multiply_ratio = SAC_SRC_ONE;
+    usb_downsampling_instance.cfg.divide_ratio = (src_cmsis_ratio_t)MAIN_CHANNEL_USB_RATE_RATIO;
+    usb_downsampling_instance.cfg.payload_size = MAIN_CHANNEL_USB_PAYLOAD_SIZE;
+    usb_downsampling_instance.cfg.input_sample_format = usb_format;
+    usb_downsampling_instance.cfg.output_sample_format = air_format;
+    usb_downsampling_instance.cfg.channel_count = MAIN_CHANNEL_CHANNEL_COUNT;
+
+    iface.init = sac_src_cmsis_init;
+    iface.ctrl = NULL;
+    iface.process = sac_src_cmsis_process;
+    iface.gate = NULL;
+    usb_conversion_processing = sac_processing_stage_init((void *)&usb_downsampling_instance, "USB Downsampling",
+                                                          iface, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+#elif MAIN_CHANNEL_USB_BIT_DEPTH != MAIN_CHANNEL_BIT_DEPTH
+    /* 48 kHz / 16-bit: only the bit depth differs. */
+    sac_status_t sac_status = SAC_OK;
+    sac_processing_interface_t iface = {0};
+
+    usb_scaling_instance.packing_mode = SAC_SCALE_16BITS_24BITS;
+
+    iface.init = sac_packing_init;
+    iface.ctrl = sac_packing_ctrl;
+    iface.process = sac_packing_process;
+    iface.gate = NULL;
+    usb_conversion_processing = sac_processing_stage_init((void *)&usb_scaling_instance, "USB Scaling", iface,
+                                                          &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+#endif
+}
+#endif
 
 /** @brief Initialize the audio fallback processing stage interface.
  *
