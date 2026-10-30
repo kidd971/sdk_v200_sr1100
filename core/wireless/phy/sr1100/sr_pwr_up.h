@@ -51,7 +51,7 @@ static inline void sr_pwr_up(radio_t *radio, bool reset, sr_phy_error_t *err)
 
     /* Configure the preamble debug register. */
     sr_access_write_reg16(radio->radio_id, REG16_PREAMB_DEBUG,
-                          (SET_MAINDEBUG(MAIN_DEBUG_VAL_RX_TX_INFO_ON_SYNC_PIN) | MAXSIGLVL_OPTIMIZED_REG_VAL |
+                          (SET_MAINDEBUG(WPS_DEFAULT_RADIO_MAIN_DEBUG) | MAXSIGLVL_OPTIMIZED_REG_VAL |
                            SUMRXADC(CHIP_RATE_20_48_MHZ)));
 
     if (reset) {

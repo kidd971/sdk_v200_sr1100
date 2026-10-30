@@ -441,6 +441,13 @@ typedef struct radio {
  */
 #define MAIN_DEBUG_VAL_MAX_INFO 4
 
+/*! Default MAIN DEBUG value written to the radio. TX status only on the SYNC_TXEN pin, so it can drive an
+ *  external PA TX enable without toggling during RX. Override with -DWPS_DEFAULT_RADIO_MAIN_DEBUG=<n>.
+ */
+#ifndef WPS_DEFAULT_RADIO_MAIN_DEBUG
+#define WPS_DEFAULT_RADIO_MAIN_DEBUG MAIN_DEBUG_VAL_MAX_INFO
+#endif
+
 /*! @brief Optimized preamble length for max payload size
  *
  *  @note This is optimized for ISI_MITIG = 0 and SFD_LEN = 32 bits.

@@ -226,11 +226,6 @@
 #define WPS_DEFAULT_RADIO_CHIP_RATE CHIP_RATE_20_48_MHZ
 #endif
 
-/*! Radio default main debug. */
-#ifndef WPS_DEFAULT_RADIO_MAIN_DEBUG
-#define WPS_DEFAULT_RADIO_MAIN_DEBUG MAIN_DEBUG_VAL_RX_TX_INFO_ON_SYNC_PIN
-#endif
-
 /*! Default chip repetition factor. */
 #ifndef WPS_DEFAULT_CHIP_REPET
 #define WPS_DEFAULT_CHIP_REPET CHIP_REPET_1

@@ -15,7 +15,11 @@
 /* Maximum channel number. */
 #define MAX_CHANNEL_NUMBER 5
 /* Pulse count for SR1100. */
+#ifdef TX_PA_PULSE_COUNT
+#define SR1100_PULSE_COUNT TX_PA_PULSE_COUNT
+#else
 #define SR1100_PULSE_COUNT 1
+#endif
 
 /* Specifies the schedule configuration. */
 // clang-format off
