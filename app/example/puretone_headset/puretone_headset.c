@@ -82,6 +82,14 @@
  * WITHOUT waiting for a stall or any command (the AT-UART RX pad is unusable on this
  * board, so the log is grabbed automatically). Output goes to LPUART1 TX. Set to 0
  * to disable. */
+/* PA bench (2026-10-30): one compact block per CRASH_DUMP_PERIODIC_MS carrying only what the CCATHRES
+ * sweep reads -- link state, rssi/rnsi, rx counters and the DG-side dg_cca/dg_rnsi. The hw/sched/tim4/
+ * fault lines and the periodic [LW] line were for the dual-radio wedge hunt; they stay in the code
+ * behind -DCRASH_DUMP_COMPACT=0. The [LW EVENT] RECOVERED/DROPPED edge lines are kept either way. */
+#ifndef CRASH_DUMP_COMPACT
+#define CRASH_DUMP_COMPACT 1
+#endif
+
 #ifndef CRASH_DUMP_PERIODIC_MS
 #define CRASH_DUMP_PERIODIC_MS 2000
 #endif
@@ -2188,7 +2196,11 @@ static void link_watch(void)
     } else if (n > 0 && n < (int)sizeof(line)) {
         snprintf(line + n, sizeof(line) - n, "\r\n");
     }
+#if !CRASH_DUMP_COMPACT
     facade_stats_write(line);
+#else
+    (void)line;
+#endif
 }
 #endif /* LINK_WATCH */
 
@@ -3075,7 +3087,9 @@ static void emit_crash_dump(void)
      * alive -- at_cmd_core_process() runs in the same loop -- and says nothing about
      * whether the AT UART can transmit. To answer that, look for +EVENT: BUILD: and
      * UWB_READY on the AT port at boot. */
+#if !CRASH_DUMP_COMPACT
     facade_stats_write("\r\n+CRASH_DUMP:\r\n");
+#endif
 
     /* Version + compile timestamp so the dump self-identifies the exact binary: __DATE__/
      * __TIME__ change on every rebuild, which is the quick way to confirm the board is
@@ -3098,6 +3112,19 @@ static void emit_crash_dump(void)
         uint32_t rx_miss = (rx_stats != NULL) ? rx_stats->no_packet_reception_count : 0;
         uint32_t rx_rej = (rx_stats != NULL) ? rx_stats->packet_rejected_count : 0;
 
+#if CRASH_DUMP_COMPACT
+        snprintf(buf, sizeof(buf),
+                 " swc=%s conn=%s fb=%u lm=%u cca_fail=%lu rssi=%lu rnsi=%lu rx_ok=%lu rx_miss=%lu rx_rej=%lu"
+                 " dg_cca=%u dg_rnsi=%u\r\n",
+                 (swc_state == SWC_STATUS_RUNNING) ? "RUN" : "STOP",
+                 connected ? "OK" : "LOST", (unsigned)fb_mode, (unsigned)info.link_margin,
+                 (unsigned long)info.cca_fail_count,
+                 (unsigned long)((rx_stats != NULL) ? rx_stats->rssi_inst : 0),
+                 (unsigned long)((rx_stats != NULL) ? rx_stats->rnsi_inst : 0),
+                 (unsigned long)rx_ok, (unsigned long)rx_miss, (unsigned long)rx_rej,
+                 (unsigned)s_dg_cca_fail_lo16, (unsigned)s_dg_rnsi);
+        (void)conn_err; (void)stat_err;
+#else
         snprintf(buf, sizeof(buf),
                  " swc=%s conn=%s fb=%u lm=%u cca_fail=%lu tx_drop=%lu "
                  "rx_ok=%lu rx_miss=%lu rx_rej=%lu err=%d/%d send_err=%d(%lu) rssi=%lu rnsi=%lu dg_cca=%u dg_rnsi=%u\r\n",
@@ -3109,12 +3136,14 @@ static void emit_crash_dump(void)
                  (unsigned long)((rx_stats != NULL) ? rx_stats->rssi_inst : 0),
                  (unsigned long)((rx_stats != NULL) ? rx_stats->rnsi_inst : 0),
                  (unsigned)s_dg_cca_fail_lo16, (unsigned)s_dg_rnsi);
+#endif
     } else {
         snprintf(buf, sizeof(buf), " swc=%s conn=N/A (no connection yet)\r\n",
                  (swc_get_status() == SWC_STATUS_RUNNING) ? "RUN" : "STOP");
     }
     facade_stats_write(buf);
 
+#if !CRASH_DUMP_COMPACT
     /* Dual-radio HW liveness counters (u535 & u5a5 dual-radio BSPs). */
     uint32_t r1_irq, r2_irq, r1_dma, r2_dma;
     if (facade_get_radio_hw_counters(&r1_irq, &r2_irq, &r1_dma, &r2_dma)) {
@@ -3163,6 +3192,7 @@ static void emit_crash_dump(void)
         snprintf(buf, sizeof(buf), " fault: N/A\r\n");
     }
     facade_stats_write(buf);
+#endif /* !CRASH_DUMP_COMPACT */
 }
 
 static void at_play(void)
