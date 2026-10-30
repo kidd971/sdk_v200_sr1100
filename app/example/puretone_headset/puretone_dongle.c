@@ -16,6 +16,7 @@
 #include "at_cmd_core_facade.h"  /* facade_system_reset: AT+UWB_CONNECT reboots into boot auto-reconnect */
 #include "pairing_api.h"
 #include "pairing_cfg.h"
+#include "pairing_diag.h"
 #include "puretone_headset_facade.h"
 #include "reconnect_store.h"  /* boot auto-reconnect: persist/restore the pairing address */
 #include "sac_api.h"
@@ -172,6 +173,12 @@ typedef struct user_data {
     uint8_t cmd_type;
     /*! Battery level of the node (0-100%). */
     uint8_t battery_pct;
+    /*! PA bench, DG -> HS only: low 16 bits of the DG audio connection's cumulative CCA abort count,
+     * refreshed by the DG's link_watch tick. The PA board's DG has no reachable console, so the HS
+     * prints it as dg_cca=. Zero from a node, or from a DG built without LINK_WATCH. */
+    uint16_t dg_cca_fail;
+    /*! PA bench, DG -> HS only: the DG's own noise floor (rnsi_inst, tenths of dB), same source. */
+    uint16_t dg_rnsi;
 } user_data_t;
 
 /** @brief Enumeration representing the fallback states.
@@ -293,6 +300,10 @@ static int32_t rx_timeslots[] = NODE_TIMESLOTS;
 static volatile swc_error_t s_last_fb_info_err;  /* last err from swc_connection_get_fallback_info */
 static volatile swc_error_t s_last_send_err;     /* last err from swc_connection_send */
 static volatile uint32_t s_send_err_count;       /* cumulative data-send failures */
+/* Snapshot taken in link_watch() (main loop) and copied into user_data_t by data_callback() (ISR),
+ * so the ISR never touches the statistics itself. */
+static volatile uint16_t s_dg_cca_fail_lo16;
+static volatile uint16_t s_dg_rnsi;
 /* Last link margin the node reported over the back channel (fed to the audio fallback). */
 static volatile uint8_t s_node_rx_lm;
 
@@ -1414,6 +1425,17 @@ static void app_audio_core_init(void)
     ASSERT_SAC_STATUS(sac_status);
     sac_fallback_set_current_mode(&main_channel_fallback_instance, 1, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
+
+#ifdef TX_PA_LOCK_FB_MODE
+    /* PA bench: boot on the bottom rung (mode 3, 48 kHz ADPCM) and stay there, so the link carries the
+     * least data and a range difference between TX_PA_LEVEL builds is down to power, not fallback. The
+     * node follows the mode in the header. fallback_state is kept in step so the button cycles on from here. */
+    sac_fallback_set_current_mode(&main_channel_fallback_instance, TX_PA_LOCK_FB_MODE, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    sac_fallback_set_manual_mode(&main_channel_fallback_instance, true, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    fallback_state = (fallback_states_t)(FALLBACK_AUTO + 1 + TX_PA_LOCK_FB_MODE);
+#endif
 #endif
 
     /*
@@ -2014,7 +2036,7 @@ static bool should_print_stats(void)
  *         elsewhere). Non-asserting reads, so it keeps running through a link drop.
  *
  *  Line format:
- *    [LW seq t=<ms>] <OK|LOST> fb=<mode> node_lm=<n> bk_ok=<n> bk_miss=<n>
+ *    [LW seq t=<ms>] <OK|LOST> fb=<mode> node_lm=<n> bk_ok=<n> bk_miss=<n> ... cca_fail=<n>
  *        tx_slot=<n> tx_noframe=<n> tx_drop=<n> swc=<RUN|STOP> send_err=<e>(<n>)
  *
  *  How to read it against the HS log:
@@ -2059,8 +2081,23 @@ static void link_watch(void)
     uint32_t tx_slot = (tx_stats != NULL) ? tx_stats->tx_timeslot_occurrence : 0;
     uint32_t tx_noframe = (tx_stats != NULL) ? tx_stats->no_packet_tranmission_count : 0;
     uint32_t tx_drop = (tx_stats != NULL) ? tx_stats->packet_dropped_count : 0;
+    /* CCA aborts on the audio connection. The PA board's LNA sits in front of the receiver whenever
+     * TX_EN is low, i.e. during the CCA window; if it lifts the floor past CCATHRES every frame is
+     * aborted before the radio keys and the HS sees silence while tx_slot keeps counting. */
+    uint32_t tx_cca_fail = (tx_stats != NULL) ? tx_stats->cca_fail_count : 0;
     uint32_t bk_ok = (bk_stats != NULL) ? bk_stats->packet_successfully_received_count : 0;
     uint32_t bk_miss = (bk_stats != NULL) ? bk_stats->no_packet_reception_count : 0;
+    /* RSSI in tenths of dB: ACKs the HS returns for DG audio, and the HS->DG back-channel frames. */
+    uint32_t ack_rssi = (tx_stats != NULL) ? tx_stats->rssi_inst : 0;
+    uint32_t bk_rssi = (bk_stats != NULL) ? bk_stats->rssi_inst : 0;
+    uint32_t bk_rssi_avg = (bk_stats != NULL) ? bk_stats->rssi_avg : 0;
+    /* DG's own noise floor (receiver gain while waiting for a preamble, tenths of dB). With a FEM
+     * in front of the radio the difference between bypass and RX mode is the LNA's net lift, i.e.
+     * how far CCATHRES has to move for the LNA'd front end to judge the channel like a bare one. */
+    uint32_t bk_rnsi = (bk_stats != NULL) ? bk_stats->rnsi_inst : 0;
+
+    s_dg_cca_fail_lo16 = (uint16_t)tx_cca_fail;
+    s_dg_rnsi = (uint16_t)bk_rnsi;
 
     /* DG audio production rate (buffers/s). Expect 2400 (96000/40). A sustained value below that
      * = producer starved (dead air), which is what the node records as rx_miss. Computed as the
@@ -2077,7 +2114,7 @@ static void link_watch(void)
     produce_prev_tick = now;
     produce_prev_valid = true;
 
-    char line[224];
+    char line[288];
 
     /* Edge: announce connect<->disconnect transitions immediately. */
     if (!initialized) {
@@ -2091,13 +2128,14 @@ static void link_watch(void)
     }
 
     snprintf(line, sizeof(line),
-             "[LW %lu t=%lu] %s fb=%u node_lm=%u bk_ok=%lu bk_miss=%lu "
-             "tx_slot=%lu tx_noframe=%lu tx_drop=%lu prod=%lu/s swc=%s send_err=%d(%lu)\r\n",
+             "[LW %lu t=%lu] %s fb=%u node_lm=%u ack_rssi=%lu bk_rssi=%lu bk_rssi_avg=%lu rnsi=%lu bk_ok=%lu bk_miss=%lu "
+             "tx_slot=%lu tx_noframe=%lu tx_drop=%lu cca_fail=%lu prod=%lu/s swc=%s send_err=%d(%lu)\r\n",
              (unsigned long)seq++, (unsigned long)now, connected ? "OK  " : "LOST",
              (unsigned)fb_mode, (unsigned)s_node_rx_lm,
-             (unsigned long)bk_ok, (unsigned long)bk_miss,
+             (unsigned long)ack_rssi, (unsigned long)bk_rssi, (unsigned long)bk_rssi_avg,
+             (unsigned long)bk_rnsi, (unsigned long)bk_ok, (unsigned long)bk_miss,
              (unsigned long)tx_slot, (unsigned long)tx_noframe, (unsigned long)tx_drop,
-             (unsigned long)prod_rate,
+             (unsigned long)tx_cca_fail, (unsigned long)prod_rate,
              (swc_state == SWC_STATUS_RUNNING) ? "RUN" : "STOP",
              (int)s_last_send_err, (unsigned long)s_send_err_count);
     facade_stats_write(line);
@@ -2243,6 +2281,8 @@ static void data_callback(void)
     /* Send the button state and the link margin to the Node. */
     transmitted_user_data.link_margin = fallback_info.link_margin;
     transmitted_user_data.button_state = facade_read_button_state();
+    transmitted_user_data.dg_cca_fail = s_dg_cca_fail_lo16;
+    transmitted_user_data.dg_rnsi = s_dg_rnsi;
     wireless_send_data(&transmitted_user_data, sizeof(transmitted_user_data), &swc_err);
 }
 
@@ -2304,11 +2344,20 @@ static void enter_pairing_mode(void)
     app_pairing_cfg.memory_pool = swc_memory_pool;
     app_pairing_cfg.memory_pool_size = SWC_MEM_POOL_SIZE;
     app_pairing_cfg.context_switch_callback = facade_context_switch_trigger;
+    pairing_diag_reset();
     pairing_event = pairing_coordinator_start(&app_pairing_cfg, &pairing_assigned_address, pairing_discovery_list,
                                               PAIRING_DISCOVERY_LIST_SIZE, &pairing_err);
     if (pairing_err != PAIRING_ERR_NONE) {
         facade_print_error_string("An error occured during the pairing process.");
         while (1);
+    }
+
+    /* Bench diagnostic: where the state machine stopped, on the LINK_WATCH sink. */
+    {
+        char diag[192];
+
+        pairing_diag_format(pairing_event, diag, sizeof(diag));
+        facade_stats_write(diag);
     }
 
     /* Handle the pairing events. */
@@ -2518,6 +2567,7 @@ static void pairing_process_callback(void)
      */
     facade_button_handling();
     at_cmd_core_process();
+    pairing_diag_poll();
 }
 
 /** @brief Abort the pairing procedure.

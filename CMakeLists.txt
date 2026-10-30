@@ -40,13 +40,69 @@ if (NOT BUILD_TESTS)
     endif()
 
     # What the SR1100 drives on its SYNC_TXEN pin (pin 5), through the MAINDEBUG field of
-    # register 0x2D. Undefined keeps the SDK default of 5 (RX and TX status on SYNC).
+    # register 0x2D. Undefined keeps the default of 4 (TX status only on SYNC, RX status on S_IN),
+    # which is what an external PA TX enable wants. The SDK's old default was 5.
     #   0 = chip reset value, no debug output on SYNC (idle level is undocumented)
     #   4 = TX status on SYNC, RX status on S_IN
-    # Bench measurement only: the register is not in the public datasheet.
+    #   5 = RX and TX status both on SYNC
+    # The register is not in the public datasheet.
     if (DEFINED WPS_DEFAULT_RADIO_MAIN_DEBUG)
         message("WPS_DEFAULT_RADIO_MAIN_DEBUG = ${WPS_DEFAULT_RADIO_MAIN_DEBUG}")
         add_compile_definitions(WPS_DEFAULT_RADIO_MAIN_DEBUG=${WPS_DEFAULT_RADIO_MAIN_DEBUG})
+    endif()
+
+    # CCA energy threshold written to CCATHRES before every frame (swc_api.c #ifndef default 80;
+    # the chip reads "higher = more sensitive"). swc_connection_init() turns CCA on for every
+    # connection, pairing included (LOW_PERFORMANCE = 1 try, ABORT_TX), so this is the only knob
+    # that reaches the pairing frames. 0xFF is WPS_DISABLE_CCA_THRESHOLD: the PHY then writes
+    # CCATHRES 0 and no frame is ever aborted. PA bench use: with an LNA ahead of the receiver the
+    # CCA window sees the floor through +13 dB; -DWPS_DEFAULT_CCA_THRESHOLD=0xFF is the arm that
+    # says whether "RX_EN floating = silence" is CCA aborting every TX or the FEM not being keyed.
+    if (DEFINED WPS_DEFAULT_CCA_THRESHOLD)
+        message("WPS_DEFAULT_CCA_THRESHOLD = ${WPS_DEFAULT_CCA_THRESHOLD}")
+        add_compile_definitions(WPS_DEFAULT_CCA_THRESHOLD=${WPS_DEFAULT_CCA_THRESHOLD})
+    endif()
+
+    # Package tag stamped into the boot banner (AT_CMD_CORE_BUILD_ID). The header's #ifndef default
+    # ("rc07") still produces a good-looking build, so an un-forwarded -D would be accepted and
+    # silently dropped -- forward it here or the banner lies about which package a board runs.
+    if (DEFINED AT_CMD_CORE_RELEASE_TAG)
+        message("AT_CMD_CORE_RELEASE_TAG = ${AT_CMD_CORE_RELEASE_TAG}")
+        add_compile_definitions(AT_CMD_CORE_RELEASE_TAG="${AT_CMD_CORE_RELEASE_TAG}")
+    endif()
+
+    # PA bench: fixed SR1100 TX power for audio and ACK frames (puretone headset only).
+    # TX_PA_LEVEL picks a row of (pulse count, pulse width, pulse gain); measured at 7.5 GHz.
+    # Undefined keeps the per-band tables in swc_cfg_coord.h / swc_cfg_node.h.
+    if (DEFINED TX_PA_LEVEL)
+        set(_pa_default "1;6;1")   # -2.8 dBm
+        set(_pa_dec1    "1;3;1")   # -5.4 dBm
+        set(_pa_dec2    "1;1;2")   # -8.0 dBm
+        set(_pa_dec3    "1;1;7")   # -11.5 dBm
+        set(_pa_inc1    "2;6;1")   #  1.8 dBm
+        set(_pa_inc2    "2;7;0")   #  3.6 dBm
+        set(_pa_inc3    "3;7;0")   #  5.1 dBm
+        if (NOT DEFINED _pa_${TX_PA_LEVEL})
+            message(FATAL_ERROR "TX_PA_LEVEL must be one of default dec1 dec2 dec3 inc1 inc2 inc3, got '${TX_PA_LEVEL}'")
+        endif()
+        list(GET _pa_${TX_PA_LEVEL} 0 _pa_count)
+        list(GET _pa_${TX_PA_LEVEL} 1 _pa_width)
+        list(GET _pa_${TX_PA_LEVEL} 2 _pa_gain)
+        message("TX_PA_LEVEL = ${TX_PA_LEVEL} (count ${_pa_count}, width ${_pa_width}, gain ${_pa_gain})")
+        add_compile_definitions(TX_PA_PULSE_COUNT=${_pa_count} TX_PA_PULSE_WIDTH=${_pa_width} TX_PA_PULSE_GAIN=${_pa_gain})
+        # Also boot on one audio fallback rung with automatic fallback off. TX_PA_FB_MODE is the
+        # main-channel mode 0..3 (default 3, the bottom rung); the HS->DG back channel only has
+        # 0 (16-bit) and 1 (ADPCM), so it takes 1 for mode 3 and 0 otherwise.
+        if (NOT DEFINED TX_PA_FB_MODE)
+            set(TX_PA_FB_MODE 3)
+        endif()
+        if (TX_PA_FB_MODE EQUAL 3)
+            set(_pa_fb_back 1)
+        else()
+            set(_pa_fb_back 0)
+        endif()
+        message("TX_PA_FB_MODE = ${TX_PA_FB_MODE} (back channel ${_pa_fb_back})")
+        add_compile_definitions(TX_PA_LOCK_FB_MODE=${TX_PA_FB_MODE} TX_PA_LOCK_FB_BACK_MODE=${_pa_fb_back})
     endif()
 
     if (TRANSCEIVER STREQUAL "SR1100")

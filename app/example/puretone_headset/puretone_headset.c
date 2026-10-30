@@ -16,6 +16,7 @@
 #include "at_cmd_core_facade.h"  /* facade_get_tick_ms, facade_system_reset */
 #include "pairing_api.h"
 #include "pairing_cfg.h"
+#include "pairing_diag.h"
 #include "puretone_headset_facade.h"
 #include "reconnect_store.h"  /* boot auto-reconnect: persist/restore the pairing address */
 #include "sac_api.h"
@@ -208,6 +209,12 @@ typedef struct user_data {
     uint8_t cmd_type;
     /*! Battery level of the node (0-100%). */
     uint8_t battery_pct;
+    /*! PA bench, DG -> HS only: low 16 bits of the DG audio connection's cumulative CCA abort count,
+     * refreshed by the DG's link_watch tick. The PA board's DG has no reachable console, so the HS
+     * prints it as dg_cca=. Zero from a node, or from a DG built without LINK_WATCH. */
+    uint16_t dg_cca_fail;
+    /*! PA bench, DG -> HS only: the DG's own noise floor (rnsi_inst, tenths of dB), same source. */
+    uint16_t dg_rnsi;
 } user_data_t;
 
 /** @brief Enumeration representing the fallback states.
@@ -336,6 +343,10 @@ static int32_t rx_timeslots[] = COORD_TIMESLOTS;
 static volatile swc_error_t s_last_fb_info_err;  /* last err from swc_connection_get_fallback_info */
 static volatile swc_error_t s_last_send_err;     /* last err from swc_connection_send */
 static volatile uint32_t s_send_err_count;       /* cumulative data-send failures */
+/* Last DG-side CCA abort count (low 16 bits) and DG noise floor received in user_data_t; printed on
+ * the LW line because the PA board's DG has no reachable console. */
+static volatile uint16_t s_dg_cca_fail_lo16;
+static volatile uint16_t s_dg_rnsi;
 
 /* **** Application Specific **** */
 static facade_certification_mode_t certification_mode;
@@ -1014,6 +1025,10 @@ static void conn_rx_data_success_callback(void *conn, void *arg)
         /* The fallback state is updated. */
         sac_fallback_set_rx_link_margin(&back_channel_fallback_instance, received_user_data.link_margin, &sac_status);
         ASSERT_SAC_STATUS(sac_status);
+
+        /* Fields beyond the legacy 4 bytes read back as zero from an older DG image. */
+        s_dg_cca_fail_lo16 = received_user_data.dg_cca_fail;
+        s_dg_rnsi = received_user_data.dg_rnsi;
     }
 }
 
@@ -1676,6 +1691,15 @@ static void app_audio_core_init(void)
         sac_fallback_set_current_mode(&back_channel_fallback_instance, 0, &sac_status);
         ASSERT_SAC_STATUS(sac_status);
     }
+
+#ifdef TX_PA_LOCK_FB_MODE
+    /* PA bench: lock the HS->DG back channel (two modes: 16-bit, ADPCM) like the DG does for the main channel. */
+    sac_fallback_set_current_mode(&back_channel_fallback_instance, TX_PA_LOCK_FB_BACK_MODE, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    sac_fallback_set_manual_mode(&back_channel_fallback_instance, true, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    fallback_state = (fallback_states_t)(FALLBACK_AUTO + 1 + TX_PA_LOCK_FB_BACK_MODE);
+#endif
 }
 
 /** @brief Initialize the audio fallback processing stage interface.
@@ -2104,6 +2128,11 @@ static void link_watch(void)
     uint32_t rx_ok = (rx_stats != NULL) ? rx_stats->packet_successfully_received_count : 0;
     uint32_t rx_miss = (rx_stats != NULL) ? rx_stats->no_packet_reception_count : 0;
     uint32_t rx_rej = (rx_stats != NULL) ? rx_stats->packet_rejected_count : 0;
+    /* RSSI / RNSI / average link margin of the DG->HS audio link, in tenths of dB. */
+    uint32_t rssi_inst = (rx_stats != NULL) ? rx_stats->rssi_inst : 0;
+    uint32_t rssi_avg = (rx_stats != NULL) ? rx_stats->rssi_avg : 0;
+    uint32_t rnsi_inst = (rx_stats != NULL) ? rx_stats->rnsi_inst : 0;
+    uint32_t lm_avg = (rx_stats != NULL) ? rx_stats->link_margin_avg : 0;
 
     /* rx_miss per-second delta (empty/lost timeslots per second) — the live rate is far more
      * readable than the cumulative total. Compare against the DG's prod=<n>/s on the same time
@@ -2125,7 +2154,7 @@ static void link_watch(void)
     uint32_t r1_irq = 0, r2_irq = 0, r1_dma = 0, r2_dma = 0;
     bool have_hw = facade_get_radio_hw_counters(&r1_irq, &r2_irq, &r1_dma, &r2_dma);
 
-    char line[256];
+    char line[320];
 
     /* Edge: announce connect<->disconnect transitions immediately. */
     if (!initialized) {
@@ -2139,15 +2168,18 @@ static void link_watch(void)
     }
 
     int n = snprintf(line, sizeof(line),
-             "[LW %lu t=%lu] %s lm=%u fb=%u swc=%s cca_fail=%lu tx_drop=%lu "
-             "rx_ok=%lu rx_miss=%lu miss/s=%lu rx_rej=%lu err=%d/%d send_err=%d(%lu)",
+             "[LW %lu t=%lu] %s lm=%u fb=%u rssi=%lu rssi_avg=%lu rnsi=%lu lm_avg=%lu swc=%s cca_fail=%lu "
+             "tx_drop=%lu rx_ok=%lu rx_miss=%lu miss/s=%lu rx_rej=%lu err=%d/%d send_err=%d(%lu) dg_cca=%u dg_rnsi=%u",
              (unsigned long)seq++, (unsigned long)now, connected ? "OK  " : "LOST",
              (unsigned)info.link_margin, (unsigned)fb_mode,
+             (unsigned long)rssi_inst, (unsigned long)rssi_avg, (unsigned long)rnsi_inst,
+             (unsigned long)lm_avg,
              (swc_state == SWC_STATUS_RUNNING) ? "RUN" : "STOP",
              (unsigned long)info.cca_fail_count, (unsigned long)info.tx_pkt_dropped,
              (unsigned long)rx_ok, (unsigned long)rx_miss, (unsigned long)rxmiss_rate,
              (unsigned long)rx_rej,
-             (int)conn_err, (int)stat_err, (int)s_last_send_err, (unsigned long)s_send_err_count);
+             (int)conn_err, (int)stat_err, (int)s_last_send_err, (unsigned long)s_send_err_count,
+             (unsigned)s_dg_cca_fail_lo16, (unsigned)s_dg_rnsi);
     if (have_hw && n > 0 && n < (int)sizeof(line)) {
         snprintf(line + n, sizeof(line) - n,
                  " r1_irq=%lu r2_irq=%lu r1_dma=%lu r2_dma=%lu\r\n",
@@ -2404,12 +2436,21 @@ static void enter_pairing_mode(void)
     app_pairing_cfg.memory_pool = swc_memory_pool;
     app_pairing_cfg.memory_pool_size = SWC_MEM_POOL_SIZE;
     app_pairing_cfg.context_switch_callback = facade_context_switch_trigger;
+    pairing_diag_reset();
     pairing_event = pairing_node_start(&app_pairing_cfg, &pairing_assigned_address, PAIRING_DEVICE_ROLE_NODE,
                                        &pairing_err);
     if (pairing_err != PAIRING_ERR_NONE) {
         s_assert_file = __FILE__;
         s_assert_line = __LINE__;
         fatal_trap("PAIRING", (int)pairing_err);
+    }
+
+    /* Bench diagnostic: where the state machine stopped, on the LINK_WATCH sink. */
+    {
+        char diag[192];
+
+        pairing_diag_format(pairing_event, diag, sizeof(diag));
+        facade_stats_write(diag);
     }
 
     /* Handle the pairing events. */
@@ -2615,6 +2656,7 @@ static void pairing_process_callback(void)
      */
     facade_button_handling();
     at_cmd_core_process();
+    pairing_diag_poll();
 }
 
 /** @brief Abort the pairing procedure.
