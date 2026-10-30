@@ -53,6 +53,18 @@
 #define DATA_TX_PERIOD_MS 10
 /* Boot auto-reconnect: max time to wait for the persisted peer before falling back to pairing. */
 #define RECONNECT_TIMEOUT_MS 10000
+/* After that timeout the coordinator used to sit in BOOT_RECONNECT_IDLE for good, core running, waiting
+ * for the node to boot. On the u535 bench DG that is a dead end: the HS on this line powers down when its
+ * own reconnect fails, so nobody ever shows up, and the only way out was a button press. With this set,
+ * the coordinator keeps the restored link open this much longer and then enters pairing on its own
+ * (record kept; a successful pairing overwrites it). 0 restores the wait-forever behaviour. Trade-off: a
+ * node switched on later than RECONNECT_TIMEOUT_MS + this finds a coordinator in (or past) pairing
+ * instead of a running schedule. The root CMakeLists sets 3000 for MCU_VARIANT=U535 (this file cannot
+ * see a board macro -- QUASAR_U535 is private to the hardware target) and forwards any explicit
+ * -DBOOT_RECONNECT_REPAIR_MS=<ms>; the default here is the old behaviour. */
+#ifndef BOOT_RECONNECT_REPAIR_MS
+#define BOOT_RECONNECT_REPAIR_MS 0
+#endif
 /* Period for statistics print timer in ms. */
 #define STATS_PRINT_PERIOD_MS 1000
 /* Size of the buffer used to print errors. Must hold a full trap line:
@@ -389,6 +401,7 @@ typedef enum {
 static void enter_pairing_mode(void);
 static void unpair_device(bool forget_peer);
 static boot_reconnect_result_t try_boot_reconnect(void);
+static bool boot_reconnect_idle_wait(uint32_t duration_ms);
 static void abort_pairing_procedure(void);
 
 /* **** Fallback LED and Terminal Display **** */
@@ -501,9 +514,20 @@ int main(void)
      * could not reach its node in time does NOT re-pair: the coordinator keeps its
      * wireless core running (it is the timebase master) and the node syncs whenever
      * it boots -- the main loop's AT status machine emits UWB_CONNECTED then. */
-    if (try_boot_reconnect() == BOOT_RECONNECT_PAIR) {
+    boot_reconnect_result_t boot = try_boot_reconnect();
+
+    if (boot == BOOT_RECONNECT_PAIR) {
         enter_pairing_mode();
     }
+#if BOOT_RECONNECT_REPAIR_MS
+    else if (boot == BOOT_RECONNECT_IDLE && !boot_reconnect_idle_wait(BOOT_RECONNECT_REPAIR_MS)) {
+        /* Node still silent after the grace period: give up on the stored link and pair. The
+         * flash record is kept on purpose -- the next boot retries the reconnect first. */
+        facade_stats_write("\r\nBOOT RECONNECT: node silent after timeout + grace -> pairing\r\n");
+        app_teardown();
+        enter_pairing_mode();
+    }
+#endif
 
     while (1) {
         facade_button_handling();
@@ -2490,6 +2514,50 @@ static boot_reconnect_result_t try_boot_reconnect(void)
      * boots and the main loop's AT status machine emits UWB_CONNECTED. Do NOT
      * teardown, do NOT re-pair. */
     return BOOT_RECONNECT_IDLE;
+}
+
+/** @brief Keep the restored link open a little longer after a boot-reconnect timeout.
+ *
+ *  Same contract as the polling loop in try_boot_reconnect(): the connection handles stay owned
+ *  by this loop, button / AT pairing requests only raise s_boot_reconnect_abort, and the loop
+ *  unwinds before anything is torn down.
+ *
+ *  @param[in] duration_ms  How long to wait for the node.
+ *  @return true if the node came up (stay paired, nothing else to do); false on timeout, on a
+ *          user abort or on a released handle -- in every false case the caller tears down and
+ *          enters pairing, which is also what the abort meant.
+ */
+static bool boot_reconnect_idle_wait(uint32_t duration_ms)
+{
+    swc_error_t swc_err = SWC_ERR_NONE;
+    uint32_t start = facade_get_tick_ms();
+    bool connected = false;
+
+    s_boot_reconnect_abort = false;
+    s_boot_reconnect_active = true;
+
+    while ((facade_get_tick_ms() - start) < duration_ms) {
+        if (tx_audio_conn == NULL) {
+            break;
+        }
+        swc_err = SWC_ERR_NONE;
+        if (swc_connection_get_connect_status(tx_audio_conn, &swc_err)) {
+            connected = true;
+            break;
+        }
+        facade_button_handling();
+        at_cmd_core_process();
+        if (s_boot_reconnect_abort) {
+            break;
+        }
+    }
+
+    s_boot_reconnect_active = false;
+
+    if (connected) {
+        facade_notify_pairing_successful();
+    }
+    return connected;
 }
 
 /** @brief Unpair the device. This will reset its discovery list.

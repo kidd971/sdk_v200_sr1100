@@ -63,6 +63,17 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(WPS_DEFAULT_CCA_THRESHOLD=${WPS_DEFAULT_CCA_THRESHOLD})
     endif()
 
+    # Coordinator grace period after a boot-reconnect timeout before it enters pairing by itself
+    # (puretone_dongle.c). 3000 on the u535 DG unless given explicitly; everywhere else the header's 0
+    # keeps the wait-forever behaviour. Decided here because the app TU sees no board macro.
+    if (NOT DEFINED BOOT_RECONNECT_REPAIR_MS AND "${MCU_VARIANT}" STREQUAL "U535")
+        set(BOOT_RECONNECT_REPAIR_MS 3000)
+    endif()
+    if (DEFINED BOOT_RECONNECT_REPAIR_MS)
+        message("BOOT_RECONNECT_REPAIR_MS = ${BOOT_RECONNECT_REPAIR_MS}")
+        add_compile_definitions(BOOT_RECONNECT_REPAIR_MS=${BOOT_RECONNECT_REPAIR_MS})
+    endif()
+
     # Package tag stamped into the boot banner (AT_CMD_CORE_BUILD_ID). The header's #ifndef default
     # ("rc07") still produces a good-looking build, so an un-forwarded -D would be accepted and
     # silently dropped -- forward it here or the banner lies about which package a board runs.
