@@ -3100,12 +3100,15 @@ static void emit_crash_dump(void)
 
         snprintf(buf, sizeof(buf),
                  " swc=%s conn=%s fb=%u lm=%u cca_fail=%lu tx_drop=%lu "
-                 "rx_ok=%lu rx_miss=%lu rx_rej=%lu err=%d/%d send_err=%d(%lu)\r\n",
+                 "rx_ok=%lu rx_miss=%lu rx_rej=%lu err=%d/%d send_err=%d(%lu) rssi=%lu rnsi=%lu dg_cca=%u dg_rnsi=%u\r\n",
                  (swc_state == SWC_STATUS_RUNNING) ? "RUN" : "STOP",
                  connected ? "OK" : "LOST", (unsigned)fb_mode, (unsigned)info.link_margin,
                  (unsigned long)info.cca_fail_count, (unsigned long)info.tx_pkt_dropped,
                  (unsigned long)rx_ok, (unsigned long)rx_miss, (unsigned long)rx_rej,
-                 (int)conn_err, (int)stat_err, (int)s_last_send_err, (unsigned long)s_send_err_count);
+                 (int)conn_err, (int)stat_err, (int)s_last_send_err, (unsigned long)s_send_err_count,
+                 (unsigned long)((rx_stats != NULL) ? rx_stats->rssi_inst : 0),
+                 (unsigned long)((rx_stats != NULL) ? rx_stats->rnsi_inst : 0),
+                 (unsigned)s_dg_cca_fail_lo16, (unsigned)s_dg_rnsi);
     } else {
         snprintf(buf, sizeof(buf), " swc=%s conn=N/A (no connection yet)\r\n",
                  (swc_get_status() == SWC_STATUS_RUNNING) ? "RUN" : "STOP");
