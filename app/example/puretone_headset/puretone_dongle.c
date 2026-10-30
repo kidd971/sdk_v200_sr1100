@@ -56,9 +56,13 @@
 /* After that timeout the coordinator used to sit in BOOT_RECONNECT_IDLE for good, core running, waiting
  * for the node to boot. On the u535 bench DG that is a dead end: the HS on this line powers down when its
  * own reconnect fails, so nobody ever shows up, and the only way out was a button press. With this set,
- * the coordinator keeps the restored link open this much longer and then enters pairing on its own
- * (record kept; a successful pairing overwrites it). 0 restores the wait-forever behaviour. Trade-off: a
- * node switched on later than RECONNECT_TIMEOUT_MS + this finds a coordinator in (or past) pairing
+ * the coordinator (a) keeps the restored link open this much longer after the reconnect timeout and then
+ * enters pairing on its own, and (b) whenever it finds itself UNPAIRED for this long in the main loop --
+ * a pairing that timed out, a never-paired boot, a button unpair -- starts the next pairing attempt, so
+ * the DG is discoverable continuously instead of for one 10 s window at second 13 (the first cut did
+ * only (a) and the HS, put into pairing by hand, kept missing that window). The flash record is kept
+ * throughout; a successful pairing overwrites it. 0 restores the wait-forever behaviour. Trade-off: a
+ * node switched on later than RECONNECT_TIMEOUT_MS + this finds a coordinator cycling through pairing
  * instead of a running schedule. The root CMakeLists sets 3000 for MCU_VARIANT=U535 (this file cannot
  * see a board macro -- QUASAR_U535 is private to the hardware target) and forwards any explicit
  * -DBOOT_RECONNECT_REPAIR_MS=<ms>; the default here is the old behaviour. */
@@ -402,6 +406,7 @@ static void enter_pairing_mode(void);
 static void unpair_device(bool forget_peer);
 static boot_reconnect_result_t try_boot_reconnect(void);
 static bool boot_reconnect_idle_wait(uint32_t duration_ms);
+static void auto_repair_tick(void);
 static void abort_pairing_procedure(void);
 
 /* **** Fallback LED and Terminal Display **** */
@@ -540,6 +545,10 @@ int main(void)
 
 #if LINK_WATCH
         link_watch();
+#endif
+
+#if BOOT_RECONNECT_REPAIR_MS
+        auto_repair_tick();
 #endif
 
         /* Wait for an interrupt event. */
@@ -2558,6 +2567,35 @@ static bool boot_reconnect_idle_wait(uint32_t duration_ms)
         facade_notify_pairing_successful();
     }
     return connected;
+}
+
+/** @brief Start another pairing attempt once the coordinator has been UNPAIRED for a while.
+ *
+ *  Main-loop tick. Covers every way of ending up unpaired -- a pairing that timed out (including the
+ *  one started after the boot-reconnect grace period), a never-paired boot, a button unpair. Pairing
+ *  itself is blocking, so the timer simply restarts from the moment the loop sees UNPAIRED again.
+ *  AT+UWB_DISCONNECT / SHUTDOWN enter Standby and never come back here, so they are not fought.
+ */
+static void auto_repair_tick(void)
+{
+    static bool armed;
+    static uint32_t unpaired_since;
+
+    if (device_pairing_state != DEVICE_UNPAIRED) {
+        armed = false;
+        return;
+    }
+    if (!armed) {
+        armed = true;
+        unpaired_since = facade_get_tick_ms();
+        return;
+    }
+    if ((facade_get_tick_ms() - unpaired_since) < BOOT_RECONNECT_REPAIR_MS) {
+        return;
+    }
+    armed = false;
+    facade_stats_write("\r\nAUTO REPAIR: unpaired -> pairing again\r\n");
+    enter_pairing_mode();
 }
 
 /** @brief Unpair the device. This will reset its discovery list.
