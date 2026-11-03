@@ -45,8 +45,11 @@
  * and six attempts at bad odds both lose.
  *
  * Must be identical on the dongle and the headset: it changes the preamble both ends use to
- * find each other. */
+ * find each other. Overridable from the build (-DNODE_ISI_MITIG=SWC_ISI_MITIG_0) for A/B arms;
+ * flash both sides. */
+#ifndef NODE_ISI_MITIG
 #define NODE_ISI_MITIG SWC_ISI_MITIG_2
+#endif
 
 /* Specifies the schedule configuration. */
 // clang-format off

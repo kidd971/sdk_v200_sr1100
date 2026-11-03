@@ -175,6 +175,13 @@ if (NOT BUILD_TESTS)
 
     # Bottom rung of the audio fallback ladder: 1 = 24 kHz (1:4 SRC), 0 = 48 kHz (1:2 SRC).
     # Takes a value rather than being a presence flag, so both arms of the A/B are explicit.
+    # ISI mitigation level of the audio link (swc_cfg.h, default SWC_ISI_MITIG_2). Air format: both
+    # sides must match. Takes the SWC enumerator name, e.g. -DNODE_ISI_MITIG=SWC_ISI_MITIG_0.
+    if (DEFINED NODE_ISI_MITIG)
+        message("NODE_ISI_MITIG = ${NODE_ISI_MITIG}")
+        add_compile_definitions(NODE_ISI_MITIG=${NODE_ISI_MITIG})
+    endif()
+
     if (DEFINED FBK3_RUNG_24K)
         add_compile_definitions(FBK3_RUNG_24K=${FBK3_RUNG_24K})
     endif()
