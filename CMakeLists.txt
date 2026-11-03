@@ -189,6 +189,14 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(NODE_ISI_MITIG=${NODE_ISI_MITIG})
     endif()
 
+    # Accumulator ratio of the bottom rung as mul/10 (default 46 = 4.6x in sac_cfg.h). Sets how often a mode 3
+    # packet leaves: 46 -> every 1.92 ms (522 pkt/s), 20 -> every 0.83 ms (1200 pkt/s). Flash both sides:
+    # the HS interpolator rejects a sample count that does not match. Must keep 40*mul/10 divisible by 4.
+    if (DEFINED FBK3_ACC_MUL)
+        message("FBK3_ACC_MUL = ${FBK3_ACC_MUL} (/10)")
+        add_compile_definitions(MAIN_CHANNEL_FBK_3_ACC_MUL=${FBK3_ACC_MUL})
+    endif()
+
     if (DEFINED FBK3_RUNG_24K)
         add_compile_definitions(FBK3_RUNG_24K=${FBK3_RUNG_24K})
     endif()
