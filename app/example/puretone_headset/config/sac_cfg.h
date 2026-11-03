@@ -31,13 +31,22 @@
 #define MAIN_CHANNEL_SAMPLE_COUNT   40
 #define MAIN_CHANNEL_CHANNEL_COUNT  2
 #define MAIN_CHANNEL_BIT_DEPTH      24
+/* Bottom rung buffer depth, ported from the v241 hq-range line (puretone_unidirectional: 40 ms on
+ * its two bottom rungs). Depth is how long an outage the rung rides out: the fb3 + ISI 2 blackouts
+ * measured on 2026-11-03 drain a 15 ms queue every 2-5 s with the packets arriving late, not lost
+ * (DG send/s spikes right after), so a deeper queue absorbs them where retries cannot. The consumer
+ * endpoint queue is sized from MAX_LATENCY, so it follows; SAC_MEM_POOL_SIZE on both roles grew with
+ * it. Overridable from the build (-DFBK3_LATENCY_MS=15) for A/B arms; flash both sides. */
+#ifndef FBK3_LATENCY_MS
+#define FBK3_LATENCY_MS 40
+#endif
 /* Maximum Latency. */
-#define MAIN_CHANNEL_MAX_LATENCY_MS 15
+#define MAIN_CHANNEL_MAX_LATENCY_MS FBK3_LATENCY_MS
 /* Fallback modes Latency. */
 #define MAIN_CHANNEL_FBK_0_LATENCY_MS 5
 #define MAIN_CHANNEL_FBK_1_LATENCY_MS 7
 #define MAIN_CHANNEL_FBK_2_LATENCY_MS 10
-#define MAIN_CHANNEL_FBK_3_LATENCY_MS 15
+#define MAIN_CHANNEL_FBK_3_LATENCY_MS FBK3_LATENCY_MS
 /* Fallback modes sample count. */
 #define MAIN_CHANNEL_FBK_0_SAMPLE_COUNT 40
 #define MAIN_CHANNEL_FBK_1_SAMPLE_COUNT 34
