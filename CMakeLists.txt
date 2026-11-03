@@ -101,19 +101,26 @@ if (NOT BUILD_TESTS)
         list(GET _pa_${TX_PA_LEVEL} 2 _pa_gain)
         message("TX_PA_LEVEL = ${TX_PA_LEVEL} (count ${_pa_count}, width ${_pa_width}, gain ${_pa_gain})")
         add_compile_definitions(TX_PA_PULSE_COUNT=${_pa_count} TX_PA_PULSE_WIDTH=${_pa_width} TX_PA_PULSE_GAIN=${_pa_gain})
-        # Also boot on one audio fallback rung with automatic fallback off. TX_PA_FB_MODE is the
-        # main-channel mode 0..3 (default 3, the bottom rung); the HS->DG back channel only has
-        # 0 (16-bit) and 1 (ADPCM), so it takes 1 for mode 3 and 0 otherwise.
+        # A PA power comparison also boots on one audio fallback rung with automatic fallback off,
+        # so a range difference is down to power, not to the rung. TX_PA_FB_MODE picks it (default 3).
         if (NOT DEFINED TX_PA_FB_MODE)
             set(TX_PA_FB_MODE 3)
         endif()
-        if (TX_PA_FB_MODE EQUAL 3)
-            set(_pa_fb_back 1)
+        set(FBK_LOCK_MODE ${TX_PA_FB_MODE})
+    endif()
+
+    # Boot pinned on one main-channel fallback rung (0..3) with automatic fallback off, and nothing
+    # else changed -- stock power tables, stock CCA. Flash both sides. The HS->DG back channel only
+    # has 0 (16-bit) and 1 (ADPCM), so it takes 1 for mode 3 and 0 otherwise. Used to test what a
+    # rung does on its own, e.g. whether ISI 2 is clean on the 24 kHz rung when it cannot fit mode 0.
+    if (DEFINED FBK_LOCK_MODE)
+        if (FBK_LOCK_MODE EQUAL 3)
+            set(_fb_lock_back 1)
         else()
-            set(_pa_fb_back 0)
+            set(_fb_lock_back 0)
         endif()
-        message("TX_PA_FB_MODE = ${TX_PA_FB_MODE} (back channel ${_pa_fb_back})")
-        add_compile_definitions(TX_PA_LOCK_FB_MODE=${TX_PA_FB_MODE} TX_PA_LOCK_FB_BACK_MODE=${_pa_fb_back})
+        message("FBK_LOCK_MODE = ${FBK_LOCK_MODE} (back channel ${_fb_lock_back})")
+        add_compile_definitions(TX_PA_LOCK_FB_MODE=${FBK_LOCK_MODE} TX_PA_LOCK_FB_BACK_MODE=${_fb_lock_back})
     endif()
 
     if (TRANSCEIVER STREQUAL "SR1100")
