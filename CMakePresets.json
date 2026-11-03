@@ -361,12 +361,13 @@
         {
             "name": "puretone-headset-quasar-u535-slave-std-nocodec-smps",
             "inherits": ["puretone-headset-quasar-u535"],
-            "description": "Puretone headset U535, I2S slave, I2S standard format, no codec (direct I2S to SOC), SMPS regulator (not LDO), no sine",
+            "description": "Puretone headset U535, I2S slave, I2S standard format, no codec (direct I2S to SOC), SMPS regulator (not LDO), no sine. CCATHRES 45: the PA board FEM leaves the LNA in front of the CCA window when RX_EN floats, and at the default 80 every frame aborts (no pairing); 45 = 2026-10-30 sweep value, 60 NG / 55 OK",
             "cacheVariables": {
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "2",
                 "NO_CODEC": "1",
-                "U535_PWR_LDO": "0"
+                "U535_PWR_LDO": "0",
+                "WPS_DEFAULT_CCA_THRESHOLD": "45"
             }
         },
         {
@@ -478,13 +479,14 @@
             "name": "puretone-headset-quasar-u535-dualradio-slave-std-nocodec-smps",
             "hidden": true,
             "inherits": ["puretone-headset-quasar-u535"],
-            "description": "Puretone headset U535 (OneOdio DG/coord), dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S slave, standard format, no codec (direct I2S to SOC), SMPS regulator (not LDO)",
+            "description": "Puretone headset U535 (OneOdio DG/coord), dual radio (RADIO_2 = UWB_L, SPI2, CS=PD5), I2S slave, standard format, no codec (direct I2S to SOC), SMPS regulator (not LDO). CCATHRES 45: the PA board FEM leaves the LNA in front of the CCA window when RX_EN floats, and at the default 80 every frame aborts (no pairing); 45 = 2026-10-30 sweep value, 60 NG / 55 OK",
             "cacheVariables": {
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "2",
                 "NO_CODEC": "1",
-                "U535_PWR_LDO": "0"
+                "U535_PWR_LDO": "0",
+                "WPS_DEFAULT_CCA_THRESHOLD": "45"
             }
         },
         {
