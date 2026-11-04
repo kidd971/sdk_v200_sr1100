@@ -46,9 +46,16 @@
  *
  * Must be identical on the dongle and the headset: it changes the preamble both ends use to
  * find each other. Overridable from the build (-DNODE_ISI_MITIG=SWC_ISI_MITIG_0) for A/B arms;
- * flash both sides. */
+ * flash both sides.
+ *
+ * Back to level 1 (2026-11-04). The paragraphs above were written with a 15 ms bottom-rung queue.
+ * With the queue at 40 ms target / 80 ms capacity the picture changed: level 2 + fb3 is the
+ * combination that stalls the PA-board DG (TX queue backs up, ladder flips, rx_rej ~235/s on the
+ * desk), while level 1 + fb3 pinned is clean near and far on 535 DG + 5a5 HS with rx_rej 45-65/s.
+ * The accumulator stays 4.6x. Close-range obstruction with level 1 and the deep queue is the field
+ * test's job; if it fails, level 2 is one define away and the queue work still applies. */
 #ifndef NODE_ISI_MITIG
-#define NODE_ISI_MITIG SWC_ISI_MITIG_2
+#define NODE_ISI_MITIG SWC_ISI_MITIG_1
 #endif
 
 /* Specifies the schedule configuration. */
