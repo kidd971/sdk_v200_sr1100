@@ -203,6 +203,11 @@ typedef struct user_data {
     uint16_t dg_cca_fail;
     /*! PA bench, DG -> HS only: the DG's own noise floor (rnsi_inst, tenths of dB), same source. */
     uint16_t dg_rnsi;
+    /*! PA bench, DG -> HS only: low 16 bits of the DG main pipeline's producer overflow count (USB
+     * audio arriving faster than the pipeline takes it) and consumer underflow count (a TX slot came
+     * with nothing to send). Both are audio discontinuities the HS cannot see in its own counters. */
+    uint16_t dg_prod_of;
+    uint16_t dg_cons_uf;
 } user_data_t;
 
 /** @brief Enumeration representing the fallback states.
@@ -336,6 +341,9 @@ static volatile uint32_t s_send_err_count;       /* cumulative data-send failure
  * so the ISR never touches the statistics itself. */
 static volatile uint16_t s_dg_cca_fail_lo16;
 static volatile uint16_t s_dg_rnsi;
+static volatile uint16_t s_dg_prod_of_lo16;
+static volatile uint16_t s_dg_cons_uf_lo16;
+static void dg_diag_tick(void);
 /* Last link margin the node reported over the back channel (fed to the audio fallback). */
 static volatile uint8_t s_node_rx_lm;
 
@@ -562,6 +570,7 @@ int main(void)
 #if LINK_WATCH
         link_watch();
 #endif
+        dg_diag_tick();
 
 #if BOOT_RECONNECT_REPAIR_MS
         auto_repair_tick();
@@ -2366,7 +2375,53 @@ static void data_callback(void)
     transmitted_user_data.button_state = facade_read_button_state();
     transmitted_user_data.dg_cca_fail = s_dg_cca_fail_lo16;
     transmitted_user_data.dg_rnsi = s_dg_rnsi;
+    transmitted_user_data.dg_prod_of = s_dg_prod_of_lo16;
+    transmitted_user_data.dg_cons_uf = s_dg_cons_uf_lo16;
     wireless_send_data(&transmitted_user_data, sizeof(transmitted_user_data), &swc_err);
+}
+
+/** @brief Refresh the DG-side counters the HS prints (dg_cca / dg_rnsi / dg_pof / dg_uf).
+ *
+ *  Runs from the main loop every DG_DIAG_TICK_MS whether or not LINK_WATCH is compiled in, so the
+ *  PA-board DG (UART unreachable, LW off) still reports over the air. Non-asserting: a NULL
+ *  connection or pipeline before pairing just leaves the previous value.
+ */
+#define DG_DIAG_TICK_MS 500
+static void dg_diag_tick(void)
+{
+    static uint32_t last_tick;
+    uint32_t now = facade_get_tick_ms();
+
+    if ((now - last_tick) < DG_DIAG_TICK_MS) {
+        return;
+    }
+    last_tick = now;
+
+    if (tx_audio_conn != NULL) {
+        swc_error_t err = SWC_ERR_NONE;
+        swc_statistics_t *tx_stats = swc_connection_update_stats(tx_audio_conn, &err);
+
+        if (tx_stats != NULL) {
+            s_dg_cca_fail_lo16 = (uint16_t)tx_stats->cca_fail_count;
+        }
+    }
+    if (rx_data_conn != NULL) {
+        swc_error_t err = SWC_ERR_NONE;
+        swc_statistics_t *bk_stats = swc_connection_update_stats(rx_data_conn, &err);
+
+        if (bk_stats != NULL) {
+            s_dg_rnsi = (uint16_t)bk_stats->rnsi_inst;
+        }
+    }
+    if (main_channel_sac_pipeline != NULL) {
+        sac_status_t st = SAC_OK;
+        sac_statistics_t *q = sac_pipeline_update_stats(main_channel_sac_pipeline, &st);
+
+        if (q != NULL) {
+            s_dg_prod_of_lo16 = (uint16_t)q->producer_buffer_overflow_count;
+            s_dg_cons_uf_lo16 = (uint16_t)q->consumer_buffer_underflow_count;
+        }
+    }
 }
 
 /** @brief Handle pairing button callback.
