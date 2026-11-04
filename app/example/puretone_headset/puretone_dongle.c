@@ -96,6 +96,14 @@
 #ifndef LINK_WATCH
 #define LINK_WATCH 1
 #endif
+
+/* Clear Channel Assessment on every connection this DG owns. 0 disables it (link_cca_disable in the
+ * SWC): the radio goes straight to TX without the pre-TX listen window, so no FEM RX->TX transition
+ * inside the slot and no CCA abort ever. Bench knob (-DSWC_CCA_ENABLED=0) for the PA board, where
+ * the external LNA sits in front of the CCA window; not a product setting -- coexistence relies on it. */
+#ifndef SWC_CCA_ENABLED
+#define SWC_CCA_ENABLED 1
+#endif
 /* Poll/print cadence for the link watch in ms. */
 #define LINK_WATCH_INTERVAL_MS 500
 /* Temporarily silence the per-second statistics dump so the CDC port only shows the
@@ -698,7 +706,7 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
 
     /* Audio connection concurrency settings. */
     swc_connection_concurrency_cfg_t tx_audio_concurrency_cfg = {
-        .enabled = true,
+        .enabled = (SWC_CCA_ENABLED != 0),
         .try_count = MAIN_CHANNEL_SWC_CCA_AUDIO_TRY_COUNT,
         .retry_time = MAIN_CHANNEL_SWC_CCA_AUDIO_RETRY_TIME,
         .fail_action = SWC_CCA_ABORT_TX,
@@ -766,7 +774,7 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
 
     /* Data connection concurrency settings. */
     swc_connection_concurrency_cfg_t tx_data_concurrency_cfg = {
-        .enabled = true,
+        .enabled = (SWC_CCA_ENABLED != 0),
         .try_count = MAIN_CHANNEL_SWC_CCA_DATA_TRY_COUNT,
         .retry_time = MAIN_CHANNEL_SWC_CCA_DATA_RETRY_TIME,
         .fail_action = SWC_CCA_ABORT_TX,
@@ -817,7 +825,7 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
 
     /* Audio connection concurrency settings. */
     swc_connection_concurrency_cfg_t rx_audio_concurrency_cfg = {
-        .enabled = true,
+        .enabled = (SWC_CCA_ENABLED != 0),
         .try_count = BACK_CHANNEL_SWC_CCA_FB_TRY_COUNT, /* Use maximum CCA try count on this connection. */
         .retry_time = BACK_CHANNEL_SWC_CCA_AUDIO_RETRY_TIME,
         .fail_action = SWC_CCA_ABORT_TX,
@@ -871,7 +879,7 @@ static void app_swc_core_init(pairing_assigned_address_t *app_pairing, swc_error
 
     /* Data connection concurrency settings. */
     swc_connection_concurrency_cfg_t rx_data_concurrency_cfg = {
-        .enabled = true,
+        .enabled = (SWC_CCA_ENABLED != 0),
         .try_count = BACK_CHANNEL_SWC_CCA_DATA_TRY_COUNT,
         .retry_time = BACK_CHANNEL_SWC_CCA_DATA_RETRY_TIME,
         .fail_action = SWC_CCA_ABORT_TX,
