@@ -367,7 +367,8 @@
                 "I2S_FMT_DEFAULT": "2",
                 "NO_CODEC": "1",
                 "U535_PWR_LDO": "0",
-                "WPS_DEFAULT_CCA_THRESHOLD": "45"
+                "WPS_DEFAULT_CCA_THRESHOLD": "45",
+                "LINK_WATCH": "0"
             }
         },
         {
@@ -486,7 +487,8 @@
                 "I2S_FMT_DEFAULT": "2",
                 "NO_CODEC": "1",
                 "U535_PWR_LDO": "0",
-                "WPS_DEFAULT_CCA_THRESHOLD": "45"
+                "WPS_DEFAULT_CCA_THRESHOLD": "45",
+                "LINK_WATCH": "0"
             }
         },
         {

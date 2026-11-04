@@ -203,7 +203,11 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(FBK3_LATENCY_MS=${FBK3_LATENCY_MS})
     endif()
 
-    if (DEFINED FBK3_RUNG_24K)
+    if (DEFINED LINK_WATCH)
+    message("LINK_WATCH = ${LINK_WATCH}")
+    add_compile_definitions(LINK_WATCH=${LINK_WATCH})
+endif()
+if (DEFINED FBK3_RUNG_24K)
         add_compile_definitions(FBK3_RUNG_24K=${FBK3_RUNG_24K})
     endif()
 
