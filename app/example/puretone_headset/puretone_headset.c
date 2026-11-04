@@ -3200,6 +3200,33 @@ static void emit_crash_dump(void)
     }
     facade_stats_write(buf);
 
+#if CRASH_DUMP_COMPACT
+    /* Audio queues, for the "faint periodic pop with nothing lost on the air" case: a consumer
+     * underflow on the accumulator pipeline is the I2S side running dry (mute_on_underflow then
+     * blanks reload_value packets), an overflow is the producer outrunning the consumer faster than
+     * the CDC can resample. Loads are instantaneous, counts are cumulative. */
+    {
+        sac_status_t q_status = SAC_OK;
+        sac_statistics_t *swc_q = (main_channel_sac_pipeline != NULL) ?
+                                      sac_pipeline_update_stats(main_channel_sac_pipeline, &q_status) : NULL;
+        sac_statistics_t *acc_q = (main_channel_accumulator_pipeline != NULL) ?
+                                      sac_pipeline_update_stats(main_channel_accumulator_pipeline, &q_status) : NULL;
+
+        snprintf(buf, sizeof(buf),
+                 " q: swc=%lu/%u uf=%lu of=%lu | acc=%lu/%u uf=%lu of=%lu | mute_uf=%lu\r\n",
+                 (unsigned long)((swc_q != NULL) ? swc_q->consumer_buffer_load : 0),
+                 (unsigned)((swc_q != NULL) ? swc_q->consumer_buffer_size : 0),
+                 (unsigned long)((swc_q != NULL) ? swc_q->consumer_buffer_underflow_count : 0),
+                 (unsigned long)((swc_q != NULL) ? swc_q->consumer_buffer_overflow_count : 0),
+                 (unsigned long)((acc_q != NULL) ? acc_q->consumer_buffer_load : 0),
+                 (unsigned)((acc_q != NULL) ? acc_q->consumer_buffer_size : 0),
+                 (unsigned long)((acc_q != NULL) ? acc_q->consumer_buffer_underflow_count : 0),
+                 (unsigned long)((acc_q != NULL) ? acc_q->consumer_buffer_overflow_count : 0),
+                 (unsigned long)main_channel_mute_on_underflow_instance._internal.underflow_count);
+        facade_stats_write(buf);
+    }
+#endif
+
 #if !CRASH_DUMP_COMPACT
     /* Dual-radio HW liveness counters (u535 & u5a5 dual-radio BSPs). */
     uint32_t r1_irq, r2_irq, r1_dma, r2_dma;
