@@ -36,9 +36,13 @@
  * measured on 2026-11-03 drain a 15 ms queue every 2-5 s with the packets arriving late, not lost
  * (DG send/s spikes right after), so a deeper queue absorbs them where retries cannot. The consumer
  * endpoint queue is sized from MAX_LATENCY, so it follows; SAC_MEM_POOL_SIZE on both roles grew with
- * it. Overridable from the build (-DFBK3_LATENCY_MS=15) for A/B arms; flash both sides. */
+ * it. Overridable from the build (-DFBK3_LATENCY_MS=15) for A/B arms; flash both sides.
+ * 80 and not 40: 40 ms made the U5A5<->U5A5 pair clean but the U535 SMPS PA-board DG still broke up
+ * (mildly, 2026-11-04, fb3 pinned, LINK_WATCH off, nothing lost on the air: rx_ok a steady 522/s).
+ * 80 ms rode it out near and far. The PA board's stalls are therefore 40-80 ms long; where they come
+ * from (USB feed, SMPS) is still open, this is the depth that covers them. Costs 80 ms on fb3 only. */
 #ifndef FBK3_LATENCY_MS
-#define FBK3_LATENCY_MS 40
+#define FBK3_LATENCY_MS 80
 #endif
 /* Maximum Latency. */
 #define MAIN_CHANNEL_MAX_LATENCY_MS FBK3_LATENCY_MS
