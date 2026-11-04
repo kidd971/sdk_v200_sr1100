@@ -223,6 +223,10 @@ typedef struct user_data {
     uint16_t dg_cca_fail;
     /*! PA bench, DG -> HS only: the DG's own noise floor (rnsi_inst, tenths of dB), same source. */
     uint16_t dg_rnsi;
+    /*! PA bench, DG -> HS only: low 16 bits of the DG main pipeline's producer overflow and consumer
+     * underflow counts -- audio discontinuities made on the DG, invisible in the HS's own queues. */
+    uint16_t dg_prod_of;
+    uint16_t dg_cons_uf;
 } user_data_t;
 
 /** @brief Enumeration representing the fallback states.
@@ -369,6 +373,8 @@ static volatile uint32_t s_send_err_count;       /* cumulative data-send failure
  * the LW line because the PA board's DG has no reachable console. */
 static volatile uint16_t s_dg_cca_fail_lo16;
 static volatile uint16_t s_dg_rnsi;
+static volatile uint16_t s_dg_prod_of;
+static volatile uint16_t s_dg_cons_uf;
 
 /* **** Application Specific **** */
 static facade_certification_mode_t certification_mode;
@@ -1052,6 +1058,8 @@ static void conn_rx_data_success_callback(void *conn, void *arg)
         /* Fields beyond the legacy 4 bytes read back as zero from an older DG image. */
         s_dg_cca_fail_lo16 = received_user_data.dg_cca_fail;
         s_dg_rnsi = received_user_data.dg_rnsi;
+        s_dg_prod_of = received_user_data.dg_prod_of;
+        s_dg_cons_uf = received_user_data.dg_cons_uf;
     }
 }
 
@@ -3172,14 +3180,15 @@ static void emit_crash_dump(void)
 #if CRASH_DUMP_COMPACT
         snprintf(buf, sizeof(buf),
                  " swc=%s conn=%s fb=%u lm=%u cca_fail=%lu rssi=%lu rnsi=%lu rx_ok=%lu rx_miss=%lu rx_rej=%lu"
-                 " dg_cca=%u dg_rnsi=%u\r\n",
+                 " dg_cca=%u dg_rnsi=%u dg_pof=%u dg_uf=%u\r\n",
                  (swc_state == SWC_STATUS_RUNNING) ? "RUN" : "STOP",
                  connected ? "OK" : "LOST", (unsigned)fb_mode, (unsigned)info.link_margin,
                  (unsigned long)info.cca_fail_count,
                  (unsigned long)((rx_stats != NULL) ? rx_stats->rssi_inst : 0),
                  (unsigned long)((rx_stats != NULL) ? rx_stats->rnsi_inst : 0),
                  (unsigned long)rx_ok, (unsigned long)rx_miss, (unsigned long)rx_rej,
-                 (unsigned)s_dg_cca_fail_lo16, (unsigned)s_dg_rnsi);
+                 (unsigned)s_dg_cca_fail_lo16, (unsigned)s_dg_rnsi,
+                 (unsigned)s_dg_prod_of, (unsigned)s_dg_cons_uf);
         (void)conn_err; (void)stat_err;
 #else
         snprintf(buf, sizeof(buf),
