@@ -44,8 +44,16 @@
 #ifndef FBK3_LATENCY_MS
 #define FBK3_LATENCY_MS 80
 #endif
+/* Consumer queue capacity. The bottom rung's CDC target is FBK3_LATENCY_MS; if the capacity is the
+ * same number the queue sits 3 packets (the CDC extra) from full on that rung, and the burst a DG
+ * sends after a stall overflows it: packets dropped, one faint pop each (2026-11-04, ISI 1, PA board:
+ * acc=89/93 with the overflow count stepping +50..+90 on every visit to fb3, HS underflow 0).
+ * MAIN_QUEUE_CAP_MS adds headroom above the target; default = no headroom, as before. */
+#ifndef MAIN_QUEUE_CAP_MS
+#define MAIN_QUEUE_CAP_MS FBK3_LATENCY_MS
+#endif
 /* Maximum Latency. */
-#define MAIN_CHANNEL_MAX_LATENCY_MS FBK3_LATENCY_MS
+#define MAIN_CHANNEL_MAX_LATENCY_MS MAIN_QUEUE_CAP_MS
 /* Fallback modes Latency. */
 #define MAIN_CHANNEL_FBK_0_LATENCY_MS 5
 #define MAIN_CHANNEL_FBK_1_LATENCY_MS 7

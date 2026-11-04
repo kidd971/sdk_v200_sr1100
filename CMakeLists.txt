@@ -198,7 +198,11 @@ if (NOT BUILD_TESTS)
     endif()
 
     # Bottom rung queue depth in ms (default 40 in sac_cfg.h, the v241 value; 15 was the v231 value). Flash both sides.
-    if (DEFINED FBK3_LATENCY_MS)
+    if (DEFINED MAIN_QUEUE_CAP_MS)
+    message("MAIN_QUEUE_CAP_MS = ${MAIN_QUEUE_CAP_MS}")
+    add_compile_definitions(MAIN_QUEUE_CAP_MS=${MAIN_QUEUE_CAP_MS})
+endif()
+if (DEFINED FBK3_LATENCY_MS)
         message("FBK3_LATENCY_MS = ${FBK3_LATENCY_MS}")
         add_compile_definitions(FBK3_LATENCY_MS=${FBK3_LATENCY_MS})
     endif()
