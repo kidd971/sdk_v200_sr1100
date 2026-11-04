@@ -37,20 +37,21 @@
  * (DG send/s spikes right after), so a deeper queue absorbs them where retries cannot. The consumer
  * endpoint queue is sized from MAX_LATENCY, so it follows; SAC_MEM_POOL_SIZE on both roles grew with
  * it. Overridable from the build (-DFBK3_LATENCY_MS=15) for A/B arms; flash both sides.
- * 80 and not 40: 40 ms made the U5A5<->U5A5 pair clean but the U535 SMPS PA-board DG still broke up
- * (mildly, 2026-11-04, fb3 pinned, LINK_WATCH off, nothing lost on the air: rx_ok a steady 522/s).
- * 80 ms rode it out near and far. The PA board's stalls are therefore 40-80 ms long; where they come
- * from (USB feed, SMPS) is still open, this is the depth that covers them. Costs 80 ms on fb3 only. */
+ * Target 40 with capacity 80 (MAIN_QUEUE_CAP_MS below), not target 80: the PA-board DG's breakups at
+ * 40/40 were not the stall outlasting the target, they were the catch-up burst after the stall
+ * overflowing a queue that sits 3 packets from full on fb3 (2026-11-04: acc=89/93, overflow count
+ * stepping on every fb3 visit, underflow 0). 40 ms of headroom absorbs the burst; 40 ms stays the
+ * latency the listener pays on fb3. Verified clean near and far, fb3 pinned, ISI 1, 535 DG + 5a5 HS. */
 #ifndef FBK3_LATENCY_MS
-#define FBK3_LATENCY_MS 80
+#define FBK3_LATENCY_MS 40
 #endif
 /* Consumer queue capacity. The bottom rung's CDC target is FBK3_LATENCY_MS; if the capacity is the
  * same number the queue sits 3 packets (the CDC extra) from full on that rung, and the burst a DG
  * sends after a stall overflows it: packets dropped, one faint pop each (2026-11-04, ISI 1, PA board:
  * acc=89/93 with the overflow count stepping +50..+90 on every visit to fb3, HS underflow 0).
- * MAIN_QUEUE_CAP_MS adds headroom above the target; default = no headroom, as before. */
+ * MAIN_QUEUE_CAP_MS adds headroom above the target; default twice the target. */
 #ifndef MAIN_QUEUE_CAP_MS
-#define MAIN_QUEUE_CAP_MS FBK3_LATENCY_MS
+#define MAIN_QUEUE_CAP_MS (2 * FBK3_LATENCY_MS)
 #endif
 /* Maximum Latency. */
 #define MAIN_CHANNEL_MAX_LATENCY_MS MAIN_QUEUE_CAP_MS
