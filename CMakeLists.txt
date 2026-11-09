@@ -119,6 +119,16 @@ if (NOT BUILD_TESTS)
         message("TX_PA_STEP = ${TX_PA_STEP}")
     endif()
 
+    # Node-side mirror: everything the HS transmits (audio uplink, ACK, data, data-ACK) by ~2 dB per step
+    # (-3..3), pulse count 1, DG untouched. See swc_cfg_pa_step_node.h.
+    if (DEFINED TX_PA_STEP_NODE)
+        if (DEFINED TX_PA_LEVEL)
+            message(FATAL_ERROR "TX_PA_STEP_NODE and TX_PA_LEVEL are exclusive")
+        endif()
+        add_compile_definitions(TX_PA_STEP_NODE=${TX_PA_STEP_NODE})
+        message("TX_PA_STEP_NODE = ${TX_PA_STEP_NODE}")
+    endif()
+
     # Boot pinned on one main-channel fallback rung (0..3) with automatic fallback off, and nothing
     # else changed -- stock power tables, stock CCA. Flash both sides. The HS->DG back channel only
     # has 0 (16-bit) and 1 (ADPCM), so it takes 1 for mode 3 and 0 otherwise. Used to test what a

@@ -99,5 +99,6 @@
 #define SWC_CCA_AUDIO_FBK_TRY_COUNT 14
 
 #include "swc_cfg_pa_override.h"
+#include "swc_cfg_pa_step_node.h"
 
 #endif /* SWC_CFG_NODE_H_ */
