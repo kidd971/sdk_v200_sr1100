@@ -109,6 +109,16 @@ if (NOT BUILD_TESTS)
         set(FBK_LOCK_MODE ${TX_PA_FB_MODE})
     endif()
 
+    # TX power ladder for the DG audio frames only, ~2 dB per step (-3..3); ACK/data/node tables and
+    # the pulse count stay stock, so one HS image serves every step. See swc_cfg_pa_step.h.
+    if (DEFINED TX_PA_STEP)
+        if (DEFINED TX_PA_LEVEL)
+            message(FATAL_ERROR "TX_PA_STEP and TX_PA_LEVEL are exclusive")
+        endif()
+        add_compile_definitions(TX_PA_STEP=${TX_PA_STEP})
+        message("TX_PA_STEP = ${TX_PA_STEP}")
+    endif()
+
     # Boot pinned on one main-channel fallback rung (0..3) with automatic fallback off, and nothing
     # else changed -- stock power tables, stock CCA. Flash both sides. The HS->DG back channel only
     # has 0 (16-bit) and 1 (ADPCM), so it takes 1 for mode 3 and 0 otherwise. Used to test what a
