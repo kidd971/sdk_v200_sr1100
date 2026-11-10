@@ -1,7 +1,7 @@
 /** @file  swc_cfg_pa_step_node.h
  *  @brief TX power ladder for everything the NODE (headset) transmits, in ~2 dB steps.
  *
- *  Active when the build defines TX_PA_STEP_NODE (-3..3, CMake forwards it). The node-side mirror of
+ *  Active when the build defines TX_PA_STEP_NODE (-4..3, CMake forwards it; -4 = every entry 0/7, the floor). The node-side mirror of
  *  swc_cfg_pa_step.h: all five node TX tables (audio uplink fb=0 and fallback, ACK, data, data-ACK)
  *  move together by the same rule, pulse count stays 1, nothing on the coordinator changes, so a stock
  *  (or TX_PA_STEP) DG image pairs with every step. Same scale assumptions as swc_cfg_pa_step.h:
@@ -19,13 +19,17 @@
 #if defined(TX_PA_PULSE_WIDTH)
 #error "TX_PA_STEP_NODE and TX_PA_LEVEL are exclusive"
 #endif
-#if (TX_PA_STEP_NODE < -3) || (TX_PA_STEP_NODE > 3)
-#error "TX_PA_STEP_NODE must be -3..3"
+#if (TX_PA_STEP_NODE < -4) || (TX_PA_STEP_NODE > 3)
+#error "TX_PA_STEP_NODE must be -4..3"
 #endif
 
 #define PAN_CLAMP(x) ((x) < 0 ? 0 : ((x) > 7 ? 7 : (x)))
 
-#if TX_PA_STEP_NODE > 0
+#if TX_PA_STEP_NODE == -4
+/* Floor: narrowest pulse, most attenuation, on every entry. Not on the measured table. */
+#define PAN_W(w, g) 0
+#define PAN_G(w, g) 7
+#elif TX_PA_STEP_NODE > 0
 #define PAN_W(w, g) PAN_CLAMP((w) + 2 * (TX_PA_STEP_NODE))
 #define PAN_G(w, g) 0
 #else

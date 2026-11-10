@@ -1,7 +1,7 @@
 /** @file  swc_cfg_pa_step.h
  *  @brief TX power ladder for the coordinator's AUDIO frames only, in ~2 dB steps.
  *
- *  Active when the build defines TX_PA_STEP (-3..3, CMake forwards it). Only the DG audio tables
+ *  Active when the build defines TX_PA_STEP (-4..3, CMake forwards it; -4 = every entry 0/7, the floor). Only the DG audio tables
  *  (TX_AUDIO_* for fb=0 and TX_AUDIO_FB_BAND_x for the fallback rungs) are rewritten; ACK, data,
  *  data-ACK and everything on the node keep the stock tables, and the pulse count stays 1, so one
  *  HS image pairs with every step and the HS->DG direction is a constant.
@@ -22,13 +22,17 @@
 #if defined(TX_PA_PULSE_WIDTH)
 #error "TX_PA_STEP and TX_PA_LEVEL are exclusive"
 #endif
-#if (TX_PA_STEP < -3) || (TX_PA_STEP > 3)
-#error "TX_PA_STEP must be -3..3"
+#if (TX_PA_STEP < -4) || (TX_PA_STEP > 3)
+#error "TX_PA_STEP must be -4..3"
 #endif
 
 #define PA_CLAMP(x) ((x) < 0 ? 0 : ((x) > 7 ? 7 : (x)))
 
-#if TX_PA_STEP > 0
+#if TX_PA_STEP == -4
+/* Floor: narrowest pulse, most attenuation, on every entry. Not on the measured table. */
+#define PA_W(w, g) 0
+#define PA_G(w, g) 7
+#elif TX_PA_STEP > 0
 #define PA_W(w, g) PA_CLAMP((w) + 2 * (TX_PA_STEP))
 #define PA_G(w, g) 0
 #else
