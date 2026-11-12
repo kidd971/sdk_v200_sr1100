@@ -914,7 +914,7 @@
                 "base",
                 "quasar-u535"
             ],
-            "description": "Puretone unidirectional, u535 SMPS, customer setting H: BOTH halves are I2S slave + MCLK, standard format, no codec, single radio, ISI 1 -- the same clocking as the u5a5 pair, which is not what the other u535 presets do (their HS is I2S master). Builds both DG and HS: flash the coordinator binary to the DG and the node binary to the HS. Do not mix with unidir-u535-smps-HS-*, whose HS drives the I2S clock.",
+            "description": "Puretone unidirectional, u535 SMPS, customer setting H: BOTH halves are I2S slave, standard format, no codec, single radio, ISI 1 -- the same clocking as the u5a5 pair, which is not what the other u535 presets do (their HS is I2S master). Builds both DG and HS: flash the coordinator binary to the DG and the node binary to the HS. Do not mix with unidir-u535-smps-HS-*, whose HS drives the I2S clock. Setting H: the host is I2S master on its own crystal and drives MCLK, so the HS resamples for drift (HS_CDC_RESAMPLE=1; the PLL2 trim cannot reach that BCLK) and both halves leave MCLK high-impedance (SAI_SLAVE_MCLK_OUT=0).",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
@@ -923,7 +923,9 @@
                 "NO_CODEC": "1",
                 "U535_PWR_LDO": "0",
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_1",
-                "CONSOLE_SILENT": "1"
+                "CONSOLE_SILENT": "1",
+                "HS_CDC_RESAMPLE": "1",
+                "SAI_SLAVE_MCLK_OUT": "0"
             }
         },
         {
@@ -933,7 +935,7 @@
                 "base",
                 "quasar-u535"
             ],
-            "description": "Puretone unidirectional, u535 SMPS, customer setting H, DUAL radio: HS (node) only -- the DG does not support dual radio, so pair it with the DG from unidir-u535-smps-slave-std-SR-set-H. I2S slave + MCLK, standard format, no codec, ISI 1 -- the same clocking as the single-radio setting-H preset, which is not what unidir-u535-smps-HS-dual-radio does (its HS is I2S master). Use the node binary.",
+            "description": "Puretone unidirectional, u535 SMPS, customer setting H, DUAL radio: HS (node) only -- the DG does not support dual radio, so pair it with the DG from unidir-u535-smps-slave-std-SR-set-H. I2S slave, standard format, no codec, ISI 1 -- the same clocking as the single-radio setting-H preset, which is not what unidir-u535-smps-HS-dual-radio does (its HS is I2S master). Use the node binary. Setting H: the host is I2S master on its own crystal and drives MCLK, so the HS resamples for drift (HS_CDC_RESAMPLE=1; the PLL2 trim cannot reach that BCLK) and both halves leave MCLK high-impedance (SAI_SLAVE_MCLK_OUT=0).",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
@@ -943,7 +945,9 @@
                 "NO_CODEC": "1",
                 "U535_PWR_LDO": "0",
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_1",
-                "CONSOLE_SILENT": "1"
+                "CONSOLE_SILENT": "1",
+                "HS_CDC_RESAMPLE": "1",
+                "SAI_SLAVE_MCLK_OUT": "0"
             }
         },
         {
