@@ -65,11 +65,14 @@
  */
 #define RECONNECT_TIMEOUT_MS 8000
 
-/** @brief Opt-in: answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
+/** @brief Answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
  *
- *  0, the default, is the shipping behaviour described at try_boot_reconnect(): a stored peer
- *  that does not answer is waited for indefinitely, and a pairing that times out stays timed
- *  out until a button or AT+LE_UWB_PAIR asks again.
+ *  3000 is the shipping value from v2.4.1_rc8 on (decided 2026-11-17: on for every preset, set
+ *  HERE and not per preset, so that one edit turns it on or off for both roles at once -- set it
+ *  to 0 to get the wait-forever behaviour back). 0 is what rc7 and earlier shipped and what
+ *  try_boot_reconnect() describes: a stored peer that does not answer is waited for
+ *  indefinitely, and a pairing that times out stays timed out until a button or AT+LE_UWB_PAIR
+ *  asks again.
  *
  *  Non-zero changes two things, both ported from the headset line's dongle (commit 7763919 on
  *  exp/v231-sync-pin), where a bench DG with no reachable button had no other way out:
@@ -83,23 +86,25 @@
  *  The flash record is kept throughout; only a successful pairing overwrites it, so the next
  *  boot still tries the stored peer first.
  *
- *  BUILD BOTH ENDS WITH IT, OR NEITHER. The default works because both sides wait with their
- *  cores running, so whichever is switched on second joins the first. A side that has gone off
+ *  BUILD BOTH ENDS WITH IT, OR NEITHER -- which is why it lives in this header pair and not in
+ *  CMakePresets.json, and why an rc8 half must not be paired with an rc7 half. The 0 behaviour
+ *  works because both sides wait with their cores running, so whichever is switched on second
+ *  joins the first. A side that has gone off
  *  to pair is no longer running that schedule: paired with a peer built without the flag, the
  *  late one waits forever for a schedule nobody transmits. With the flag on both, the late one
  *  times out the same way and the two meet in pairing instead -- slower (about
  *  RECONNECT_TIMEOUT_MS + this), and a fresh pairing rather than a reconnect.
  *
  *  It also means the device pairs with ANY unidir peer that is in pairing mode nearby, without
- *  anyone having asked. That is the point on a bench and a hazard anywhere there are two sets,
- *  which is why it is a build flag and not the default.
+ *  anyone having asked. That is the point on a bench and a hazard anywhere there are two sets;
+ *  it was a build flag for that reason until rc8, when the product asked for it anyway.
  *
  *  AT+LE_UWB_DISCONNECT / AT+LE_UWB_SHUTDOWN are honoured: once the host has asked for the link
  *  to be down, (b) stays off until the next reset. Forwarded by the root CMakeLists as
  *  -DBOOT_RECONNECT_REPAIR_MS=<ms>; 3000 is the value the headset line used.
  */
 #ifndef BOOT_RECONNECT_REPAIR_MS
-#define BOOT_RECONNECT_REPAIR_MS 0
+#define BOOT_RECONNECT_REPAIR_MS 3000
 #endif
 
 /** @brief How long without a packet from the node before link_is_up() calls the link down.

@@ -92,13 +92,14 @@
  *         Same value as the coordinator's, on purpose. */
 #define RECONNECT_TIMEOUT_MS 8000
 
-/** @brief Opt-in: answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
+/** @brief Answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
  *
- *  0 (default) keeps the wait-forever behaviour. The full account, including why both ends
- *  must be built the same way, is at the same macro in puretone_unidirectional_coord.c.
+ *  3000 from v2.4.1_rc8 on; 0 is the wait-forever behaviour rc7 shipped. Keep it equal to the
+ *  coordinator's -- both ends or neither -- and change it here, not per preset. The full
+ *  account is at the same macro in puretone_unidirectional_coord.c.
  */
 #ifndef BOOT_RECONNECT_REPAIR_MS
-#define BOOT_RECONNECT_REPAIR_MS 0
+#define BOOT_RECONNECT_REPAIR_MS 3000
 #endif
 
 /** @brief How long without a packet from the coordinator before the link counts as down.

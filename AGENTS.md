@@ -140,13 +140,15 @@ certification binary cannot be used to test pre-provisioning.
 `try_boot_reconnect()` returns three ways, and the third is the interesting one: `BOOT_RECONNECT_OK`
 (stored link re-established), `BOOT_RECONNECT_PAIR` (no usable record → `enter_pairing_mode()`), and
 `BOOT_RECONNECT_IDLE` — a record existed but the peer was not up within `RECONNECT_TIMEOUT_MS`
-(8 s). **IDLE deliberately does not re-pair, on either side**: both leave the wireless core running
-and wait, because a timed-out peer is transmitting a schedule rather than sitting in pairing mode, so
-a device that answered a timeout by pairing could never meet it. Whichever box is switched on second
-joins the first. (`-DBOOT_RECONNECT_REPAIR_MS=<ms>` is the opt-in opposite, for a bench with no
-reachable button: after the timeout plus that grace, and whenever the device sits unpaired, it enters
-pairing by itself. Default off, and both ends must be built the same way — the macro's comment in
-`puretone_unidirectional_coord.c` says why.) The persisted address is 4 bytes in a reserved flash page behind
+(8 s). Up to rc7, IDLE deliberately did not re-pair on either side: both left the wireless core running
+and waited, because a timed-out peer is transmitting a schedule rather than sitting in pairing mode, so
+a device that answered a timeout by pairing could never meet it; whichever box was switched on second
+joined the first. **From v2.4.1_rc8 both roles re-pair instead**: `BOOT_RECONNECT_REPAIR_MS` defaults to
+3000 in `puretone_unidirectional_coord.c` and `_node.c` (set there, not per preset, so one edit flips both
+roles — 0 restores the wait-forever behaviour): after the timeout plus that grace, and whenever the device
+sits unpaired, it enters pairing by itself. Both ends must carry the same value — an rc8 half never meets an
+rc7 half — and it pairs with any unidir peer in pairing mode nearby; the macro's comment says why.
+The persisted address is 4 bytes in a reserved flash page behind
 `app/common/reconnect_store/` (magic `'RCON'` + version + CRC32; a blank page reads 0xFF and
 naturally fails as "no record", and a mass-erase reflash wipes it). Pairing itself is
 `module/spark_pairing/`, with the app code and 10 s timeout in `config/pairing_cfg.h` — note that the
