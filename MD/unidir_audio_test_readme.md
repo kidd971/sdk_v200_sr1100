@@ -1,4 +1,4 @@
-# puretone_unidirectional v2.4.1_rc6 —— 測試說明
+# puretone_unidirectional v2.4.1_rc8 —— 測試說明
 
 指令和事件列在最前面 —— 那是 ODM 整合時最常翻的兩節。
 音訊、fallback、回連在第 4 節之後。
@@ -19,12 +19,12 @@
 |---|---|
 | `AT+PING` | `OK` |
 | `AT+HELP` | `+HELP:` 後接指令清單 |
-| `AT+VER` | `+VER: SPARK SDK SR1100 v2.4.1_rc6` |
-| `AT+FW_VERSION?` | `+FW_VERSION: v2.4.1_rc6` |
-| `AT+MODULE_INFO?` | `+MODULE_INFO: HW=<n>,FW=v2.4.1_rc6,Chip=<n>,SN=<16 hex>,Addr=0x<xx>` |
+| `AT+VER` | `+VER: SPARK SDK SR1100 v2.4.1_rc8` |
+| `AT+FW_VERSION?` | `+FW_VERSION: v2.4.1_rc8` |
+| `AT+MODULE_INFO?` | `+MODULE_INFO: HW=<n>,FW=v2.4.1_rc8,Chip=<n>,SN=<16 hex>,Addr=0x<xx>` |
 | `AT+MODULE_RESET` | `OK`，然後 MCU reset |
 | `AT+LE_UWB_CONN_STATUS?` | `+LE_UWB_CONN_STATUS: <n> (<NAME>)`，`0=STANDBY 1=PAIRING 2=CONNECTED 3=CONNECTING` |
-| `AT+LE_UWB_GET_ROLE?` | `+LE_UWB_GET_ROLE: <n> (<NAME>)`，`0=COORDINATOR 1=NODE` |
+| `AT+LE_UWB_GET_ROLE?` | `+LE_UWB_GET_ROLE: <n> (<NAME>)`，`0=NODE/HS 1=COORDINATOR/DG`（與 `AT+LE_UWB_CONN_STATUS?` 同格式；注意極性與配對模組內部的角色編號相反，以韌體 `AT+HELP` 為準） |
 | `AT+LE_UWB_PAIR` | `OK`，立刻進配對 |
 | `AT+LE_UWB_CONNECT` | `OK`，重建已儲存的鏈路（實作是 MCU reset）|
 | `AT+LE_UWB_DISCONNECT` | `OK`，拆鏈路、**保留**配對紀錄 |
@@ -55,7 +55,7 @@ v2.4.1_rc3 起才是 dB；更早的版本回的是 transceiver 原始碼值（�
 ### 開機
 
 ```
-+EVENT: BUILD: v2.4.1_rc6 role=<COORDINATOR|NODE> <date> <time>
++EVENT: BUILD: v2.4.1_rc8 role=<COORDINATOR|NODE> <date> <time>
 +EVENT: LE_UWB_READY
 ```
 
@@ -190,17 +190,17 @@ u5a5 的 ST-Link VCP 是另一個 UART，**上面什麼都沒有** —— 那是
 所以**交錯只會發生在整行之間**：
 
 ```
-[DG] v241_rc6 12340 fb=1 48kHz 24-bit  tx=600/s idle=0/s ...
+[DG] v241_rc8 12340 fb=1 48kHz 24-bit  tx=600/s idle=0/s ...
 +EVENT: LE_UWB_CONNECTED
-[DG] v241_rc6 13340 fb=1 ...
+[DG] v241_rc8 13340 fb=1 ...
 ```
 
-不該出現 `[DG] v241_rc6 1234 fb=+EVENT: LE_` 這種字元中間被切斷的情況。**看到就回報。**
+不該出現 `[DG] v241_rc8 1234 fb=+EVENT: LE_` 這種字元中間被切斷的情況。**看到就回報。**
 
 開機第一行（送到 console；SMPS 上就是 AT 那一條，u5a5 上是 USB CDC）：
 
 ```
-[BOOT] puretone_unidirectional coordinator u535 r1 v2.4.1_rc6 <date> <time>
+[BOOT] puretone_unidirectional coordinator u535 r1 v2.4.1_rc8 <date> <time>
 ```
 
 **這行是接電之後幾毫秒就送出的**，terminal 開得晚就會錯過。想看它就先開 terminal 再上電。
@@ -259,8 +259,8 @@ HS 什麼時候開機都能同步上 —— 所以「HS 還沒開」不該讓 DG
 ## 6. 一行 log 怎麼讀
 
 ```
-[HS] v241_rc6 55493 fb=4 24kHz ADPCM   rx=600/s rej=0/s miss=3106/s fill=16% lm=170
-[DG] v241_rc6 55493 fb=4 24kHz ADPCM   tx=600/s idle=1187/s cca_fail=0/s tx_drop=0/s
+[HS] v241_rc8 55493 fb=4 24kHz ADPCM   rx=600/s rej=0/s miss=3106/s fill=16% lm=170
+[DG] v241_rc8 55493 fb=4 24kHz ADPCM   tx=600/s idle=1187/s cca_fail=0/s tx_drop=0/s
 ```
 
 `55493` 是開機毫秒數。`fb=` 是目前階數：
@@ -318,6 +318,12 @@ HS 什麼時候開機都能同步上 —— 所以「HS 還沒開」不該讓 DG
 | **96 kHz** | **關閉**。這條線上 96 kHz 會斷音，原因未明。不要嘗試打開 |
 | **媒體鍵沒有執行確認** | `AT+PLAY` / `STOP` / `NEXT_TRACK` / `PRE_TRACK` 回 `OK` **只代表「已排入下一個封包」**，不代表對面收到或執行了。它們是 edge 觸發、無序號、無重送，所以沒有東西可以確認。PRD 已明確說明模組不提供這層確認。**要可靠的東西請走 `AT+VENDOR_CMD` 的 ACK 模式** |
 | **解除配對** | 沒有 AT 指令會擦掉紀錄。見 §5 |
+| **set-H 的 u535 隨機突發雜音** | H 客戶 set-H（HS 端 1595 當 I2S master）回報播放中隨機出現持續雜音，暫停後恢復。調查中：我們的無線掉包、緩衝、CDC、SAI 時序、MCLK 打架、溫度都已排除，線上 I2S 錄到的是乾淨音訊，證據指向 1595 接收端。rc8 的 set-H 改用重取樣 CDC 並不輸出 MCLK（見下），雜音問題本身未結案 |
+| **臨界距離走回時 UWB 斷開重連** | 走到剛好會掉階的距離再走回來，HS 可能送出 `LE_UWB_DISCONNECTED` 再 `CONNECTED`，音訊其實沒斷。已定位到無線核心停止排程 DG 的 data 連線，在 SPARK 的 prebuilt 內，已交 HQ。host 照「快切慢回」規則處理即可 |
+| **連續運轉約 2 小時後 radio 停住** | 少數情況下放著跑約 110 分鐘後無線核心卡住、自動復原無效，需重開機。已記錄，未修 |
+| **set-H 的重取樣 CDC**（rc8 起） | set-H 的 HS 是 I2S slave，時脈來自 host 自己的晶振，PLL 微調碰不到，所以 rc8 起改用重取樣補漂移（`HS_CDC_RESAMPLE=1`），並讓兩端的 MCLK 腳位保持高阻（`SAI_SLAVE_MCLK_OUT=0`）。兩個已知現象，不影響聲音：補/丟樣本的計數交替較頻繁；首次播放佇列會先塞到接近滿再回落。只有 set-H 的映像有這兩項，u5a5 與其他 u535 不變 |
+| **set-H 映像沒有 console** | set-H 的兩個 preset 帶 `CONSOLE_SILENT=1`：沒有 `[BOOT]` 橫幅、沒有 `[DG]`/`[HS]` 統計行、沒有錯誤追蹤，因為 u535 的 console 與 AT 共用同一個 UART，統計行會干擾 host。辨識映像用 `AT+VER` / `AT+FW_VERSION?` 與 `+EVENT: BUILD`。u5a5 與其他 u535 映像不受影響 |
+| **開機回連逾時 8 s**（rc8 起） | rc7 是 10 s。逾時後行為不變：不重新配對，等對方上線 |
 | **u5a5 的 console** | **預設走 USB CDC**（`36847a5` 起），插著供電的 USB 就看得到。更早的 binary 是跟 AT 共用 USART2 expansion 排針。`-DCONSOLE_ON_CDC=0` 可編回去。見 [console_at_uart_routing.md](console_at_uart_routing.md) |
 
 各板子還有什麼驗過、什麼沒驗過，看 `MANIFEST.txt`。
