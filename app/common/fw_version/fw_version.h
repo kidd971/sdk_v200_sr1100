@@ -41,7 +41,7 @@ extern "C" {
  *  CMakeLists.txt adds them; quoting it there lands two sets of quotes on the compiler line.
  */
 #ifndef FW_VERSION_RELEASE
-#define FW_VERSION_RELEASE  "_rc7"
+#define FW_VERSION_RELEASE  "_rc8"
 #endif
 
 /** @brief What every version print and version query answers: "v2.4.1_rc6".
