@@ -767,11 +767,12 @@
         },
         {
             "name": "unidir-u5a5-rjf-single-radio-isi2",
+            "hidden": true,
             "inherits": [
                 "base",
                 "quasar"
             ],
-            "description": "Puretone unidirectional, u5a5, single radio: I2S slave, right-justified, MAX98091 codec. Builds both DG (coordinator) and HS (node). ISI mitigation 2 -- both halves, and it links only with another ISI-2 half: not with a u535 or any dual-radio HS, which run ISI 1.",
+            "description": "Hidden since v2.4.1: ISI 2 is not in this release (single radio ships ISI 1, like every u535 half); kept as the comparison arm for the near-field work -- delete the hidden line to build it. Puretone unidirectional, u5a5, single radio: I2S slave, right-justified, MAX98091 codec. Builds both DG (coordinator) and HS (node). ISI mitigation 2 -- both halves, and it links only with another ISI-2 half: not with a u535 or any dual-radio HS, which run ISI 1.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
@@ -826,11 +827,12 @@
         },
         {
             "name": "unidir-u5a5-rjf-DG-sine-isi2",
+            "hidden": true,
             "inherits": [
                 "base",
                 "quasar"
             ],
-            "description": "SINE test, u5a5, DG (coordinator): 1 kHz tone injected into the I2S producer buffer, sent over the air on a pinned ladder rung. Use the coordinator binary and pair it with a normal HS -- the node binary from this preset is an ordinary one.",
+            "description": "Hidden since v2.4.1: ISI 2 is not in this release (single radio ships ISI 1, like every u535 half); kept as the comparison arm for the near-field work -- delete the hidden line to build it. SINE test, u5a5, DG (coordinator): 1 kHz tone injected into the I2S producer buffer, sent over the air on a pinned ladder rung. Use the coordinator binary and pair it with a normal HS -- the node binary from this preset is an ordinary one.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",

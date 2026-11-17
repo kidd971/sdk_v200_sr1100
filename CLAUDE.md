@@ -33,7 +33,7 @@ Everything runs through **pixi** (vendored at `.pixi/bin/pixi.exe`), which suppl
 
 ```bash
 # Build one preset (configure + build). PRESET is the configure-preset name.
-PRESET=unidir-u5a5-rjf-single-radio-isi2 ./.pixi/bin/pixi.exe run _build_preset
+PRESET=unidir-u5a5-rjf-single-radio-isi1 ./.pixi/bin/pixi.exe run _build_preset
 
 # Build every visible preset (skips hidden ones, and any named datacom/unit-tests)
 ./.pixi/bin/pixi.exe run build-all
@@ -45,7 +45,7 @@ PRESET=unidir-u5a5-rjf-single-radio-isi2 ./.pixi/bin/pixi.exe run _build_preset
 - Build tree: `build/<presetName>/`, and each app's artifacts land under
   `build/<preset>/app/example/<app>/`. A `.bin` is produced next to each `.elf` by a POST_BUILD
   `objcopy`.
-- 84 configure presets, 14 of them visible, listed u5a5 first, then u535 SMPS (standard, then set-H), then u535
+- 84 configure presets, 12 of them visible, listed u5a5 first, then u535 SMPS (standard, then set-H), then u535
   LDO; the rest are hidden bases, the withdrawn headset line, or the two `bsp-validator-u535-*` presets
   (hidden to keep the picker short — unhide one, or build it with `cmake -B` and its cache variables, to use it).
 - Add a one-off flag by appending it to the configure step, e.g.
@@ -68,7 +68,7 @@ neither directory ships here and no preset sets `BUILD_TESTS`. Verification is o
   as the oracle. Run it twice (UWB idle, then connected + audio) and compare; the delta is the
   pass/fail metric for the RX path. Its header records the TX/RX pin swap between boards.
 - `unidir-u5a5-rjf-DG-sine-isi2` injects a 1 kHz tone so a signal path can be judged without a source. It
-  is the only `*-sine` preset left visible; the u5a5 HS and both u535 sine presets are hidden, not
+  is hidden since v2.4.1 along with the other ISI 2 preset (single radio ships ISI 1); every sine preset is hidden, not
   deleted — unhide the one you need (or add `-DSINE_INJECT_DG=1` / `-DSINE_INJECT_HS=1` to a normal
   preset's configure line) rather than assuming the tone injection was removed.
 
@@ -78,7 +78,7 @@ A `puretone_unidirectional` preset normally builds **two** executables,
 `puretone_unidirectional_coordinator.elf` (DG) and `puretone_unidirectional_node.elf` (HS). A
 preset's description says which of the two it is *for*; the other one it produces is a by-product.
 
-- On **u5a5** one preset serves both roles (`unidir-u5a5-rjf-single-radio-isi2` → flash the coordinator
+- On **u5a5** one preset serves both roles (`unidir-u5a5-rjf-single-radio-isi1` → flash the coordinator
   binary to the DG and the node binary to the HS).
 - On **u535** the roles need different `I2S_MASTER_MODE` (DG = I2S slave, HS = I2S master), so DG
   and HS have **separate presets** (`unidir-u535-ldo-DG` vs `unidir-u535-ldo-HS-single-radio`).
