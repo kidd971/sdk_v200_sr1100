@@ -24,8 +24,16 @@ A customer package that spans boards takes several presets and a name for the fo
       unidir-u5a5-rjf-single-radio-isi1 unidir-u535-smps-slave-std-SR-set-H
 
 Output lands in bin/Puretone_gen2_<version>/ (bin/ is gitignored), the folder name every earlier package
-used, with one sub-folder per board and radio count (u5a5, u535_smps/single_radio, u535_smps/dual_radio, ...); --name is only the title in MANIFEST.md. Every binary carries its preset name, so two presets
-that both produce a coordinator.bin do not overwrite each other.
+used, with one flat sub-folder per board (u5a5, u535_smps, u535_ldo); --name is only the title in MANIFEST.md.
+
+Images are named for whoever is picking one off a disk, not for the build: <family>-DG.bin,
+<family>-SR_HS.bin, <family>-DR_HS.bin, where <family> is the preset name with its role and radio-count
+tokens (DG, HS, SR, DR, single-radio, dual-radio) removed -- so unidir-u535-ldo-DG, -HS-single-radio and
+-HS-dual-radio land as unidir-u535-ldo-DG.bin, unidir-u535-ldo-SR_HS.bin and unidir-u535-ldo-DR_HS.bin.
+A preset whose name carries a DG token ships only its coordinator and an HS token only its node: the
+other image such a preset also builds is the OTHER role's I2S clocking (a u535 DG preset's node is an
+I2S-slave HS), and under the old <preset>_<role> naming it sat in the package looking like a real HS.
+Two presets that map to the same image name is an error, not an overwrite.
 """
 
 import argparse
@@ -117,10 +125,42 @@ def board_dir(cache):
     mcu = cache.get("MCU_VARIANT", "u5a5").lower()
     if mcu == "u535":
         mcu += "_ldo" if cache.get("U535_PWR_LDO", "1") == "1" else "_smps"
-    # u535 always gets a radio level, so single and dual never share a folder; u5a5 single stays flat.
-    if cache.get("MULTI_TRANSCEIVER") == "DUAL_TRANSCEIVER":
-        return f"{mcu}/dual_radio"
-    return f"{mcu}/single_radio" if mcu.startswith("u535") else mcu
+    return mcu
+
+
+ROLE_TOKENS = {"DG", "HS", "SR", "DR", "single-radio", "dual-radio"}
+
+
+def image_family(preset):
+    """Preset name minus its role and radio-count tokens: what all images of one board setting share."""
+    tokens, out, i = preset.split("-"), [], 0
+    while i < len(tokens):
+        pair = "-".join(tokens[i:i + 2])
+        if pair in ROLE_TOKENS:
+            i += 2
+            continue
+        if tokens[i] not in ROLE_TOKENS:
+            out.append(tokens[i])
+        i += 1
+    return "-".join(out)
+
+
+def preset_roles(preset):
+    """Which of a preset's images ship: a DG token means coordinator only, an HS token node only, else both."""
+    tokens = set(preset.split("-"))
+    if "DG" in tokens:
+        return ("coordinator",)
+    if "HS" in tokens:
+        return ("node",)
+    return ("coordinator", "node")
+
+
+def image_name(preset, target, cache):
+    if target == "coordinator":
+        tag = "DG"
+    else:
+        tag = "DR_HS" if cache.get("MULTI_TRANSCEIVER") == "DUAL_TRANSCEIVER" else "SR_HS"
+    return f"{image_family(preset)}-{tag}.bin"
 
 
 def build_one(preset, release, full, compact, out_dir, keep_build):
@@ -142,8 +182,14 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
         sys.exit(f"{preset}: cache FW_VERSION_RELEASE={cache.get('FW_VERSION_RELEASE')!r}, wanted {release!r}")
 
     rows = []
+    wanted = preset_roles(preset)
     for target, tag in ROLES:
         src = REPO / build_dir / APP_DIR / f"puretone_unidirectional_{target}.bin"
+        if target not in wanted:
+            # Built, but it is the other role's I2S clocking (a u535 DG preset's node is an I2S-slave HS).
+            # Leaving it in the package is how a silent link gets flashed. Say so, don't ship it.
+            print(f"note: {preset}: {src.name} is a by-product of a {wanted[0]}-only preset, not shipped")
+            continue
         if not src.exists():
             # The DG is single-radio only; a dual-radio preset has no coordinator. Say so, don't hide it.
             print(f"note: {preset}: {src.name} not produced by this preset, skipped")
@@ -154,7 +200,10 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
             sys.exit(f"{preset}: {src.name} carries version {sorted(found) or 'absent'}, wanted {full}")
         sub = board_dir(cache)
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
-        dst = out_dir / sub / f"{preset}_{tag}.bin"
+        dst = out_dir / sub / image_name(preset, target, cache)
+        if dst.exists():
+            sys.exit(f"{preset}: {sub}/{dst.name} already exists in this package (another preset maps to the "
+                     f"same image name, or the folder is stale -- delete bin/{out_dir.name} and rerun)")
         shutil.copyfile(src, dst)
         rows.append((preset, f"{sub}/{dst.name}", hashlib.md5(data).hexdigest()[:12], len(data)))
         print(f"ok  {sub}/{dst.name}  {full}  md5 {rows[-1][2]}")
