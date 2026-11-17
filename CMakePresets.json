@@ -733,7 +733,6 @@
             "description": "Puretone unidirectional example for SR11xx with Quasar",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100"
             }
         },
@@ -747,7 +746,6 @@
             "description": "Puretone unidirectional example for SR11xx with Quasar USB AUDIO",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "USB_AUDIO_ENABLED": "ON"
             }
@@ -761,7 +759,6 @@
             "description": "Puretone unidirectional, u5a5, single radio: I2S slave, I2S standard format, MAX98091 codec. Builds both DG (coordinator) and HS (node). ISI mitigation 1, so it links with a u535 half and with the -rjf-isi1 u5a5 half; not with an -isi2 half. The format is local to each board's I2S port, so it does not have to match the other end's.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "2",
@@ -777,7 +774,6 @@
             "description": "Puretone unidirectional, u5a5, single radio: I2S slave, right-justified, MAX98091 codec. Builds both DG (coordinator) and HS (node). ISI mitigation 2 -- both halves, and it links only with another ISI-2 half: not with a u535 or any dual-radio HS, which run ISI 1.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "0",
@@ -793,7 +789,6 @@
             "description": "Puretone unidirectional, u5a5, single radio: I2S slave, right-justified, MAX98091 codec. Builds both DG (coordinator) and HS (node). ISI mitigation 1 -- what every u5a5 image before v2.4.1_rc5 ran, so it links with those, with a u535 half and with a dual-radio HS; not with an -isi2 half.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "0",
@@ -809,7 +804,6 @@
             "description": "Puretone unidirectional, u5a5 HS (node), dual radio: I2S slave, right-justified, MAX98091 codec. HS only -- the DG does not support dual radio, so flash its half from unidir-u5a5-rjf-DG-dual-radio. NOT from unidir-u5a5-rjf-single-radio-isi2: that one runs ISI 2, this runs ISI 1, and a mismatched pair does not link.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
                 "I2S_MASTER_MODE": "0",
@@ -825,7 +819,6 @@
             "description": "Puretone unidirectional, u5a5 DG (coordinator) for a DUAL-radio HS: single-radio hardware at ISI 1, to match unidir-u5a5-rjf-HS-dual-radio. Use the coordinator binary; the node binary is an ordinary single-radio HS at ISI 1.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "0"
@@ -840,7 +833,6 @@
             "description": "SINE test, u5a5, DG (coordinator): 1 kHz tone injected into the I2S producer buffer, sent over the air on a pinned ladder rung. Use the coordinator binary and pair it with a normal HS -- the node binary from this preset is an ordinary one.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "SINE_INJECT_DG": "1",
@@ -858,7 +850,6 @@
             "description": "Puretone unidirectional, u535 SMPS, DG (coordinator): I2S slave, standard format, no codec. The DG is single radio only -- there is no dual-radio DG. Use the coordinator binary.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "2",
@@ -876,7 +867,6 @@
             "description": "Puretone unidirectional, u535 SMPS, HS (node), single radio: I2S master, standard format, no codec. Use the node binary.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "1",
                 "I2S_FMT_DEFAULT": "2",
@@ -894,7 +884,6 @@
             "description": "Puretone unidirectional, u535 SMPS, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
                 "I2S_MASTER_MODE": "1",
@@ -913,7 +902,6 @@
             "description": "Puretone unidirectional, u535 SMPS, customer setting H: BOTH halves are I2S slave, standard format, no codec, single radio, ISI 1 -- the same clocking as the u5a5 pair, which is not what the other u535 presets do (their HS is I2S master). Builds both DG and HS: flash the coordinator binary to the DG and the node binary to the HS. Do not mix with unidir-u535-smps-HS-*, whose HS drives the I2S clock. Setting H: the host is I2S master on its own crystal and drives MCLK, so the HS resamples for drift (HS_CDC_RESAMPLE=1; the PLL2 trim cannot reach that BCLK) and both halves leave MCLK high-impedance (SAI_SLAVE_MCLK_OUT=0).",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "2",
@@ -935,7 +923,6 @@
             "description": "Puretone unidirectional, u535 SMPS, customer setting H, DUAL radio: HS (node) only -- the DG does not support dual radio, so pair it with the DG from unidir-u535-smps-slave-std-SR-set-H. I2S slave, standard format, no codec, ISI 1 -- the same clocking as the single-radio setting-H preset, which is not what unidir-u535-smps-HS-dual-radio does (its HS is I2S master). Use the node binary. Setting H: the host is I2S master on its own crystal and drives MCLK, so the HS resamples for drift (HS_CDC_RESAMPLE=1; the PLL2 trim cannot reach that BCLK) and both halves leave MCLK high-impedance (SAI_SLAVE_MCLK_OUT=0).",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
                 "I2S_MASTER_MODE": "0",
@@ -957,7 +944,6 @@
             "description": "Puretone unidirectional, u535 LDO, DG (coordinator): I2S slave, standard format, no codec. The DG is single radio only -- there is no dual-radio DG. Use the coordinator binary.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "I2S_FMT_DEFAULT": "2",
@@ -974,7 +960,6 @@
             "description": "Puretone unidirectional, u535 LDO, HS (node), single radio: I2S master, standard format, no codec. Use the node binary.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "1",
                 "I2S_FMT_DEFAULT": "2",
@@ -991,7 +976,6 @@
             "description": "Puretone unidirectional, u535 LDO, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
                 "I2S_MASTER_MODE": "1",
@@ -1036,7 +1020,6 @@
             "description": "SINE test, u5a5, HS (node): free-running 1 kHz tone straight out I2S, no radio link and no pipeline. Use the node binary; the coordinator binary from this preset is an ordinary one.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "SINE_INJECT_HS": "1",
@@ -1055,7 +1038,6 @@
             "description": "SINE test, u535 LDO, DG (coordinator): 1 kHz tone injected into the I2S producer buffer, sent over the air on a pinned ladder rung. Pair with a normal HS. Use the coordinator binary.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
                 "SINE_INJECT_DG": "1",
@@ -1074,7 +1056,6 @@
             "description": "SINE test, u535 LDO, HS (node): free-running 1 kHz tone straight out I2S, no radio link and no pipeline. Use the node binary.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
-                "BOOT_RECONNECT_REPAIR_MS": "3000",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "1",
                 "SINE_INJECT_HS": "1",
