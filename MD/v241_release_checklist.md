@@ -18,7 +18,9 @@
 | u5a5 端 I2S 格式 | **rjf**（`unidir-u5a5-rjf-single-radio-isi1`） | 2026-11-12 |
 | u5a5 std | 也進包（`unidir-u5a5-std-single-radio-isi1`，`0ad0998`，rc7 tag 之後加的；已隨 `rc7_off_dbg_msg` 包交給 H，見 [v241_release_history.md](v241_release_history.md)） | 2026-11-12 |
 | u535 | SMPS set-H，SR（DG+HS）與 DR（HS） | 2026-10-13 |
-| u535 LDO、其他 u535 preset | 不在這次範圍，不驗 | 2026-11-12 |
+| u535 LDO、Oneodio 的 SMPS 三個 | **只建不驗**（preset 可見、進 build-all；MANIFEST 寫 builds, not run on hardware since rc5）。Oneodio 要新版時再驗 | 2026-11-13 |
+| ISI | 單 radio 也維持 **ISI 1**（決定 A）。ISI 2 配方（24k 底階 + ISI 2 + 40 ms）近端不斷音但常駐階 4，與 rc4 的品質事件對策（階 4 = CRITICAL → H 的 host 切藍牙）衝突；兩個 ISI 2 preset 藏起來當對照臂 | 2026-11-13 |
+| 回連逾時 8 s | `a8f1180` 留在 rel，進 official；`BOOT_RECONNECT_REPAIR_MS` 旋鈕預設關，`da1bc4d` 的 TEMPORARY=3000 已 revert | 2026-11-17 |
 | set-H 的 CDC 與 MCLK | 從 `fix/hs-slave-cdc` **只 cherry-pick 兩個 commit**：軟體 CDC（`e2735f9` → `6a800cc`）與 MCLK 旋鈕（`3269047` → `efeffc7`）。兩個 set-H preset 明寫 `HS_CDC_RESAMPLE=1`、`SAI_SLAVE_MCLK_OUT=0`，其他 preset 不帶、行為不變 | 2026-11-12 |
 | 版本字串 | 先 `v2.4.1_rc8` 驗完，最後改 `v2.4.1_official` 重編出正式包，見 §1 | 2026-11-12 |
 
