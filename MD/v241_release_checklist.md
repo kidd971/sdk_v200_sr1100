@@ -63,8 +63,10 @@
 
 * 每個 preset 自己一個新 build 目錄，每個映像讀回 `+FW_VERSION:` 比對，MANIFEST 記 commit。
 * set-H 兩個 preset 已帶 `CONSOLE_SILENT=1`，不要再加 `-D`；腳本也不接受額外 `-D`，這是刻意的。
-* 輸出 `bin/Puretone_gen2_v2.4.1_rc8/`，子目錄 `u5a5/`、`u535_smps/single_radio/`、`u535_smps/dual_radio/`。
-  u5a5 子目錄會有 rjf 與 std 各一對，檔名帶 preset 名，不會互蓋。
+* 輸出 `bin/Puretone_gen2_v2.4.1_rc8/`，每塊板一個平的子目錄 `u5a5/`、`u535_smps/`、`u535_ldo/`。
+  檔名是 `<family>-DG.bin` / `-SR_HS.bin` / `-DR_HS.bin`（`807a0eb` 起），family 是 preset 名去掉角色與 radio 數：
+  `unidir-u535-ldo-DG.bin`、`unidir-u535-ldo-DR_HS.bin`、`unidir-u5a5-rjf-isi1-SR_HS.bin`。
+  名字帶 `DG` 的 preset 只出 DG、帶 `HS` 的只出 HS；u535 DG preset 順便編出的 node 是 I2S-slave HS，**不進包**。
 * 包好後再 `grep` 一次每個 `.bin` 的 `+FW_VERSION: `，不要信腳本一次。
 
 ## 4. 測試矩陣
@@ -138,10 +140,11 @@ python tools/at_rx_stress.py --port COMx                           # 連線 + �
 
 | 日期 | 組合 | 映像 | 項目 | 結果 |
 |---|---|---|---|---|
-| 2026-11-xx | u5a5 rjf DG + HS | ..._rjf_..._DG/HS.bin | §5.1–5.5 全部 | 過 / 第 x 項備註 |
-| 2026-11-xx | u5a5 std DG + HS | ..._std_..._DG/HS.bin | §5.1、5.2、5.3 一次 | |
-| 2026-11-xx | u535 SMPS SR DG + HS | ..._SR-set-H_DG/HS.bin | §5.1、5.2、5.4 | 音訊未驗（無 I2S master） |
-| 2026-11-xx | u535 SMPS SR DG + DR HS | ..._DR-set-H_HS.bin | §5.1、5.2、5.4 | 同上 |
+| 2026-11-xx | u5a5 rjf DG + HS | unidir-u5a5-rjf-isi1-DG/-SR_HS.bin | §5.1–5.5 全部 | 過 / 第 x 項備註 |
+| 2026-11-xx | u5a5 std DG + HS | unidir-u5a5-std-isi1-DG/-SR_HS.bin | §5.1、5.2、5.3 一次 | |
+| 2026-11-xx | u535 SMPS SR DG + HS | unidir-u535-smps-slave-std-set-H-DG/-SR_HS.bin | §5.1、5.2、5.4 | 音訊未驗（無 I2S master） |
+| 2026-11-xx | u535 SMPS SR DG + DR HS | unidir-u535-smps-slave-std-set-H-DR_HS.bin |
+| 2026-11-xx | u535 LDO DG + DR HS | unidir-u535-ldo-DG/-DR_HS.bin | §5.1、5.2、5.4 | 只建不驗的例外：這次包進來了，驗到哪寫到哪 | §5.1、5.2、5.4 | 同上 |
 
 未驗：set-H 音訊路徑（客戶端 1595 當 master，台架沒有）；u535 LDO（不在範圍）；近端遮擋在 u535（無設施）。
 ```
