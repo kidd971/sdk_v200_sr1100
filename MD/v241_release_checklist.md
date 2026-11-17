@@ -145,7 +145,7 @@ python tools/at_rx_stress.py --port COMx                           # 連線 + �
 | 2026-11-xx | u5a5 std DG + HS | unidir-u5a5-std-isi1-DG/-SR_HS.bin | §5.1、5.2、5.3 一次 | |
 | 2026-11-xx | u535 SMPS SR DG + HS | unidir-u535-smps-slave-std-set-H-DG/-SR_HS.bin | §5.1、5.2、5.4 | 音訊未驗（無 I2S master） |
 | 2026-11-xx | u535 SMPS SR DG + DR HS | unidir-u535-smps-slave-std-set-H-DR_HS.bin |
-| 2026-11-xx | u535 LDO DG + DR HS | unidir-u535-ldo-DG/-DR_HS.bin | §5.1、5.2、5.4 | 只建不驗的例外：這次包進來了，驗到哪寫到哪 | §5.1、5.2、5.4 | 同上 |
+| 2026-11-17 | u535 LDO DG + DR HS | unidir-u535-ldo-DG/-DR_HS.bin | §5.1、5.2、5.4 | DG 輸出正常；**LDO HS 板雜音很大，判定板子問題，先記錄不 debug**（2026-11-17 決定）。回頭查時先用第一版 rc8（`807a0eb`）對照，再換板 | §5.1、5.2、5.4 | 同上 |
 
 未驗：set-H 音訊路徑（客戶端 1595 當 master，台架沒有）；u535 LDO（不在範圍）；近端遮擋在 u535（無設施）。
 ```
