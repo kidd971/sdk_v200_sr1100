@@ -74,6 +74,81 @@
             "presentation": {
                 "group": "1 PyOCD"
             }
+        },
+        {
+            "cwd": "${workspaceRoot}/build",
+            "executable": "${command:cmake.selectLaunchTarget}",
+            "name": "PyOCD STLINK STM32U535 1",
+            "device": "STM32U535VETxQ",
+            "request": "launch",
+            "type": "cortex-debug",
+            "runToEntryPoint": "main",
+            "showDevDebugOutput": "parsed",
+            "servertype": "pyocd",
+            "svdFile": "${workspaceRoot}/.vscode/STM32U5xx.svd",
+            "serverArgs": [
+                "-t",
+                "stm32u535vetxq",
+                "-u",
+                "${input:stLinkNo1SerialNumber}",
+                "-O",
+                "rtos.enable=false",
+                "--project",
+                "${workspaceFolder}"
+            ],
+            "presentation": {
+                "group": "2 PyOCD u535"
+            }
+        },
+        {
+            "cwd": "${workspaceRoot}/build",
+            "executable": "${command:cmake.selectLaunchTarget}",
+            "name": "PyOCD STLINK STM32U535 2",
+            "device": "STM32U535VETxQ",
+            "request": "launch",
+            "type": "cortex-debug",
+            "runToEntryPoint": "main",
+            "showDevDebugOutput": "parsed",
+            "servertype": "pyocd",
+            "svdFile": "${workspaceRoot}/.vscode/STM32U5xx.svd",
+            "serverArgs": [
+                "-t",
+                "stm32u535vetxq",
+                "-u",
+                "${input:stLinkNo2SerialNumber}",
+                "-O",
+                "rtos.enable=false",
+                "--project",
+                "${workspaceFolder}"
+            ],
+            "presentation": {
+                "group": "2 PyOCD u535"
+            }
+        },
+        {
+            "cwd": "${workspaceRoot}/build",
+            "executable": "${command:cmake.selectLaunchTarget}",
+            "name": "PyOCD STLINK STM32U535 3",
+            "device": "STM32U535VETxQ",
+            "request": "launch",
+            "type": "cortex-debug",
+            "runToEntryPoint": "main",
+            "showDevDebugOutput": "parsed",
+            "servertype": "pyocd",
+            "svdFile": "${workspaceRoot}/.vscode/STM32U5xx.svd",
+            "serverArgs": [
+                "-t",
+                "stm32u535vetxq",
+                "-u",
+                "${input:stLinkNo3SerialNumber}",
+                "-O",
+                "rtos.enable=false",
+                "--project",
+                "${workspaceFolder}"
+            ],
+            "presentation": {
+                "group": "2 PyOCD u535"
+            }
         }
     ],
     "inputs": [
