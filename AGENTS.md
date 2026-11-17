@@ -138,7 +138,7 @@ certification binary cannot be used to test pre-provisioning.
 `try_boot_reconnect()` returns three ways, and the third is the interesting one: `BOOT_RECONNECT_OK`
 (stored link re-established), `BOOT_RECONNECT_PAIR` (no usable record → `enter_pairing_mode()`), and
 `BOOT_RECONNECT_IDLE` — a record existed but the peer was not up within `RECONNECT_TIMEOUT_MS`
-(10 s). **IDLE deliberately does not re-pair, on either side**: both leave the wireless core running
+(8 s). **IDLE deliberately does not re-pair, on either side**: both leave the wireless core running
 and wait, because a timed-out peer is transmitting a schedule rather than sitting in pairing mode, so
 a device that answered a timeout by pairing could never meet it. Whichever box is switched on second
 joins the first. (`-DBOOT_RECONNECT_REPAIR_MS=<ms>` is the opt-in opposite, for a bench with no

@@ -59,10 +59,11 @@
 /** @brief How long to wait for the stored peer to answer before giving up on a silent
  *         reconnect, in ms.
  *
- *  Ten seconds. Long enough for a node that is powering up at the same moment, short enough
+ *  Eight seconds; ten until the bench asked for less. Long enough for a node that is powering
+ *  up at the same moment (keep it equal on both roles, or one gives up first), short enough
  *  that a user who is actually waiting to pair does not conclude the device is dead.
  */
-#define RECONNECT_TIMEOUT_MS 10000
+#define RECONNECT_TIMEOUT_MS 8000
 
 /** @brief Opt-in: answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
  *

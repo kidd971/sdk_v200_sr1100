@@ -88,8 +88,9 @@
 /* The data connection supports up to 16 bytes. */
 /* MAX_DATA_PAYLOAD_SIZE comes from puretone_link_data.h, next to the struct it has to hold. */
 
-/** @brief How long to wait for the stored peer before giving up on a silent reconnect, ms. */
-#define RECONNECT_TIMEOUT_MS 10000
+/** @brief How long to wait for the stored peer before giving up on a silent reconnect, ms.
+ *         Same value as the coordinator's, on purpose. */
+#define RECONNECT_TIMEOUT_MS 8000
 
 /** @brief Opt-in: answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
  *

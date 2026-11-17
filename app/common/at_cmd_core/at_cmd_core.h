@@ -63,6 +63,11 @@ typedef enum {
  *  a shorter value here made the host see CONNECT_FAIL while the application was still
  *  trying. The status is stamped just before the window opens, so CONNECT_FAIL is still
  *  reported before the application gives up and powers down with UWB_DISCONNECTED.
+ *
+ *  puretone_unidirectional now waits 8 s, not 10, and this stays at 10 because the headset
+ *  line shares it. Longer than the application is the harmless direction: unidir does not
+ *  power down on a reconnect timeout, it keeps the core running, so a link that comes up in
+ *  those last 2 s is still reported as connected rather than as a failure.
  */
 #define AT_UWB_CONNECT_TIMEOUT_MS  10000
 
