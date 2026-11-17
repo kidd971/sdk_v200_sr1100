@@ -67,6 +67,7 @@ ARM_KNOBS = (
     "SWC_SINGLE_RADIO_ID",
     "CONSOLE_ON_CDC",
     "DEBUG_IO_TXEN",
+    "BOOT_RECONNECT_REPAIR_MS",
 )
 # Knobs the preset legitimately sets; shown in the MANIFEST so the package says what it is.
 SHOWN_KNOBS = (

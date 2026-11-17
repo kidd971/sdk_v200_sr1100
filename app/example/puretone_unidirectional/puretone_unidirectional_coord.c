@@ -64,6 +64,43 @@
  */
 #define RECONNECT_TIMEOUT_MS 10000
 
+/** @brief Opt-in: answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
+ *
+ *  0, the default, is the shipping behaviour described at try_boot_reconnect(): a stored peer
+ *  that does not answer is waited for indefinitely, and a pairing that times out stays timed
+ *  out until a button or AT+LE_UWB_PAIR asks again.
+ *
+ *  Non-zero changes two things, both ported from the headset line's dongle (commit 7763919 on
+ *  exp/v231-sync-pin), where a bench DG with no reachable button had no other way out:
+ *
+ *    (a) after the RECONNECT_TIMEOUT_MS wait the restored link is kept open this much longer,
+ *        and if the peer is still silent the link is torn down and pairing starts;
+ *    (b) whenever the main loop finds the device UNPAIRED for this long -- a pairing that timed
+ *        out, a never-paired boot, a button unpair -- the next pairing attempt starts, so the
+ *        device is discoverable continuously rather than for one pairing window.
+ *
+ *  The flash record is kept throughout; only a successful pairing overwrites it, so the next
+ *  boot still tries the stored peer first.
+ *
+ *  BUILD BOTH ENDS WITH IT, OR NEITHER. The default works because both sides wait with their
+ *  cores running, so whichever is switched on second joins the first. A side that has gone off
+ *  to pair is no longer running that schedule: paired with a peer built without the flag, the
+ *  late one waits forever for a schedule nobody transmits. With the flag on both, the late one
+ *  times out the same way and the two meet in pairing instead -- slower (about
+ *  RECONNECT_TIMEOUT_MS + this), and a fresh pairing rather than a reconnect.
+ *
+ *  It also means the device pairs with ANY unidir peer that is in pairing mode nearby, without
+ *  anyone having asked. That is the point on a bench and a hazard anywhere there are two sets,
+ *  which is why it is a build flag and not the default.
+ *
+ *  AT+LE_UWB_DISCONNECT / AT+LE_UWB_SHUTDOWN are honoured: once the host has asked for the link
+ *  to be down, (b) stays off until the next reset. Forwarded by the root CMakeLists as
+ *  -DBOOT_RECONNECT_REPAIR_MS=<ms>; 3000 is the value the headset line used.
+ */
+#ifndef BOOT_RECONNECT_REPAIR_MS
+#define BOOT_RECONNECT_REPAIR_MS 0
+#endif
+
 /** @brief How long without a packet from the node before link_is_up() calls the link down.
  *
  *  The node sends one every DATA_TX_PERIOD_MS, so this is 20 consecutive misses -- clear of
@@ -267,6 +304,12 @@ static volatile bool s_node_rx_seen;
  * defers through s_boot_reconnect_abort and the loop unwinds first. */
 static bool s_boot_reconnect_active;
 static bool s_boot_reconnect_abort;
+#if BOOT_RECONNECT_REPAIR_MS
+/* Set once the host has asked for the link to be down (AT+LE_UWB_DISCONNECT / SHUTDOWN), and
+ * never cleared: auto_repair_tick() must not answer that request by pairing, and after a
+ * shutdown the radios are unpowered. Main-loop context only. */
+static bool s_auto_repair_inhibit;
+#endif
 
 /* Why the fallback ladder is currently held in manual mode. Two separate reasons, tracked
  * separately on purpose: both are implemented with the same sac_fallback_set_manual_mode()
@@ -346,6 +389,10 @@ static void enter_pairing_mode(void);
 static bool link_is_up(void);
 static boot_reconnect_result_t try_boot_reconnect(void);
 static void unpair_device(bool forget_peer);
+#if BOOT_RECONNECT_REPAIR_MS
+static bool boot_reconnect_idle_wait(uint32_t duration_ms);
+static void auto_repair_tick(void);
+#endif
 static void abort_pairing_procedure(void);
 
 /* Fallback LED and terminal display. */
@@ -481,13 +528,29 @@ int main(void)
      * the timebase master, so its wireless core is left running and the node syncs whenever
      * it boots; tearing down and pairing again would throw away a working record because the
      * peer happened to be switched off. */
-    if (try_boot_reconnect() == BOOT_RECONNECT_PAIR) {
+    boot_reconnect_result_t boot_result = try_boot_reconnect();
+
+    if (boot_result == BOOT_RECONNECT_PAIR) {
         enter_pairing_mode();
     }
+#if BOOT_RECONNECT_REPAIR_MS
+    else if ((boot_result == BOOT_RECONNECT_IDLE) && boot_reconnect_idle_wait(BOOT_RECONNECT_REPAIR_MS)) {
+        /* Still silent after the grace period (or the user asked to pair during it): give up
+         * on the stored link and pair. The flash record is kept on purpose -- the next boot
+         * tries the stored peer first again. Opt-in; see BOOT_RECONNECT_REPAIR_MS. */
+        facade_print_string("[BOOT] node still silent after grace; pairing\r\n");
+        unpair_device(false);
+        enter_pairing_mode();
+    }
+#endif
 
     while (1) {
         facade_button_handling();
         at_cmd_core_process();
+
+#if BOOT_RECONNECT_REPAIR_MS
+        auto_repair_tick();
+#endif
 
         if (device_pairing_state == DEVICE_PAIRED) {
             fallback_hold_handler();
@@ -2269,6 +2332,87 @@ static boot_reconnect_result_t try_boot_reconnect(void)
     return BOOT_RECONNECT_IDLE;
 }
 
+#if BOOT_RECONNECT_REPAIR_MS
+/** @brief Keep the restored link open a little longer after a boot-reconnect timeout.
+ *
+ *  Same contract as the polling loop in try_boot_reconnect(): a pairing request from a button
+ *  or AT only raises s_boot_reconnect_abort, and this loop unwinds before anything is torn
+ *  down. It reads no connection handle -- link_is_up() looks at the heartbeat stamp only -- so
+ *  an AT+LE_UWB_DISCONNECT that tears the link down from inside at_cmd_core_process() is safe
+ *  here, and is noticed as the pairing state leaving DEVICE_PAIRED.
+ *
+ *  @param[in] duration_ms  How long to keep waiting for the node.
+ *  @return true if the caller should tear down and pair: the node stayed silent, or the user
+ *          asked to pair. false if the link came up, or something else already took the link
+ *          down -- in both cases there is nothing left for the caller to do.
+ */
+static bool boot_reconnect_idle_wait(uint32_t duration_ms)
+{
+    uint32_t start = facade_get_tick_ms();
+    bool pair = true;
+
+    s_boot_reconnect_abort = false;
+    s_boot_reconnect_active = true;
+
+    while ((facade_get_tick_ms() - start) < duration_ms) {
+        if (device_pairing_state != DEVICE_PAIRED) {
+            pair = false;
+            break;
+        }
+        if (link_is_up()) {
+            facade_notify_pairing_successful();
+            facade_print_string("[BOOT] reconnected\r\n");
+            pair = false;
+            break;
+        }
+        facade_button_handling();
+        at_cmd_core_process();
+
+        if (s_boot_reconnect_abort) {
+            break;
+        }
+    }
+
+    s_boot_reconnect_active = false;
+
+    return pair;
+}
+
+/** @brief Start another pairing attempt once the device has been UNPAIRED for a while.
+ *
+ *  Main-loop tick. Covers every way of ending up unpaired -- a pairing that timed out
+ *  (including the one started after the boot-reconnect grace period), a never-paired boot, a
+ *  button unpair. Pairing is blocking, so the timer simply restarts from the moment the loop
+ *  sees UNPAIRED again.
+ *
+ *  Not after AT+LE_UWB_DISCONNECT / SHUTDOWN. Those leave this application UNPAIRED as well --
+ *  it has no standby state to park in, unlike the headset line this was ported from -- so
+ *  without s_auto_repair_inhibit a host that asked for the link down would get a pairing
+ *  attempt three seconds later, on radios that SHUTDOWN has just unpowered.
+ */
+static void auto_repair_tick(void)
+{
+    static bool armed;
+    static uint32_t unpaired_since;
+
+    if ((device_pairing_state != DEVICE_UNPAIRED) || s_auto_repair_inhibit) {
+        armed = false;
+        return;
+    }
+    if (!armed) {
+        armed = true;
+        unpaired_since = facade_get_tick_ms();
+        return;
+    }
+    if ((facade_get_tick_ms() - unpaired_since) < BOOT_RECONNECT_REPAIR_MS) {
+        return;
+    }
+    armed = false;
+    facade_print_string("[PAIR] unpaired; pairing again\r\n");
+    enter_pairing_mode();
+}
+#endif /* BOOT_RECONNECT_REPAIR_MS */
+
 /** @brief Unpair the device. This will reset its discovery list.
  *
  *  @param[in] forget_peer  true to also erase the persisted pairing address, so the next boot
@@ -2449,6 +2593,12 @@ static void at_start_connect(void)
  */
 static void at_start_disconnect(void)
 {
+#if BOOT_RECONNECT_REPAIR_MS
+    /* Before the early return: SHUTDOWN comes through here too, and it must stop the automatic
+     * pairing even when there was no link to take down. */
+    s_auto_repair_inhibit = true;
+#endif
+
     if (device_pairing_state != DEVICE_PAIRED) {
         return;
     }

@@ -141,7 +141,10 @@ certification binary cannot be used to test pre-provisioning.
 (10 s). **IDLE deliberately does not re-pair, on either side**: both leave the wireless core running
 and wait, because a timed-out peer is transmitting a schedule rather than sitting in pairing mode, so
 a device that answered a timeout by pairing could never meet it. Whichever box is switched on second
-joins the first. The persisted address is 4 bytes in a reserved flash page behind
+joins the first. (`-DBOOT_RECONNECT_REPAIR_MS=<ms>` is the opt-in opposite, for a bench with no
+reachable button: after the timeout plus that grace, and whenever the device sits unpaired, it enters
+pairing by itself. Default off, and both ends must be built the same way — the macro's comment in
+`puretone_unidirectional_coord.c` says why.) The persisted address is 4 bytes in a reserved flash page behind
 `app/common/reconnect_store/` (magic `'RCON'` + version + CRC32; a blank page reads 0xFF and
 naturally fails as "no record", and a mass-erase reflash wipes it). Pairing itself is
 `module/spark_pairing/`, with the app code and 10 s timeout in `config/pairing_cfg.h` — note that the

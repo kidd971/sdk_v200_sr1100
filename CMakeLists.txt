@@ -171,6 +171,19 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(CONSOLE_SILENT=${CONSOLE_SILENT})
     endif()
 
+    # Opt-in automatic re-pairing: after a boot reconnect that times out, and whenever the device
+    # has sat unpaired, wait this many ms and enter pairing (puretone_unidirectional_{coord,node}.c).
+    # Unset or 0 is the shipping wait-forever behaviour. Both ends must be built the same way --
+    # see the macro's comment in the coordinator. Refused for other apps: the headset line in this
+    # tree does not implement it, and a flag that is accepted and does nothing reads as a failed test.
+    if (DEFINED BOOT_RECONNECT_REPAIR_MS)
+        if (NOT APP STREQUAL "Puretone-Unidirectional")
+            message(FATAL_ERROR "BOOT_RECONNECT_REPAIR_MS is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
+        endif()
+        message("BOOT_RECONNECT_REPAIR_MS = ${BOOT_RECONNECT_REPAIR_MS}")
+        add_compile_definitions(BOOT_RECONNECT_REPAIR_MS=${BOOT_RECONNECT_REPAIR_MS})
+    endif()
+
     # Radio-tuning knobs whose headers guard them with #ifndef, so that a comparison arm is a
     # -D on the configure line instead of an edit that has to be remembered and undone. Both
     # take their value through rather than being turned into a flag: NODE_ISI_MITIG is an
