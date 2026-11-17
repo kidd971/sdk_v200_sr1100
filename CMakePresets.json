@@ -825,52 +825,19 @@
             }
         },
         {
-            "name": "unidir-u535-ldo-DG",
+            "name": "unidir-u5a5-rjf-DG-sine-isi2",
             "inherits": [
                 "base",
-                "quasar-u535"
+                "quasar"
             ],
-            "description": "Puretone unidirectional, u535 LDO, DG (coordinator): I2S slave, standard format, no codec. The DG is single radio only -- there is no dual-radio DG. Use the coordinator binary.",
+            "description": "SINE test, u5a5, DG (coordinator): 1 kHz tone injected into the I2S producer buffer, sent over the air on a pinned ladder rung. Use the coordinator binary and pair it with a normal HS -- the node binary from this preset is an ordinary one.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
                 "I2S_MASTER_MODE": "0",
-                "I2S_FMT_DEFAULT": "2",
-                "NO_CODEC": "1",
-                "U535_PWR_LDO": "1"
-            }
-        },
-        {
-            "name": "unidir-u535-ldo-HS-single-radio",
-            "inherits": [
-                "base",
-                "quasar-u535"
-            ],
-            "description": "Puretone unidirectional, u535 LDO, HS (node), single radio: I2S master, standard format, no codec. Use the node binary.",
-            "cacheVariables": {
-                "APP": "Puretone-Unidirectional",
-                "TRANSCEIVER": "SR1100",
-                "I2S_MASTER_MODE": "1",
-                "I2S_FMT_DEFAULT": "2",
-                "NO_CODEC": "1",
-                "U535_PWR_LDO": "1"
-            }
-        },
-        {
-            "name": "unidir-u535-ldo-HS-dual-radio",
-            "inherits": [
-                "base",
-                "quasar-u535"
-            ],
-            "description": "Puretone unidirectional, u535 LDO, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio.",
-            "cacheVariables": {
-                "APP": "Puretone-Unidirectional",
-                "TRANSCEIVER": "SR1100",
-                "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
-                "I2S_MASTER_MODE": "1",
-                "I2S_FMT_DEFAULT": "2",
-                "NO_CODEC": "1",
-                "U535_PWR_LDO": "1"
+                "SINE_INJECT_DG": "1",
+                "I2S_FMT_DEFAULT": "0",
+                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2"
             }
         },
         {
@@ -901,6 +868,24 @@
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "1",
+                "I2S_FMT_DEFAULT": "2",
+                "NO_CODEC": "1",
+                "U535_PWR_LDO": "0"
+            }
+        },
+        {
+            "name": "unidir-u535-smps-HS-dual-radio",
+            "hidden": false,
+            "inherits": [
+                "base",
+                "quasar-u535"
+            ],
+            "description": "Puretone unidirectional, u535 SMPS, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "MULTI_TRANSCEIVER": "DUAL_TRANSCEIVER",
                 "I2S_MASTER_MODE": "1",
                 "I2S_FMT_DEFAULT": "2",
                 "NO_CODEC": "1",
@@ -951,13 +936,44 @@
             }
         },
         {
-            "name": "unidir-u535-smps-HS-dual-radio",
-            "hidden": false,
+            "name": "unidir-u535-ldo-DG",
             "inherits": [
                 "base",
                 "quasar-u535"
             ],
-            "description": "Puretone unidirectional, u535 SMPS, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio.",
+            "description": "Puretone unidirectional, u535 LDO, DG (coordinator): I2S slave, standard format, no codec. The DG is single radio only -- there is no dual-radio DG. Use the coordinator binary.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "0",
+                "I2S_FMT_DEFAULT": "2",
+                "NO_CODEC": "1",
+                "U535_PWR_LDO": "1"
+            }
+        },
+        {
+            "name": "unidir-u535-ldo-HS-single-radio",
+            "inherits": [
+                "base",
+                "quasar-u535"
+            ],
+            "description": "Puretone unidirectional, u535 LDO, HS (node), single radio: I2S master, standard format, no codec. Use the node binary.",
+            "cacheVariables": {
+                "APP": "Puretone-Unidirectional",
+                "TRANSCEIVER": "SR1100",
+                "I2S_MASTER_MODE": "1",
+                "I2S_FMT_DEFAULT": "2",
+                "NO_CODEC": "1",
+                "U535_PWR_LDO": "1"
+            }
+        },
+        {
+            "name": "unidir-u535-ldo-HS-dual-radio",
+            "inherits": [
+                "base",
+                "quasar-u535"
+            ],
+            "description": "Puretone unidirectional, u535 LDO, HS (node), dual radio: I2S master, standard format, no codec. HS only -- the DG does not support dual radio.",
             "cacheVariables": {
                 "APP": "Puretone-Unidirectional",
                 "TRANSCEIVER": "SR1100",
@@ -965,7 +981,7 @@
                 "I2S_MASTER_MODE": "1",
                 "I2S_FMT_DEFAULT": "2",
                 "NO_CODEC": "1",
-                "U535_PWR_LDO": "0"
+                "U535_PWR_LDO": "1"
             }
         },
         {
@@ -992,22 +1008,6 @@
             "cacheVariables": {
                 "APP": "Profiler",
                 "TRANSCEIVER": "SR1100"
-            }
-        },
-        {
-            "name": "unidir-u5a5-rjf-DG-sine-isi2",
-            "inherits": [
-                "base",
-                "quasar"
-            ],
-            "description": "SINE test, u5a5, DG (coordinator): 1 kHz tone injected into the I2S producer buffer, sent over the air on a pinned ladder rung. Use the coordinator binary and pair it with a normal HS -- the node binary from this preset is an ordinary one.",
-            "cacheVariables": {
-                "APP": "Puretone-Unidirectional",
-                "TRANSCEIVER": "SR1100",
-                "I2S_MASTER_MODE": "0",
-                "SINE_INJECT_DG": "1",
-                "I2S_FMT_DEFAULT": "0",
-                "NODE_ISI_MITIG": "SWC_ISI_MITIG_2"
             }
         },
         {
@@ -1068,7 +1068,7 @@
         {
             "name": "bsp-validator-u535-single-radio",
             "description": "BSP validator on U535, single radio - runs the radio 1 SPI/CS/reset/IRQ/DMA tests",
-            "hidden": false,
+            "hidden": true,
             "inherits": [
                 "base",
                 "quasar-u535"
@@ -1080,6 +1080,7 @@
         },
         {
             "name": "bsp-validator-u535-dual-radio",
+            "hidden": true,
             "inherits": [
                 "base",
                 "quasar-u535"
