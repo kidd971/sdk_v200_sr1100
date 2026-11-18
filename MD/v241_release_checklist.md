@@ -73,13 +73,14 @@
 **認證包（2026-11-18 加）**：同一支腳本、另一個資料夾，不跟產品映像放一起（cert 映像不配對、不出聲，放在旁邊分不出來）：
 
 ```
-./.pixi/bin/pixi.exe run python script/make_release.py rc8 --name H-cert     unidir-u5a5-rjf-cert-DG unidir-u5a5-rjf-cert-HS     unidir-u535-smps-slave-std-set-H-cert-DG unidir-u535-smps-slave-std-set-H-cert-HS     unidir-u535-smps-slave-std-set-H-cert-HS-r2
+./.pixi/bin/pixi.exe run python script/make_release.py rc8 --name H-cert     unidir-u5a5-rjf-cert-DG unidir-u5a5-rjf-cert-HS     unidir-u535-smps-slave-std-set-H-cert-DG unidir-u535-smps-slave-std-set-H-cert-HS     unidir-u535-smps-slave-std-set-H-cert-HS-r2 unidir-u535-smps-slave-std-set-H-cert-DR-HS
 ```
 
 * 輸出 `bin/Puretone_gen2_v2.4.1_rc8_cert/<board>/cert/`，檔名 `<family>-cert-DG.bin` / `-cert-SR_HS.bin` /
   `-cert-r2-SR_HS.bin`。五個 preset 都是隱藏的，腳本只認名字帶 `cert` token 的。
 * DG 是認證模式 2（48k/24，出貨天花板）加 `FALLBACK_FORCE_MODE=1` 釘階；HS 是模式 5（只有 data 連線，每 10 ms 一包 5 bytes）。
-  `-r2` 是單 radio 綁到實體 radio 2 的 HS，給雙 radio 板量第二顆用（headset 線 cert-hs-radio2 的作法；雙 radio 編法在認證模式下沒試過）。
+  `-r2` 是單 radio 綁到實體 radio 2 的 HS，給雙 radio 板量第二顆用（headset 線 cert-hs-radio2 的作法）。
+  `-DR_HS` 是雙 radio 兩顆一起開的出貨狀態，**認證模式下沒試過**，給要量產品狀態的實驗室；每顆 radio 分開量以 SR/r2 兩顆為準。
 * 認證模式：位址寫死（PAN 0xABC、DG 0x1、HS 0x2）、跳過配對/flash/回連/AT/按鍵，SWC 最大功率、模擬 ACK，單機就打。
   schedule、連線、調變、FEC 跟產品一樣。RGB 閃表示主迴圈活著（DG 綠、HS 藍）。
 * **set-H 的 DG 是 I2S slave**：沒有外部 I2S master（1595）就沒有 audio 包，空中只剩 data。認證要在產品上做，不是裸板。
@@ -149,7 +150,7 @@ python tools/at_rx_stress.py --port COMx                           # 連線 + �
 * 每顆 cert 映像單獨開機：RGB 以 250 ms 翻轉（DG 綠、HS 藍），不需要對端。
 * u5a5 DG：橫幅後統計行有 `Cert. Mode: 2`，audio TX 計數在走；u5a5 HS：`Cert. Mode: 5`，data TX 在走。
 * set-H 三顆沒有 console，只看 LED；有頻譜儀的話看 UWB 頻段有能量。
-* 判準：五顆都會閃、都有發射。功率與頻譜由實驗室量，這裡不量。
+* 判準：六顆都會閃、都有發射（`-DR_HS` 不閃或不打就記下來，改用 SR/r2 兩顆）。功率與頻譜由實驗室量，這裡不量。
 
 ### 5.6 Soak
 * 一對 u5a5 放音樂連續跑 ≥ 2 小時，最好過夜；radio stall 已知大約 113 分鐘出現。
