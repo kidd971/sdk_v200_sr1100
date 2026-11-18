@@ -1068,6 +1068,54 @@
             }
         },
         {
+            "name": "unidir-u5a5-rjf-cert-DG",
+            "hidden": true,
+            "inherits": ["unidir-u5a5-rjf-single-radio-isi1"],
+            "description": "CERTIFICATION, not a product image: u5a5 rjf DG (coordinator). Boots straight into cert mode 2 (48 kHz 24-bit, the shipping ceiling) with hard-coded addresses, no pairing, no flash record, no AT, no buttons; the Wireless Core transmits at maximum power with emulated ACKs, so it runs alone. Same schedule, connections, modulation and FEC as the product. FALLBACK_FORCE_MODE=1 pins the SAC ladder on the rung the cert payload cap was sized for, so an interference-triggered step down cannot change the frame length mid-measurement. TAKE the coordinator binary. RGB blinks green while the main loop is alive.",
+            "cacheVariables": {
+                "CERTIF_FORCE_MODE": "2",
+                "FALLBACK_FORCE_MODE": "1"
+            }
+        },
+        {
+            "name": "unidir-u5a5-rjf-cert-HS",
+            "hidden": true,
+            "inherits": ["unidir-u5a5-rjf-single-radio-isi1"],
+            "description": "CERTIFICATION, not a product image: u5a5 rjf HS (node). Boots straight into cert mode 5 (DATA, the only TX an HS has: one 5-byte user_data_t every 10 ms) with hard-coded addresses, maximum power, emulated ACKs; no pairing, AT or buttons. TAKE the node binary. RGB blinks blue while the main loop is alive.",
+            "cacheVariables": {
+                "CERTIF_FORCE_MODE": "5"
+            }
+        },
+        {
+            "name": "unidir-u535-smps-slave-std-set-H-cert-DG",
+            "hidden": true,
+            "inherits": ["unidir-u535-smps-slave-std-SR-set-H"],
+            "description": "CERTIFICATION, not a product image: u535 SMPS setting-H DG (coordinator), cert mode 2 (48 kHz 24-bit) + FALLBACK_FORCE_MODE=1, see unidir-u5a5-rjf-cert-DG for what that means. This DG is I2S SLAVE: audio frames are produced by the I2S RX DMA, so WITHOUT an external I2S master (the 1595) only the 10 ms data connection is on the air -- certify on the product, not a bare board. CONSOLE_SILENT is inherited: no banner, no stats; the LED heartbeat is the only sign of life. TAKE the coordinator binary.",
+            "cacheVariables": {
+                "CERTIF_FORCE_MODE": "2",
+                "FALLBACK_FORCE_MODE": "1"
+            }
+        },
+        {
+            "name": "unidir-u535-smps-slave-std-set-H-cert-HS",
+            "hidden": true,
+            "inherits": ["unidir-u535-smps-slave-std-SR-set-H"],
+            "description": "CERTIFICATION, not a product image: u535 SMPS setting-H HS (node) on radio 1, cert mode 5 (DATA: one 5-byte packet every 10 ms, maximum power, emulated ACKs). CONSOLE_SILENT is inherited; the LED heartbeat is the only sign of life. TAKE the node binary.",
+            "cacheVariables": {
+                "CERTIF_FORCE_MODE": "5"
+            }
+        },
+        {
+            "name": "unidir-u535-smps-slave-std-set-H-cert-HS-r2",
+            "hidden": true,
+            "inherits": ["unidir-u535-smps-slave-std-SR-set-H"],
+            "description": "CERTIFICATION, not a product image: the SECOND radio of a dual-radio setting-H HS, exercised alone. A single-radio node build bound to the physical radio 2 (SWC_SINGLE_RADIO_ID=2: UWB_L, SPI2, CS=PD5), cert mode 5 (DATA). Certification wants each transmitter measured on its own, and a dual-radio build in cert mode is untried, so this follows the headset line's cert-hs-radio2 pattern. Flash it to the dual-radio HS board. CONSOLE_SILENT is inherited. TAKE the node binary.",
+            "cacheVariables": {
+                "CERTIF_FORCE_MODE": "5",
+                "SWC_SINGLE_RADIO_ID": "2"
+            }
+        },
+        {
             "name": "bsp-validator-u535-single-radio",
             "description": "BSP validator on U535, single radio - runs the radio 1 SPI/CS/reset/IRQ/DMA tests",
             "hidden": true,

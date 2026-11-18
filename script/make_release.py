@@ -34,6 +34,19 @@ A preset whose name carries a DG token ships only its coordinator and an HS toke
 other image such a preset also builds is the OTHER role's I2S clocking (a u535 DG preset's node is an
 I2S-slave HS), and under the old <preset>_<role> naming it sat in the package looking like a real HS.
 Two presets that map to the same image name is an error, not an overwrite.
+
+Certification presets (a "cert" token in the name: unidir-u5a5-rjf-cert-DG, ...-cert-HS, ...-cert-HS-r2) are
+packaged by the same command but never into a customer folder: a cert image boots into certification mode,
+pairs with nothing and plays nothing, and next to a product image it is indistinguishable until it is on a
+board. So a run that names a cert preset must name only cert presets, lands in bin/Puretone_gen2_<version>_cert/
+(or whatever --folder-suffix says) under <board>/cert/, and its MANIFEST says what the images are. The knobs
+that make a build a cert build -- CERTIF_FORCE_MODE, FALLBACK_FORCE_MODE, SWC_SINGLE_RADIO_ID -- are
+experiment knobs everywhere else and still refused there; a cert preset must carry CERTIF_FORCE_MODE, and a
+cert DG must also pin the ladder, because the cert payload cap is sized for one rung and a step down
+mid-measurement would change the frame on the air.
+
+  ./.pixi/bin/pixi.exe run python script/make_release.py rc8 --name H-cert \\
+      unidir-u5a5-rjf-cert-DG unidir-u5a5-rjf-cert-HS
 """
 
 import argparse
@@ -77,7 +90,11 @@ ARM_KNOBS = (
     "DEBUG_IO_TXEN",
     "BOOT_RECONNECT_REPAIR_MS",
 )
-# Knobs the preset legitimately sets; shown in the MANIFEST so the package says what it is.
+# The knobs that make a certification build. Refused like any other ARM_KNOB in a product preset; required
+# (CERTIF_FORCE_MODE) or allowed in a preset whose name carries the "cert" token.
+CERT_KNOBS = ("CERTIF_FORCE_MODE", "FALLBACK_FORCE_MODE", "SWC_SINGLE_RADIO_ID")
+# Knobs the preset legitimately sets; shown in the MANIFEST so the package says what it is. The three cert
+# knobs are only ever present in a cert build's cache, so listing them here costs a product MANIFEST nothing.
 SHOWN_KNOBS = (
     "MCU_VARIANT",
     "I2S_MASTER_MODE",
@@ -90,6 +107,9 @@ SHOWN_KNOBS = (
     "SAI_SLAVE_MCLK_OUT",
     "MULTI_TRANSCEIVER",
     "FW_VERSION_RELEASE",
+    "CERTIF_FORCE_MODE",
+    "FALLBACK_FORCE_MODE",
+    "SWC_SINGLE_RADIO_ID",
 )
 
 
@@ -155,6 +175,11 @@ def preset_roles(preset):
     return ("coordinator", "node")
 
 
+def is_cert(preset):
+    """A certification preset: boots into cert mode, ships under <board>/cert/, never beside a product image."""
+    return "cert" in preset.split("-")
+
+
 def image_name(preset, target, cache):
     if target == "coordinator":
         tag = "DG"
@@ -174,15 +199,24 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
     run(["cmake", "--build", str(build_dir)])
 
     cache = read_cache(REPO / build_dir / "CMakeCache.txt")
-    leaked = [k for k in ARM_KNOBS if k in cache and cache[k] not in ("", "0", "OFF")]
+    cert = is_cert(preset)
+    leaked = [k for k in ARM_KNOBS if k in cache and cache[k] not in ("", "0", "OFF")
+              and not (cert and k in CERT_KNOBS)]
     if leaked:
         sys.exit(f"{preset}: experiment knobs present in the cache, not a shipping configuration: "
                  + ", ".join(f"{k}={cache[k]}" for k in leaked))
+    wanted = preset_roles(preset)
+    if cert:
+        if cache.get("CERTIF_FORCE_MODE") not in ("1", "2", "3", "4", "5"):
+            sys.exit(f"{preset}: a cert preset must set CERTIF_FORCE_MODE to 1..5, cache has "
+                     f"{cache.get('CERTIF_FORCE_MODE')!r}")
+        if "coordinator" in wanted and cache.get("FALLBACK_FORCE_MODE", "") in ("", "-1"):
+            sys.exit(f"{preset}: a cert DG must pin the ladder (FALLBACK_FORCE_MODE): the cert payload cap is "
+                     "sized for one rung, and a step down mid-measurement changes the frame on the air")
     if cache.get("FW_VERSION_RELEASE") != release:
         sys.exit(f"{preset}: cache FW_VERSION_RELEASE={cache.get('FW_VERSION_RELEASE')!r}, wanted {release!r}")
 
     rows = []
-    wanted = preset_roles(preset)
     for target, tag in ROLES:
         src = REPO / build_dir / APP_DIR / f"puretone_unidirectional_{target}.bin"
         if target not in wanted:
@@ -198,7 +232,7 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
         found = {m.decode() for m in re.findall(rb"\+FW_VERSION: ([^\x00\r\n]+)", data)}
         if found != {full}:
             sys.exit(f"{preset}: {src.name} carries version {sorted(found) or 'absent'}, wanted {full}")
-        sub = board_dir(cache)
+        sub = board_dir(cache) + ("/cert" if cert else "")
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
         dst = out_dir / sub / image_name(preset, target, cache)
         if dst.exists():
@@ -228,11 +262,17 @@ def main():
         sys.exit("the same preset is listed twice")
     name = args.name or ", ".join(args.presets)
 
+    certs = [p for p in args.presets if is_cert(p)]
+    if certs and len(certs) != len(args.presets):
+        sys.exit("cert presets and product presets do not share a package -- a cert image pairs with nothing and "
+                 "looks like a product image until it is on a board. Run them separately.")
+    suffix = args.folder_suffix or ("cert" if certs else "")
+
     release = args.release if args.release.startswith("_") else "_" + args.release
     sdk = sdk_version()
     full = sdk + release  # v2.4.1_rc7, the string every image must carry
     compact = sdk.replace(".", "") + release.lstrip("_")  # v241rc7
-    out_dir = REPO / "bin" / (f"Puretone_gen2_{full}" + (f"_{args.folder_suffix}" if args.folder_suffix else ""))
+    out_dir = REPO / "bin" / (f"Puretone_gen2_{full}" + (f"_{suffix}" if suffix else ""))
 
     known = (REPO / "CMakePresets.json").read_text(encoding="utf-8")
     for p in args.presets:
@@ -268,6 +308,18 @@ Build directory `{build_dir.as_posix()}` (fresh; configured once, for this packa
         sys.exit("two images in this package have the same MD5 -- a role or board split did not happen")
 
     file_lines = "\n".join(f"| `{n}` | `{p}` | `{h}` | {s} |" for p, n, h, s in all_rows)
+    if certs:
+        knob_note = """**CERTIFICATION PACKAGE -- these are not product images.** Every image boots straight into
+certification mode (`CERTIF_FORCE_MODE`): hard-coded addresses, no pairing, no flash record, no boot reconnect,
+no AT, no buttons; the Wireless Core transmits at maximum power with emulated acknowledgements, so each board
+runs alone. Schedule, connections, modulation and FEC are the product's. A DG image (mode 2, 48 kHz 24-bit) also
+pins the fallback ladder (`FALLBACK_FORCE_MODE`) so the frame length cannot change during a measurement; an HS
+image (mode 5) transmits its 10 ms data packet only, which is the only TX an HS has. An I2S-slave DG puts audio
+frames on the air only while an external I2S master clocks it. The RGB LED blinks while the main loop is alive
+(green DG, blue HS)."""
+    else:
+        knob_note = """No experiment knob (`FALLBACK_FORCE_MODE`, `FB4_PWR_*`, `FBK4_TX_POWER_REF`, `TX_PULSE_WIDTH_MAX`,
+`CERTIF_FORCE_MODE`, ... ) is present in any build's cache; the power table is the source default."""
     manifest = f"""# {full} -- {name}
 
 | | |
@@ -278,8 +330,7 @@ Build directory `{build_dir.as_posix()}` (fresh; configured once, for this packa
 | Packaged | {date.today().isoformat()} |
 | Version string | `{full}` -- read back out of every image, not assumed |
 
-No experiment knob (`FALLBACK_FORCE_MODE`, `FB4_PWR_*`, `FBK4_TX_POWER_REF`, `TX_PULSE_WIDTH_MAX`,
-`CERTIF_FORCE_MODE`, ... ) is present in any build's cache; the power table is the source default.
+{knob_note}
 
 ## Presets
 
