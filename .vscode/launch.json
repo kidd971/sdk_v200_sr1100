@@ -3,7 +3,7 @@
         {
             "cwd": "${workspaceRoot}/build",
             "executable": "${command:cmake.selectLaunchTarget}",
-            "name": "PyOCD STLINK STM32U5A 1",
+            "name": "5a5 43632",
             "device": "STM32U5A5AJHxQ",
             "request": "launch",
             "type": "cortex-debug",
@@ -28,7 +28,7 @@
         {
             "cwd": "${workspaceRoot}/build",
             "executable": "${command:cmake.selectLaunchTarget}",
-            "name": "PyOCD STLINK STM32U5A 2",
+            "name": "5a5 40767",
             "device": "STM32U5A5AJHxQ",
             "request": "launch",
             "type": "cortex-debug",
@@ -53,7 +53,7 @@
         {
             "cwd": "${workspaceRoot}/build",
             "executable": "${command:cmake.selectLaunchTarget}",
-            "name": "PyOCD STLINK STM32U5A 3",
+            "name": "5a5 70587",
             "device": "STM32U5A5AJHxQ",
             "request": "launch",
             "type": "cortex-debug",
@@ -78,7 +78,7 @@
         {
             "cwd": "${workspaceRoot}/build",
             "executable": "${command:cmake.selectLaunchTarget}",
-            "name": "PyOCD STLINK STM32U535 1",
+            "name": "535 43632",
             "device": "STM32U535VETxQ",
             "request": "launch",
             "type": "cortex-debug",
@@ -103,7 +103,7 @@
         {
             "cwd": "${workspaceRoot}/build",
             "executable": "${command:cmake.selectLaunchTarget}",
-            "name": "PyOCD STLINK STM32U535 2",
+            "name": "535 40767",
             "device": "STM32U535VETxQ",
             "request": "launch",
             "type": "cortex-debug",
@@ -128,7 +128,7 @@
         {
             "cwd": "${workspaceRoot}/build",
             "executable": "${command:cmake.selectLaunchTarget}",
-            "name": "PyOCD STLINK STM32U535 3",
+            "name": "535 70587",
             "device": "STM32U535VETxQ",
             "request": "launch",
             "type": "cortex-debug",
@@ -141,6 +141,31 @@
                 "stm32u535vetxq",
                 "-u",
                 "${input:stLinkNo3SerialNumber}",
+                "-O",
+                "rtos.enable=false",
+                "--project",
+                "${workspaceFolder}"
+            ],
+            "presentation": {
+                "group": "2 PyOCD u535"
+            }
+        },
+        {
+            "cwd": "${workspaceRoot}/build",
+            "executable": "${command:cmake.selectLaunchTarget}",
+            "name": "535 01967",
+            "device": "STM32U535VETxQ",
+            "request": "launch",
+            "type": "cortex-debug",
+            "runToEntryPoint": "main",
+            "showDevDebugOutput": "parsed",
+            "servertype": "pyocd",
+            "svdFile": "${workspaceRoot}/.vscode/STM32U5xx.svd",
+            "serverArgs": [
+                "-t",
+                "stm32u535vetxq",
+                "-u",
+                "${input:stLinkNo4SerialNumber}",
                 "-O",
                 "rtos.enable=false",
                 "--project",
@@ -179,6 +204,16 @@
             "args": {
                 "fileName": "${workspaceFolder}/.vscode/.launch.cfg",
                 "key": "ST_LINK_NO3_SN",
+                "default": ""
+            }
+        },
+        {
+            "id": "stLinkNo4SerialNumber",
+            "type": "command",
+            "command": "extension.commandvariable.file.content",
+            "args": {
+                "fileName": "${workspaceFolder}/.vscode/.launch.cfg",
+                "key": "ST_LINK_NO4_SN",
                 "default": ""
             }
         }
