@@ -167,3 +167,11 @@ python tools/at_rx_stress.py --port COMx                           # 連線 + �
 * `exp/v241-hq-range`：190 µs timeslot 預設、`NODE_FAST_SYNC`。實驗，要先有結論。
 * `investigate/u535-96k`：preset 改名合併。會改到客戶文件與 `make_release.py` 的 preset 名。
 * 走回斷線的 `DG_DATA_FIRST` 繞道 A/B（未 commit）。
+* **階 4 回升太慢**（2026-11-18 上板觀察，決定先記錄、正式版之後調）。rc8 釘底已關（`FALLBACK_PIN_AT_BOTTOM=0`），
+  階梯會從第 4 階爬回，但條件是 HS 回報的 link margin 與 CCA 失敗率**兩個同時連續**達標，任一取樣不合格就歸零重數：
+  4→3 要 lm ≥ 50 連續 3 s 且 CCA 好 15 s；3→2 lm ≥ 60 / 2 s、CCA 10 s；2→1 lm ≥ 60 / 4 s、CCA 30 s
+  （`puretone_unidirectional_coord.c` 的 `mode_cfg.cca_good_time_sec` / `link_margin_good_time_sec`，
+  hysteresis 20 在 `sac_fallback.c` 預設）。乾淨鏈路 4 回 1 也要近一分鐘。要調的是這幾個秒數，4→3 的 15 s 是刻意最慢
+  （3/4 之間換 resampler 有 pop，見該段註解），縮短前先聽震盪。
+* readme §7.1 仍寫「掉到 fb=4 就釘住」並引用 `[FB] stepped down to the bottom rung; pinned`，那是釘底開著時的行為，
+  rc8 不印這行。**正式版前改**（純文件）：改成上面的回升條件。
