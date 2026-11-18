@@ -51,6 +51,7 @@ mid-measurement would change the frame on the air.
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -180,6 +181,17 @@ def is_cert(preset):
     return "cert" in preset.split("-")
 
 
+def cert_preset_parts(preset):
+    """(visible parent preset, this preset's own cacheVariables) for a hidden cert preset in CMakePresets.json."""
+    presets = {c["name"]: c for c in json.loads((REPO / "CMakePresets.json").read_text(encoding="utf-8"))["configurePresets"]}
+    entry = presets[preset]
+    parents = entry.get("inherits", [])
+    if len(parents) != 1 or presets[parents[0]].get("hidden", False):
+        sys.exit(f"{preset}: a cert preset must inherit exactly one VISIBLE product preset (it is configured through "
+                 f"that parent), found {parents}")
+    return parents[0], entry.get("cacheVariables", {})
+
+
 def image_name(preset, target, cache):
     if target == "coordinator":
         tag = "DG"
@@ -195,7 +207,16 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
         print(f"removing stale {build_dir}")
         shutil.rmtree(REPO / build_dir)
 
-    run(["cmake", f"--preset={preset}", "-B", str(build_dir), "-G", "Ninja", f"-DFW_VERSION_RELEASE={release}"])
+    configure = ["cmake", f"--preset={preset}", "-B", str(build_dir), "-G", "Ninja", f"-DFW_VERSION_RELEASE={release}"]
+    if is_cert(preset):
+        # CMake refuses to configure a hidden preset, and the cert presets are hidden so they stay out of the
+        # picker. Each one is a visible product preset plus its own cache variables, so configure the parent
+        # and pass those variables on the command line. This is the one place the script adds a -D, and only
+        # for the variables written in CMakePresets.json -- nothing comes from the caller.
+        parent, own = cert_preset_parts(preset)
+        configure = ["cmake", f"--preset={parent}", "-B", str(build_dir), "-G", "Ninja",
+                     f"-DFW_VERSION_RELEASE={release}"] + [f"-D{k}={v}" for k, v in own.items()]
+    run(configure)
     run(["cmake", "--build", str(build_dir)])
 
     cache = read_cache(REPO / build_dir / "CMakeCache.txt")
