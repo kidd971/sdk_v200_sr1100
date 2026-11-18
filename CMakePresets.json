@@ -1116,6 +1116,15 @@
             }
         },
         {
+            "name": "unidir-u535-smps-slave-std-set-H-cert-DR-HS",
+            "hidden": true,
+            "inherits": ["unidir-u535-smps-slave-std-DR-set-H"],
+            "description": "CERTIFICATION, not a product image: the dual-radio setting-H HS (node) as shipped, both radios up, cert mode 5 (DATA). UNTRIED: the prebuilt Wireless Core's emulated-ACK behaviour with two radios has not been observed; the per-radio images (-cert-HS on radio 1, -cert-HS-r2 on radio 2) are the known-good way to measure each transmitter, this one exists for a lab that wants the product's shipping state. CONSOLE_SILENT is inherited. TAKE the node binary.",
+            "cacheVariables": {
+                "CERTIF_FORCE_MODE": "5"
+            }
+        },
+        {
             "name": "bsp-validator-u535-single-radio",
             "description": "BSP validator on U535, single radio - runs the radio 1 SPI/CS/reset/IRQ/DMA tests",
             "hidden": true,
