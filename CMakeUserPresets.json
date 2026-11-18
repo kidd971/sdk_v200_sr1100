@@ -14,28 +14,6 @@
             "inherits": [
                 "audio-unidirectional-quasar"
             ]
-        },
-        {
-            "name": "dbg-unidir-u535-smps-slave-std-SR-set-H",
-            "description": "ST-Link single-step build of customer setting H (u535 SMPS, both halves I2S slave + MCLK, STD, single radio, ISI 1). Same configuration as unidir-u535-smps-slave-std-SR-set-H, compiled -Og -g3 instead of -O2 so stepping follows the source. Builds DG (coordinator) and HS (node). Not a shipping build.",
-            "inherits": [
-                "unidir-u535-smps-slave-std-SR-set-H"
-            ],
-            "cacheVariables": {
-                "CMAKE_C_FLAGS_RELWITHDEBINFO": "-Og -g3 -DNDEBUG",
-                "BOOT_RECONNECT_REPAIR_MS": "3000"
-            }
-        },
-        {
-            "name": "dbg-unidir-u535-smps-slave-std-DR-set-H",
-            "description": "ST-Link single-step build of customer setting H, DUAL radio HS (node) only -- take the DG from dbg-unidir-u535-smps-slave-std-SR-set-H. Same configuration as unidir-u535-smps-slave-std-DR-set-H, compiled -Og -g3 instead of -O2. Not a shipping build.",
-            "inherits": [
-                "unidir-u535-smps-slave-std-DR-set-H"
-            ],
-            "cacheVariables": {
-                "CMAKE_C_FLAGS_RELWITHDEBINFO": "-Og -g3 -DNDEBUG",
-                "BOOT_RECONNECT_REPAIR_MS": "3000"
-            }
         }
     ]
 }
