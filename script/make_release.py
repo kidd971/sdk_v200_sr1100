@@ -36,17 +36,18 @@ I2S-slave HS), and under the old <preset>_<role> naming it sat in the package lo
 Two presets that map to the same image name is an error, not an overwrite.
 
 Certification presets (a "cert" token in the name: unidir-u5a5-rjf-cert-DG, ...-cert-HS, ...-cert-HS-r2) are
-packaged by the same command but never into a customer folder: a cert image boots into certification mode,
+packaged by the same command but never beside a product image: a cert image boots into certification mode,
 pairs with nothing and plays nothing, and next to a product image it is indistinguishable until it is on a
-board. So a run that names a cert preset must name only cert presets, lands in bin/Puretone_gen2_<version>_cert/
-(or whatever --folder-suffix says) under <board>/cert/, and its MANIFEST says what the images are. The knobs
+board. So a run that names a cert preset must name only cert presets, and lands in a flat cert/ sub-folder of
+the package -- bin/Puretone_gen2_<version>/cert/ -- with its own MANIFEST.md there, so the package's own
+MANIFEST (and whatever was hand-written into its Verified section) is left alone. The knobs
 that make a build a cert build -- CERTIF_FORCE_MODE, FALLBACK_FORCE_MODE, SWC_SINGLE_RADIO_ID -- are
 experiment knobs everywhere else and still refused there; a cert preset must carry CERTIF_FORCE_MODE, and a
 cert DG must also pin the ladder, because the cert payload cap is sized for one rung and a step down
 mid-measurement would change the frame on the air.
 
   ./.pixi/bin/pixi.exe run python script/make_release.py rc8 --name H-cert \\
-      unidir-u5a5-rjf-cert-DG unidir-u5a5-rjf-cert-HS
+      unidir-u535-smps-slave-std-set-H-cert-DG unidir-u535-smps-slave-std-set-H-cert-HS
 """
 
 import argparse
@@ -177,7 +178,7 @@ def preset_roles(preset):
 
 
 def is_cert(preset):
-    """A certification preset: boots into cert mode, ships under <board>/cert/, never beside a product image."""
+    """A certification preset: boots into cert mode, ships flat in the package's cert/, never beside a product image."""
     return "cert" in preset.split("-")
 
 
@@ -253,15 +254,17 @@ def build_one(preset, release, full, compact, out_dir, keep_build):
         found = {m.decode() for m in re.findall(rb"\+FW_VERSION: ([^\x00\r\n]+)", data)}
         if found != {full}:
             sys.exit(f"{preset}: {src.name} carries version {sorted(found) or 'absent'}, wanted {full}")
-        sub = board_dir(cache) + ("/cert" if cert else "")
+        # Product images split by board; cert images lie flat in cert/ (their family names already say the board).
+        sub = "" if cert else board_dir(cache)
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
         dst = out_dir / sub / image_name(preset, target, cache)
+        rel = dst.relative_to(out_dir).as_posix()
         if dst.exists():
-            sys.exit(f"{preset}: {sub}/{dst.name} already exists in this package (another preset maps to the "
-                     f"same image name, or the folder is stale -- delete bin/{out_dir.name} and rerun)")
+            sys.exit(f"{preset}: {rel} already exists in this package (another preset maps to the "
+                     f"same image name, or the folder is stale -- delete {out_dir.relative_to(REPO).as_posix()} and rerun)")
         shutil.copyfile(src, dst)
-        rows.append((preset, f"{sub}/{dst.name}", hashlib.md5(data).hexdigest()[:12], len(data)))
-        print(f"ok  {sub}/{dst.name}  {full}  md5 {rows[-1][2]}")
+        rows.append((preset, rel, hashlib.md5(data).hexdigest()[:12], len(data)))
+        print(f"ok  {rel}  {full}  md5 {rows[-1][2]}")
 
     if not rows:
         sys.exit(f"{preset}: no binaries were produced")
@@ -287,13 +290,15 @@ def main():
     if certs and len(certs) != len(args.presets):
         sys.exit("cert presets and product presets do not share a package -- a cert image pairs with nothing and "
                  "looks like a product image until it is on a board. Run them separately.")
-    suffix = args.folder_suffix or ("cert" if certs else "")
+    suffix = args.folder_suffix or ""
 
     release = args.release if args.release.startswith("_") else "_" + args.release
     sdk = sdk_version()
     full = sdk + release  # v2.4.1_rc7, the string every image must carry
     compact = sdk.replace(".", "") + release.lstrip("_")  # v241rc7
     out_dir = REPO / "bin" / (f"Puretone_gen2_{full}" + (f"_{suffix}" if suffix else ""))
+    if certs:
+        out_dir = out_dir / "cert"
 
     known = (REPO / "CMakePresets.json").read_text(encoding="utf-8")
     for p in args.presets:
