@@ -70,14 +70,15 @@
   名字帶 `DG` 的 preset 只出 DG、帶 `HS` 的只出 HS；u535 DG preset 順便編出的 node 是 I2S-slave HS，**不進包**。
 * 包好後再 `grep` 一次每個 `.bin` 的 `+FW_VERSION: `，不要信腳本一次。
 
-**認證包（2026-11-18 加）**：同一支腳本、另一個資料夾，不跟產品映像放一起（cert 映像不配對、不出聲，放在旁邊分不出來）：
+**認證映像（2026-11-18 加）**：同一支腳本，落在產品包裡的 `cert/` 子目錄、平放、自己一份 MANIFEST；只出 u535（決定 2026-11-18，u5a5 不需要）：
 
 ```
-./.pixi/bin/pixi.exe run python script/make_release.py rc8 --name H-cert     unidir-u5a5-rjf-cert-DG unidir-u5a5-rjf-cert-HS     unidir-u535-smps-slave-std-set-H-cert-DG unidir-u535-smps-slave-std-set-H-cert-HS     unidir-u535-smps-slave-std-set-H-cert-HS-r2 unidir-u535-smps-slave-std-set-H-cert-DR-HS
+./.pixi/bin/pixi.exe run python script/make_release.py rc8 --name H-cert     unidir-u535-smps-slave-std-set-H-cert-DG unidir-u535-smps-slave-std-set-H-cert-HS     unidir-u535-smps-slave-std-set-H-cert-HS-r2 unidir-u535-smps-slave-std-set-H-cert-DR-HS
 ```
 
-* 輸出 `bin/Puretone_gen2_v2.4.1_rc8_cert/<board>/cert/`，檔名 `<family>-cert-DG.bin` / `-cert-SR_HS.bin` /
-  `-cert-r2-SR_HS.bin`。五個 preset 都是隱藏的，腳本只認名字帶 `cert` token 的。
+* 輸出 `bin/Puretone_gen2_v2.4.1_rc8/cert/`（平放，`cert/MANIFEST.md` 是它自己的，產品包的 MANIFEST 與手寫的 Verified 不動），
+  檔名 `<family>-cert-DG.bin` / `-cert-SR_HS.bin` / `-cert-r2-SR_HS.bin` / `-cert-DR_HS.bin`。
+  cert preset 都是隱藏的（u5a5 的兩個也留著，要時加進指令即可），腳本只認名字帶 `cert` token 的，透過可見的母 preset 配置。
 * DG 是認證模式 2（48k/24，出貨天花板）加 `FALLBACK_FORCE_MODE=1` 釘階；HS 是模式 5（只有 data 連線，每 10 ms 一包 5 bytes）。
   `-r2` 是單 radio 綁到實體 radio 2 的 HS，給雙 radio 板量第二顆用（headset 線 cert-hs-radio2 的作法）。
   `-DR_HS` 是雙 radio 兩顆一起開的出貨狀態，**認證模式下沒試過**，給要量產品狀態的實驗室；每顆 radio 分開量以 SR/r2 兩顆為準。
@@ -148,9 +149,8 @@ python tools/at_rx_stress.py --port COMx                           # 連線 + �
 
 ### 5.5 認證映像（上板只驗「活著、在打」）
 * 每顆 cert 映像單獨開機：RGB 以 250 ms 翻轉（DG 綠、HS 藍），不需要對端。
-* u5a5 DG：橫幅後統計行有 `Cert. Mode: 2`，audio TX 計數在走；u5a5 HS：`Cert. Mode: 5`，data TX 在走。
-* set-H 三顆沒有 console，只看 LED；有頻譜儀的話看 UWB 頻段有能量。
-* 判準：六顆都會閃、都有發射（`-DR_HS` 不閃或不打就記下來，改用 SR/r2 兩顆）。功率與頻譜由實驗室量，這裡不量。
+* set-H 四顆沒有 console，只看 LED；有頻譜儀的話看 UWB 頻段有能量。（u5a5 cert 映像若有建，統計行會多 `Cert. Mode: 2` / `5`。）
+* 判準：四顆都會閃、都有發射（`-DR_HS` 不閃或不打就記下來，改用 SR/r2 兩顆）。功率與頻譜由實驗室量，這裡不量。
 
 ### 5.6 Soak
 * 一對 u5a5 放音樂連續跑 ≥ 2 小時，最好過夜；radio stall 已知大約 113 分鐘出現。
