@@ -17,19 +17,21 @@ extern "C" {
 /** @brief SDK line this firmware is built from. */
 #define FW_VERSION_SDK  "v2.4.1"
 
-/** @brief Release suffix, INCLUDING its separator. Always "_rcN".
+/** @brief Release suffix, INCLUDING its separator: "_rcN" for a candidate, "_official" once shipped.
  *
  *  Carries the underscore itself rather than having the separator live in the concatenation
  *  below, so the suffix is one value a -D can replace outright without anything having to
  *  know how it joins to the half in front of it.
  *
- *  One shape, for every package including the ones that ship -- decided 2026-09-17. It used
- *  to be a scheme: "_rcN" while a package was a candidate, "" once it shipped, ".1" for a
+ *  Two shapes, both a word after the underscore -- decided 2026-11-19 when v2.4.1 shipped.
+ *  It used to be three: "_rcN" while a package was a candidate, "" once it shipped, ".1" for a
  *  patch on top of something already out. Three spellings of one line meant a version string
  *  had to be interpreted before it could be compared, and the spelling that mattered most --
- *  the bare release -- was the one that read as a field gone missing. So the number just
- *  keeps counting: bump N when cutting a package, whatever the package is for, and keep the
- *  value equal to the bin/<name>/ suffix so the banner, the MANIFEST and the folder agree.
+ *  the bare release -- was the one that read as a field gone missing. So the suffix never goes
+ *  empty: N counts up while packages are candidates, and the one that ships is cut again from
+ *  the same source with "_official", so a customer log says in one token whether the board is
+ *  on a candidate or on the release. Keep the value equal to the bin/<name>/ suffix so the
+ *  banner, the MANIFEST and the folder agree.
  *
  *  The number is not zero-padded -- "_rc6", not "_rc06" -- so it stays the number it is and
  *  widens on its own at "_rc10". The v2.4.0 line used the padded spelling; a line that has
@@ -41,7 +43,7 @@ extern "C" {
  *  CMakeLists.txt adds them; quoting it there lands two sets of quotes on the compiler line.
  */
 #ifndef FW_VERSION_RELEASE
-#define FW_VERSION_RELEASE  "_rc8"
+#define FW_VERSION_RELEASE  "_official"
 #endif
 
 /** @brief What every version print and version query answers: "v2.4.1_rc6".
