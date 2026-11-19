@@ -1,4 +1,4 @@
-# puretone_unidirectional v2.4.1_rc8 —— 測試說明
+# puretone_unidirectional v2.4.1_official —— 測試說明
 
 指令和事件列在最前面 —— 那是 ODM 整合時最常翻的兩節。
 音訊、fallback、回連在第 4 節之後。
@@ -19,9 +19,9 @@
 |---|---|
 | `AT+PING` | `OK` |
 | `AT+HELP` | `+HELP:` 後接指令清單 |
-| `AT+VER` | `+VER: SPARK SDK SR1100 v2.4.1_rc8` |
-| `AT+FW_VERSION?` | `+FW_VERSION: v2.4.1_rc8` |
-| `AT+MODULE_INFO?` | `+MODULE_INFO: HW=<n>,FW=v2.4.1_rc8,Chip=<n>,SN=<16 hex>,Addr=0x<xx>` |
+| `AT+VER` | `+VER: SPARK SDK SR1100 v2.4.1_official` |
+| `AT+FW_VERSION?` | `+FW_VERSION: v2.4.1_official` |
+| `AT+MODULE_INFO?` | `+MODULE_INFO: HW=<n>,FW=v2.4.1_official,Chip=<n>,SN=<16 hex>,Addr=0x<xx>` |
 | `AT+MODULE_RESET` | `OK`，然後 MCU reset |
 | `AT+LE_UWB_CONN_STATUS?` | `+LE_UWB_CONN_STATUS: <n> (<NAME>)`，`0=STANDBY 1=PAIRING 2=CONNECTED 3=CONNECTING` |
 | `AT+LE_UWB_GET_ROLE?` | `+LE_UWB_GET_ROLE: <n> (<NAME>)`，`0=NODE/HS 1=COORDINATOR/DG`（與 `AT+LE_UWB_CONN_STATUS?` 同格式；注意極性與配對模組內部的角色編號相反，以韌體 `AT+HELP` 為準） |
@@ -55,7 +55,7 @@ v2.4.1_rc3 起才是 dB；更早的版本回的是 transceiver 原始碼值（�
 ### 開機
 
 ```
-+EVENT: BUILD: v2.4.1_rc8 role=<COORDINATOR|NODE> <date> <time>
++EVENT: BUILD: v2.4.1_official role=<COORDINATOR|NODE> <date> <time>
 +EVENT: LE_UWB_READY
 ```
 
@@ -190,17 +190,17 @@ u5a5 的 ST-Link VCP 是另一個 UART，**上面什麼都沒有** —— 那是
 所以**交錯只會發生在整行之間**：
 
 ```
-[DG] v241_rc8 12340 fb=1 48kHz 24-bit  tx=600/s idle=0/s ...
+[DG] v241_official 12340 fb=1 48kHz 24-bit  tx=600/s idle=0/s ...
 +EVENT: LE_UWB_CONNECTED
-[DG] v241_rc8 13340 fb=1 ...
+[DG] v241_official 13340 fb=1 ...
 ```
 
-不該出現 `[DG] v241_rc8 1234 fb=+EVENT: LE_` 這種字元中間被切斷的情況。**看到就回報。**
+不該出現 `[DG] v241_official 1234 fb=+EVENT: LE_` 這種字元中間被切斷的情況。**看到就回報。**
 
 開機第一行（送到 console；SMPS 上就是 AT 那一條，u5a5 上是 USB CDC）：
 
 ```
-[BOOT] puretone_unidirectional coordinator u535 r1 v2.4.1_rc8 <date> <time>
+[BOOT] puretone_unidirectional coordinator u535 r1 v2.4.1_official <date> <time>
 ```
 
 **這行是接電之後幾毫秒就送出的**，terminal 開得晚就會錯過。想看它就先開 terminal 再上電。
@@ -264,8 +264,8 @@ u5a5 的 ST-Link VCP 是另一個 UART，**上面什麼都沒有** —— 那是
 ## 6. 一行 log 怎麼讀
 
 ```
-[HS] v241_rc8 55493 fb=4 24kHz ADPCM   rx=600/s rej=0/s miss=3106/s fill=16% lm=170
-[DG] v241_rc8 55493 fb=4 24kHz ADPCM   tx=600/s idle=1187/s cca_fail=0/s tx_drop=0/s
+[HS] v241_official 55493 fb=4 24kHz ADPCM   rx=600/s rej=0/s miss=3106/s fill=16% lm=170
+[DG] v241_official 55493 fb=4 24kHz ADPCM   tx=600/s idle=1187/s cca_fail=0/s tx_drop=0/s
 ```
 
 `55493` 是開機毫秒數。`fb=` 是目前階數：
@@ -289,18 +289,19 @@ u5a5 的 ST-Link VCP 是另一個 UART，**上面什麼都沒有** —— 那是
 
 ## 7. 測 audio 時最需要注意的三件事
 
-### 7.1 停在 24 kHz 是預期行為，不是故障
+### 7.1 掉到 24 kHz 之後回升很慢，是預期行為，不是故障
 
-階梯一旦**真的因為鏈路變差**從 fb=3 掉到 fb=4，就會**釘在那裡不再往上爬**。會印：
+階梯因為鏈路變差掉到 fb=4 之後**會**爬回來，但爬得慢：每升一階都要 HS 回報的 link margin
+與 CCA 失敗率**兩個條件同時連續**達標，任一次取樣不合格就歸零重數。
+4→3 要 link margin 連續 3 s 且 CCA 連續 15 s 乾淨；3→2 要 2 s 且 10 s；2→1 要 4 s 且 30 s。
+鏈路完全乾淨時從 fb=4 回到 fb=1 也要將近一分鐘；鏈路在邊緣就會一直待在低階。
 
-```
-[FB] stepped down to the bottom rung; pinned
-```
+這是刻意的：掉到底的鏈路若急著往上爬，爬上去、失敗、再掉下來的震盪比多待幾十秒在 24 kHz
+更難聽；4→3 特別慢是因為 fb=3 與 fb=4 之間切換重取樣器會有一聲 pop。
 
-這是刻意的：已經掉到底的鏈路通常會爬上去、失敗、再掉下來，
-而那個來回震盪比一直待在 24 kHz 更難聽。
-
-**「聽起來一直是 24 kHz」不要當成 bug 回報**，除非它是在鏈路明明很好的時候發生的。
+**「一直停在 24 kHz」不要當成 bug 回報**，除非 `lm=` 一直很高、`cca_fail=0/s` 持續超過一分鐘
+還沒升階。舊版說明寫「掉到底就釘住、印 `[FB] stepped down to the bottom rung; pinned`」，
+那是 rc2 之前釘底開著時的行為，現在不釘底、也不印那行。
 
 ### 7.2 重開機不會把階梯拖下去
 

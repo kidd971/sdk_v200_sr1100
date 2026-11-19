@@ -27,6 +27,10 @@
 
 ## 1. 版本字串：rc8 → official
 
+**完成 2026-11-19**：客戶跑 rc8 一天沒有回報問題，`da8c0fb`（`[ver] cut v2.4.1_official`）只改
+`fw_version.h`，重跑 §3 出 `bin/Puretone_gen2_v2.4.1_official/`（五個產品 preset + `cert/` 四顆），
+十一顆映像都讀回 `v2.4.1_official`，無殘留 `rc8` 字串。tag `v2.4.1`。
+
 決定（2026-11-12）：先以 `v2.4.1_rc8` 建包、跑完 §4–§5；全部通過後把 `FW_VERSION_RELEASE` 改成
 `"_official"`，**同一個 commit 的程式碼**只改版號重編，出 `bin/Puretone_gen2_v2.4.1_official/`，tag `v2.4.1`。
 
@@ -120,8 +124,9 @@ u535 LDO 不用。
 * mass-erase 後開機 → 進配對 → 配對成功。
 * 按鍵（配對中長按）解除配對 → 下次開機是配對不是回連。
 * 回連兩種順序：DG 先開 / HS 先開，各自 10 s 內回來。
-* IDLE 路徑：一端關掉超過 10 s 再開，另一端**不**重新配對，後開的那端加入。
-* 判準：`+EVENT:` 序列與 readme §4、§5 一致，沒有多餘的 PAIR 事件。
+* IDLE 路徑（rc8 起）：一端單獨開機，8 s 等不到對方、再過 3 s 自動進配對；對方開機後也一樣
+  逾時進配對，兩端配上。這條路徑**有** PAIR 事件是預期的（rc7 以前是只等不配對）。
+* 判準：`+EVENT:` 序列與 readme §4、§5 一致；回連成功的路徑沒有 PAIR 事件。
 
 ### 5.3 音訊與階梯（u5a5 才做得到）
 * 放音樂，連上後停在第 1 階（48k/24-bit），`AT+LE_UWB_GET_QUALITY?` 回 GOOD。
@@ -195,5 +200,4 @@ python tools/at_rx_stress.py --port COMx                           # 連線 + �
   （`puretone_unidirectional_coord.c` 的 `mode_cfg.cca_good_time_sec` / `link_margin_good_time_sec`，
   hysteresis 20 在 `sac_fallback.c` 預設）。乾淨鏈路 4 回 1 也要近一分鐘。要調的是這幾個秒數，4→3 的 15 s 是刻意最慢
   （3/4 之間換 resampler 有 pop，見該段註解），縮短前先聽震盪。
-* readme §7.1 仍寫「掉到 fb=4 就釘住」並引用 `[FB] stepped down to the bottom rung; pinned`，那是釘底開著時的行為，
-  rc8 不印這行。**正式版前改**（純文件）：改成上面的回升條件。
+* ~~readme §7.1 仍寫「掉到 fb=4 就釘住」~~ 已於 2026-11-19 改成上面的回升條件（純文件，official 之前）。
