@@ -5,9 +5,9 @@
 
 單向音訊：**DG（coordinator）送，HS（node）收**。24 kHz stereo、5 階 fallback、ISI 1。
 
-檔名 `dg-` 是送端，`hs-` 是收端。**燒錯角色的症狀是「完全沒聲音」**，
-跟其他故障長得一樣 —— 開機那行會告訴你燒的是哪一包。
-哪塊板、驗到什麼程度，看同目錄的 `MANIFEST.txt`。
+檔名結尾 `-DG.bin` 是送端，`-SR_HS.bin` / `-DR_HS.bin` 是收端（單 / 雙 radio）。
+**燒錯角色的症狀是「完全沒聲音」**，跟其他故障長得一樣 —— 開機那行會告訴你燒的是哪一包。
+哪塊板、驗到什麼程度，看同目錄的 `MANIFEST.md`；版本沿革看 `REVISION_HISTORY.md`。
 
 ---
 
@@ -332,7 +332,7 @@ u5a5 的 ST-Link VCP 是另一個 UART，**上面什麼都沒有** —— 那是
 | **開機回連逾時 8 s、逾時後自動配對**（rc8 起） | rc7 是 10 s 且逾時後只等不配對。rc8 逾時再 3 s 就進配對，見 §4；因此 rc7 與 rc8 不能混用 |
 | **u5a5 的 console** | **預設走 USB CDC**（`36847a5` 起），插著供電的 USB 就看得到。更早的 binary 是跟 AT 共用 USART2 expansion 排針。`-DCONSOLE_ON_CDC=0` 可編回去。見 [console_at_uart_routing.md](console_at_uart_routing.md) |
 
-各板子還有什麼驗過、什麼沒驗過，看 `MANIFEST.txt`。
+各板子還有什麼驗過、什麼沒驗過，看 `MANIFEST.md`。
 
 ---
 
