@@ -104,6 +104,18 @@
 #ifndef SWC_CCA_ENABLED
 #define SWC_CCA_ENABLED 1
 #endif
+/* Seconds the node's link margin must stay good on a rung before the ladder climbs off it
+ * (fb3 -> fb2 and fb2 -> fb1). The climb looks at link margin only, the way down at the TX queue
+ * load: on a strong link that still retransmits a lot (PA board at close range) the margin is
+ * always good, so the stock 2 s / 4 s make the ladder climb, back up, drop and climb again every
+ * few seconds, with an audible break at each switch. A longer wait does not cure the
+ * retransmissions, it only makes the attempts rare. Bench knobs, -DFBK3_UP_WAIT_SEC= / -DFBK2_UP_WAIT_SEC=. */
+#ifndef FBK3_UP_WAIT_SEC
+#define FBK3_UP_WAIT_SEC 2
+#endif
+#ifndef FBK2_UP_WAIT_SEC
+#define FBK2_UP_WAIT_SEC 4
+#endif
 /* Poll/print cadence for the link watch in ms. */
 #define LINK_WATCH_INTERVAL_MS 500
 /* Temporarily silence the per-second statistics dump so the CDC port only shows the
@@ -1436,7 +1448,7 @@ static void app_audio_core_init(void)
     mode_cfg.cca_good_fail_count_threshold_perc = 60;
     mode_cfg.cca_good_time_sec = 30;
     mode_cfg.link_margin_threshold = 40;
-    mode_cfg.link_margin_good_time_sec = 4;
+    mode_cfg.link_margin_good_time_sec = FBK2_UP_WAIT_SEC;
     mode_cfg.sample_count = MAIN_CHANNEL_FBK_2_SAMPLE_COUNT;
     mode_index = sac_fallback_add_mode(&main_channel_fallback_instance, "48kHz 16-bit", mode_cfg, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
@@ -1458,7 +1470,7 @@ static void app_audio_core_init(void)
     mode_cfg.cca_good_fail_count_threshold_perc = 60;
     mode_cfg.cca_good_time_sec = 10;
     mode_cfg.link_margin_threshold = 40;
-    mode_cfg.link_margin_good_time_sec = 2;
+    mode_cfg.link_margin_good_time_sec = FBK3_UP_WAIT_SEC;
     mode_cfg.sample_count = MAIN_CHANNEL_FBK_3_SAMPLE_COUNT;
     mode_index = sac_fallback_add_mode(&main_channel_fallback_instance, "24kHz ADPCM", mode_cfg, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
