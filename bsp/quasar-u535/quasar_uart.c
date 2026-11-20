@@ -234,6 +234,13 @@ void quasar_uart_transmit_string_irq(quasar_uart_selection_t uart_selection, cha
     QUASAR_SET_BIT(uart_instance->CR1, USART_CR1_TXEIE_Msk);
 }
 
+uint32_t quasar_uart_get_tx_fifo_free(quasar_uart_selection_t uart_selection)
+{
+    /* A 16-bit read is atomic on this core, and the handler only ever lowers the count,
+     * so the value read here can only understate the free space. */
+    return QUASAR_FIFO_BUFFER_SIZE - quasar_fifo_get_count(&quasar_uart_fifo_tx[uart_selection]);
+}
+
 uint8_t quasar_uart_receive_irq(quasar_uart_selection_t uart_selection)
 {
     uint8_t received_data = 0;

@@ -20,6 +20,10 @@
 
 /* CONSTANTS ******************************************************************/
 #define EXPANSION_UART_TX_TIMEOUT_MS                  1000
+/* u535 stats / LINK_WATCH output on UART4: bytes handed to the TX FIFO per critical section.
+ * Interrupts are masked while a chunk is pushed, so this bounds what a log line can add to the
+ * radio IRQ latency (a few microseconds) whatever the length of the line. */
+#define STATS_UART_PUSH_CHUNK                         16
 
 /*
  * AT console routing.
@@ -470,9 +474,17 @@ void facade_stats_write(char *string)
      * AT console (PA3/PA2), which is deliberately left untouched (its PA2 RX pad is unreliable
      * and, on the DG, LPUART1 output was not reaching anything). Lazily init UART4 on first use;
      * debug_enabled is false so quasar_debug_init never claimed UART4, and we avoid its extra
-     * DEBUG_IO (PA4) GPIO config by initialising only the two ST-Link UART pins here. */
+     * DEBUG_IO (PA4) GPIO config by initialising only the two ST-Link UART pins here.
+     *
+     * Non-blocking: the line goes into the BSP's TX FIFO and the UART4 interrupt, at the lowest
+     * priority, clocks it out. The blocking write this replaces held the main loop for the whole
+     * line (about 20 ms for a LINK_WATCH line at 115200), which stalled the DG's audio path on
+     * the PA board. A line that does not fit in the FIFO is dropped whole, never truncated and
+     * never waited for; the next line that fits is preceded by the number dropped. */
     static bool stlink_uart_ready = false;
-    quasar_bsp_status_t err = QUASAR_OK;
+    static uint32_t dropped_lines;
+    uint32_t length = strlen(string);
+    uint8_t *data = (uint8_t *)string;
 
     if (!stlink_uart_ready) {
         quasar_gpio_config_t gpio_tx = {
@@ -498,7 +510,7 @@ void facade_stats_write(char *string)
             .baud_rate      = QUASAR_UART_BAUD_RATE_115200,
             .parity         = QUASAR_UART_PARITY_NONE,
             .stop           = QUASAR_UART_STOP_BITS_1B,
-            .irq_priority   = QUASAR_IRQ_PRIORITY_NONE,  /* TX-only, no RX IRQ */
+            .irq_priority   = QUASAR_IRQ_PRIORITY_15,  /* below everything, PendSV included */
             .gpio_config_tx = gpio_tx,
             .gpio_config_rx = gpio_rx,
         };
@@ -506,8 +518,27 @@ void facade_stats_write(char *string)
         stlink_uart_ready = true;
     }
 
-    quasar_uart_transmit_blocking(QUASAR_DEF_UART_SELECTION_DEBUG, (uint8_t *)string,
-                                  strlen(string), EXPANSION_UART_TX_TIMEOUT_MS, &err);
+    if (dropped_lines != 0) {
+        char note[32];
+        int note_length = snprintf(note, sizeof(note), "[log drop %lu]\r\n", (unsigned long)dropped_lines);
+
+        if ((note_length > 0) && ((uint32_t)note_length + length <=
+                                  quasar_uart_get_tx_fifo_free(QUASAR_DEF_UART_SELECTION_DEBUG))) {
+            quasar_uart_transmit_bytes_irq(QUASAR_DEF_UART_SELECTION_DEBUG, (uint8_t *)note, (uint32_t)note_length);
+            dropped_lines = 0;
+        }
+    }
+    if ((dropped_lines != 0) || (length > quasar_uart_get_tx_fifo_free(QUASAR_DEF_UART_SELECTION_DEBUG))) {
+        dropped_lines++;
+        return;
+    }
+    while (length > 0) {
+        uint32_t chunk = (length > STATS_UART_PUSH_CHUNK) ? STATS_UART_PUSH_CHUNK : length;
+
+        quasar_uart_transmit_bytes_irq(QUASAR_DEF_UART_SELECTION_DEBUG, data, chunk);
+        data += chunk;
+        length -= chunk;
+    }
 #else
     /* u5a5 EVK and other boards print stats over the USB CDC port. */
     facade_print_string(string);

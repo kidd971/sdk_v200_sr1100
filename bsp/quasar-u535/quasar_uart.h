@@ -159,6 +159,15 @@ void quasar_uart_transmit_bytes_irq(quasar_uart_selection_t uart_selection, uint
  */
 void quasar_uart_transmit_string_irq(quasar_uart_selection_t uart_selection, char *string_to_transmit, uint32_t size);
 
+/** @brief Get the free space of the FIFO buffer used for interrupt transmission.
+ *
+ *  @note This function should be used only if the UART instance has been initialized with IRQ.
+ *
+ *  @param[in] uart_selection  Selected UART peripheral.
+ *  @return Number of bytes the transmission FIFO buffer can still take.
+ */
+uint32_t quasar_uart_get_tx_fifo_free(quasar_uart_selection_t uart_selection);
+
 /** @brief Retrieve received data from the associated FIFO buffer used for reception.
  *
  *  Received data is automatically pushed into the reception FIFO buffer using interrupts.
