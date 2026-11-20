@@ -2139,21 +2139,29 @@ static bool should_print_stats(void)
  *         facade_stats_write (board-aware: ST-Link VCP / UART4 PC10-PC11 on U535, USB CDC
  *         elsewhere). Non-asserting reads, so it keeps running through a link drop.
  *
- *  Line format:
- *    [LW seq t=<ms>] <OK|LOST> fb=<mode> node_lm=<n> bk_ok=<n> bk_miss=<n> ... cca_fail=<n>
- *        tx_slot=<n> tx_noframe=<n> tx_drop=<n> swc=<RUN|STOP> send_err=<e>(<n>)
+ *  Line format (kept short: it goes out a 115200 UART every 500 ms):
+ *    DG t=<ms> conn=<OK|LOST> fb=<mode> lm=<n> ack_rssi=<n> bk_rssi=<n> bk_avg=<n>
+ *       bk_ok=<n> bk_miss=<n> slot=<n> nofr=<n> drop=<n> cca=<n> prod=<n>
+ *    DG t=<ms> link <DROPPED|RECOVERED>      on the tick the audio connection changes state
+ *
+ *    conn   the audio connection is up (OK) or the SWC reports it disconnected (LOST)
+ *    lm     link margin the node last reported (drives the ladder); ack_rssi / bk_rssi / bk_avg
+ *           are what the DG itself measures on the node's ACKs and back-channel frames
+ *    slot / nofr / drop / cca   audio TX timeslots, slots with nothing to send, frames dropped, CCA aborts
+ *    prod   audio packets produced per second
+ *    Not printed: the SWC state, the send-error count and the DG's RNSI. The first two never moved on
+ *    any log; the RNSI still goes to the node, which prints it as dg_rnsi=.
  *
  *  How to read it against the HS log:
- *    - node_lm low/0 while the HS prints lm=255  => HS->DG back channel is dead; the DG
+ *    - lm low/0 while the HS prints lm=255  => HS->DG back channel is dead; the DG
  *      never learns the link is good and keeps audio at the worst fallback. Watch bk_ok/
  *      bk_miss: if bk_miss climbs and bk_ok stalls, the node's reports are not arriving.
- *    - tx_noframe climbing in lockstep with the HS rx_miss => the DG audio producer is
+ *    - nofr climbing in lockstep with the HS rx_miss => the DG audio producer is
  *      starved (nothing queued to send), so the HS sees empty slots. Not an RF problem.
  *    - fb mode here is what the DG decided and transmits; the node follows it. */
 static void link_watch(void)
 {
     static uint32_t tick_start;
-    static uint32_t seq;
     static bool initialized;
     static bool prev_connected;
     static uint32_t produce_prev;
@@ -2179,7 +2187,6 @@ static void link_watch(void)
     bool connected = swc_connection_get_connect_status(tx_audio_conn, &conn_err);
     swc_statistics_t *tx_stats = swc_connection_update_stats(tx_audio_conn, &tx_err);
     swc_statistics_t *bk_stats = swc_connection_update_stats(rx_data_conn, &bk_err);
-    swc_status_t swc_state = swc_get_status();
     uint8_t fb_mode = sac_fallback_get_current_mode(&main_channel_fallback_instance, &fb_status);
 
     uint32_t tx_slot = (tx_stats != NULL) ? tx_stats->tx_timeslot_occurrence : 0;
@@ -2225,23 +2232,21 @@ static void link_watch(void)
         prev_connected = connected;
         initialized = true;
     } else if (connected != prev_connected) {
-        snprintf(line, sizeof(line), "\r\n[LW EVENT t=%lu] link %s\r\n",
+        snprintf(line, sizeof(line), "DG t=%lu link %s\r\n",
                  (unsigned long)now, connected ? "RECOVERED" : "DROPPED");
         facade_stats_write(line);
         prev_connected = connected;
     }
 
     snprintf(line, sizeof(line),
-             "[LW %lu t=%lu] %s fb=%u node_lm=%u ack_rssi=%lu bk_rssi=%lu bk_rssi_avg=%lu rnsi=%lu bk_ok=%lu bk_miss=%lu "
-             "tx_slot=%lu tx_noframe=%lu tx_drop=%lu cca_fail=%lu prod=%lu/s swc=%s send_err=%d(%lu)\r\n",
-             (unsigned long)seq++, (unsigned long)now, connected ? "OK  " : "LOST",
+             "DG t=%lu conn=%s fb=%u lm=%u ack_rssi=%lu bk_rssi=%lu bk_avg=%lu bk_ok=%lu bk_miss=%lu "
+             "slot=%lu nofr=%lu drop=%lu cca=%lu prod=%lu\r\n",
+             (unsigned long)now, connected ? "OK" : "LOST",
              (unsigned)fb_mode, (unsigned)s_node_rx_lm,
              (unsigned long)ack_rssi, (unsigned long)bk_rssi, (unsigned long)bk_rssi_avg,
-             (unsigned long)bk_rnsi, (unsigned long)bk_ok, (unsigned long)bk_miss,
+             (unsigned long)bk_ok, (unsigned long)bk_miss,
              (unsigned long)tx_slot, (unsigned long)tx_noframe, (unsigned long)tx_drop,
-             (unsigned long)tx_cca_fail, (unsigned long)prod_rate,
-             (swc_state == SWC_STATUS_RUNNING) ? "RUN" : "STOP",
-             (int)s_last_send_err, (unsigned long)s_send_err_count);
+             (unsigned long)tx_cca_fail, (unsigned long)prod_rate);
     facade_stats_write(line);
 }
 #endif /* LINK_WATCH */
