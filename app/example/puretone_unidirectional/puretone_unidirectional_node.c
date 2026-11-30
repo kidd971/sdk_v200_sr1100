@@ -471,9 +471,10 @@ int main(void)
     };
     facade_set_button_callbacks(button_callbacks);
 
-    /* Every boot starts on the on-board codec -- the selection is deliberately not stored -- so
-     * light its LED now rather than leave both dark until the first press. LED only: the mux
-     * line itself is put there by quasar_audio_init_sai() each time the audio comes up. */
+    /* Every boot starts on the on-board codec -- the selection is deliberately not stored. This
+     * tells the backend the role and the selection so its LED can follow the jack from the first
+     * pass of the main loop. LED only: the mux line itself is put there by
+     * quasar_audio_init_sai() each time the audio comes up. */
     facade_i2s_mux_status(false, false);
 
     /* Audio process timer initialization. */
@@ -532,6 +533,7 @@ int main(void)
     while (1) {
         facade_button_handling();
         at_cmd_core_process();
+        facade_i2s_mux_status_process();
 
 #if BOOT_RECONNECT_REPAIR_MS
         auto_repair_tick();

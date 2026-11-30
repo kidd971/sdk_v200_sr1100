@@ -975,25 +975,93 @@ bool unidir_backend_i2s_mux_is_ext(void)
     return s_i2s_mux_ext;
 }
 
-void facade_i2s_mux_status(bool use_ext, bool coordinator)
-{
-#if !NO_CODEC
-    const quasar_led_peripherals_t on_board_led = coordinator ? QUASAR_LED_LINEIN : QUASAR_LED_HPJACK;
+/* What facade_i2s_mux_status() was last told, kept so the poll can redraw without the app
+ * passing it again. s_i2s_led_valid stays false until the app has said which role this is. */
+static bool s_i2s_led_use_ext;
+static bool s_i2s_led_coordinator;
+static bool s_i2s_led_valid;
 
-    if (facade_is_certification_mode_active()) {
+/* How often the jack is looked at. A plug is a human-speed event; on the node each look is a
+ * blocking I2C read from the main loop, so there is no reason to do it faster. */
+#define I2S_SOURCE_LED_POLL_MS 250
+
+#if !NO_CODEC
+bool unidir_backend_hp_jack_present(void);
+
+/** @brief Whether a cable is in the LINE IN jack: LINEIN_DETECT (PC4) high.
+ *
+ *  The pin is a plain jack switch, so it answers with the audio down as well. It is configured
+ *  here as well as in quasar_audio_init_sai(), with the same settings, because that only runs
+ *  once a peer exists and an unpaired coordinator would otherwise read a pin still in its
+ *  reset (analog) mode -- always low.
+ */
+static bool line_in_present(void)
+{
+    static bool configured;
+
+    if (!configured) {
+        quasar_gpio_config_t linein_detect = {
+            .port = QUASAR_DEF_LINEIN_DETECT_PORT,
+            .pin = QUASAR_DEF_LINEIN_DETECT_PIN,
+            .mode = QUASAR_GPIO_MODE_INPUT,
+            .type = QUASAR_GPIO_TYPE_NONE,
+            .pull = QUASAR_GPIO_PULL_NONE,
+            .speed = QUASAR_GPIO_SPEED_VERY_HIGH,
+            .alternate = QUASAR_GPIO_ALTERNATE_NONE,
+        };
+        quasar_gpio_init(linein_detect);
+        configured = true;
+    }
+    return quasar_gpio_read_state(QUASAR_DEF_LINEIN_DETECT_PORT, QUASAR_DEF_LINEIN_DETECT_PIN);
+}
+
+/** @brief Redraw the I2S source LEDs from the stored selection and the jack as it is now.
+ */
+static void i2s_source_led_refresh(void)
+{
+    const quasar_led_peripherals_t on_board_led = s_i2s_led_coordinator ? QUASAR_LED_LINEIN : QUASAR_LED_HPJACK;
+    bool plugged;
+
+    if (!s_i2s_led_valid || facade_is_certification_mode_active()) {
         return;
     }
-    if (use_ext) {
+    if (s_i2s_led_use_ext) {
         quasar_led_clear(on_board_led);
         quasar_led_set(QUASAR_LED_USB);
-    } else {
-        quasar_led_clear(QUASAR_LED_USB);
-        quasar_led_set(on_board_led);
+        return;
     }
-#else
-    /* No mux and no codec: the I2S is on the header and cannot be anywhere else. */
-    (void)use_ext;
-    (void)coordinator;
+    quasar_led_clear(QUASAR_LED_USB);
+    plugged = s_i2s_led_coordinator ? line_in_present() : unidir_backend_hp_jack_present();
+    if (plugged) {
+        quasar_led_set(on_board_led);
+    } else {
+        quasar_led_clear(on_board_led);
+    }
+}
+#endif /* !NO_CODEC */
+
+void facade_i2s_mux_status(bool use_ext, bool coordinator)
+{
+    s_i2s_led_use_ext = use_ext;
+    s_i2s_led_coordinator = coordinator;
+    s_i2s_led_valid = true;
+#if !NO_CODEC
+    i2s_source_led_refresh();
+#endif
+    /* Otherwise no mux and no codec: the I2S is on the header and cannot be anywhere else. */
+}
+
+void facade_i2s_mux_status_process(void)
+{
+#if !NO_CODEC
+    static uint32_t last_poll_ms;
+    uint32_t now = facade_get_tick_ms();
+
+    if ((now - last_poll_ms) < I2S_SOURCE_LED_POLL_MS) {
+        return;
+    }
+    last_poll_ms = now;
+    i2s_source_led_refresh();
 #endif
 }
 
