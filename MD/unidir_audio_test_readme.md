@@ -1,4 +1,4 @@
-# puretone_unidirectional v2.4.1_official —— 測試說明
+# puretone_unidirectional v2.4.2_rc1 —— 測試說明
 
 指令和事件列在最前面 —— 那是 ODM 整合時最常翻的兩節。
 音訊、fallback、回連在第 4 節之後。
@@ -19,9 +19,9 @@
 |---|---|
 | `AT+PING` | `OK` |
 | `AT+HELP` | `+HELP:` 後接指令清單 |
-| `AT+VER` | `+VER: SPARK SDK SR1100 v2.4.1_official` |
-| `AT+FW_VERSION?` | `+FW_VERSION: v2.4.1_official` |
-| `AT+MODULE_INFO?` | `+MODULE_INFO: HW=<n>,FW=v2.4.1_official,Chip=<n>,SN=<16 hex>,Addr=0x<xx>` |
+| `AT+VER` | `+VER: SPARK SDK SR1100 v2.4.2_rc1` |
+| `AT+FW_VERSION?` | `+FW_VERSION: v2.4.2_rc1` |
+| `AT+MODULE_INFO?` | `+MODULE_INFO: HW=<n>,FW=v2.4.2_rc1,Chip=<n>,SN=<16 hex>,Addr=0x<xx>` |
 | `AT+MODULE_RESET` | `OK`，然後 MCU reset |
 | `AT+LE_UWB_CONN_STATUS?` | `+LE_UWB_CONN_STATUS: <n> (<NAME>)`，`0=STANDBY 1=PAIRING 2=CONNECTED 3=CONNECTING` |
 | `AT+LE_UWB_GET_ROLE?` | `+LE_UWB_GET_ROLE: <n> (<NAME>)`，`0=NODE/HS 1=COORDINATOR/DG`（與 `AT+LE_UWB_CONN_STATUS?` 同格式；注意極性與配對模組內部的角色編號相反，以韌體 `AT+HELP` 為準） |
@@ -35,7 +35,7 @@
 | `AT+BATTERY?` | `+BATTERY: <0-100>` |
 | `AT+CONN_LM?` | `+CONN_LM: <n>dB` 或 `+CONN_LM: N/A` |
 | `AT+CONN_QUALITY?` | `+CONN_QUALITY: GOOD` / `WEAK` / `CRITICAL` / `N/A`，見 §2 |
-| `AT+I2S_MUX` | `+I2S_MUX: <sel>`，板內 codec 選擇 |
+| `AT+I2S_MUX` | `+I2S_MUX: <sel>`，切換板內 codec / 外部 I2S。與**按鍵 2** 共用同一個狀態（`v2.4.2_rc1` 起，見 §4） |
 
 **`AT+CONN_LM?` 兩端意義不同**（PRD 未收錄，依決定不收）：
 兩端都量**自己的 data 連線**（每 10 ms 無條件收到，所以沒在播音訊時也有數字），
@@ -55,7 +55,7 @@ v2.4.1_rc3 起才是 dB；更早的版本回的是 transceiver 原始碼值（�
 ### 開機
 
 ```
-+EVENT: BUILD: v2.4.1_official role=<COORDINATOR|NODE> <date> <time>
++EVENT: BUILD: v2.4.2_rc1 role=<COORDINATOR|NODE> <date> <time>
 +EVENT: LE_UWB_READY
 ```
 
@@ -200,7 +200,7 @@ u5a5 的 ST-Link VCP 是另一個 UART，**上面什麼都沒有** —— 那是
 開機第一行（送到 console；SMPS 上就是 AT 那一條，u5a5 上是 USB CDC）：
 
 ```
-[BOOT] puretone_unidirectional coordinator u535 r1 v2.4.1_official <date> <time>
+[BOOT] puretone_unidirectional coordinator u535 r1 v2.4.2_rc1 <date> <time>
 ```
 
 **這行是接電之後幾毫秒就送出的**，terminal 開得晚就會錯過。想看它就先開 terminal 再上電。
@@ -227,7 +227,16 @@ u5a5 的 ST-Link VCP 是另一個 UART，**上面什麼都沒有** —— 那是
 | 連線中 | u535：**藍燈恆亮**，斷線（`LE_UWB_DISCONNECTED`）即熄、重連再亮；不再有封包閃爍（`v2.4.1_rc5` 起）<br>u5a5：配對成功後綠燈恆亮 |
 | 開機回連中 | **快閃 ×5**（100 ms） |
 | 回連逾時 | 單次慢閃（300 ms） |
-| audio 走起來 | LED_USER_4 跟著對面的按鍵狀態 |
+| I2S 來源（僅 u5a5，`v2.4.2_rc1` 起） | 板內 codec：DG 亮 **LINE IN** 燈、HS 亮 **HP JACK** 燈<br>外部 I2S：亮 **USB** 燈<br>兩者互斥、恆亮，配對/解除配對不影響 |
+
+**按鍵 2 切換內部 / 外部 I2S**（`v2.4.2_rc1` 起，DG 與 HS 都是，僅 u5a5 有 mux）：短按一次切一次，
+console 印 `[I2S] mux -> EXT` 或 `[I2S] mux -> ON_BOARD`，效果與 `AT+I2S_MUX` 完全相同。
+**每次開機都回到板內 codec**，選擇不存 flash。u535 沒有 mux，I2S 永遠走擴充座。
+
+- 按鍵 2 原本在 DG 上的「手動循環 fallback 階」已移除；台架要釘階請用 `-DFALLBACK_FORCE_MODE=<n>`。
+- 按鍵 2 不再點亮對面的 LED_USER_4（`button_state` 欄位保留、固定送 0）。
+- 開機時按住按鍵 2 進 certification 選單的行為不變。
+- 切到外部 I2S 而擴充座沒有 clock 時聲音會停（SAI 是 slave），切回板內後是否自行恢復**尚待台架確認**。
 
 **第一次要配對**：兩邊都按配對鍵，或兩邊都下 `AT+LE_UWB_PAIR`。
 之後**開機會自動回連**，配對結果存在 flash 裡。
