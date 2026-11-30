@@ -375,9 +375,6 @@ typedef enum {
                             whenever it does boot. */
 } boot_reconnect_result_t;
 
-/* Forced fallback state, starts in automatic mode. */
-static fallback_states_t fallback_state;
-
 /* Main channel audio sample accumulator settings. */
 uint8_t main_channel_acc_mul[] = MAIN_CHANNEL_ACC_MUL;
 uint8_t main_channel_acc_div[] = MAIN_CHANNEL_ACC_DIV;
@@ -396,7 +393,8 @@ static void audio_process_callback(void);
 static void data_callback(void);
 static void pairing_process_callback(void);
 static void pairing_button_callback(void);
-static void change_fallback_state(void);
+static void i2s_mux_button_callback(void);
+static void i2s_mux_apply(bool use_ext);
 
 /* **** Processing stages **** */
 static void app_audio_core_fallback_interface_init(sac_processing_interface_t *iface);
@@ -470,7 +468,7 @@ int main(void)
     at_cmd_core_register_link_margin_cb(at_get_link_margin);
     at_cmd_core_register_fb_rung_cb(at_get_fb_rung);
     at_cmd_core_register_cmd_tx_cb(at_cmd_tx);
-    at_cmd_core_register_i2s_mux_cb(facade_set_i2s_mux);
+    at_cmd_core_register_i2s_mux_cb(i2s_mux_apply);
     at_cmd_core_notify_build(AT_CMD_CORE_BUILD_ID);
     at_cmd_core_notify_uwb_ready();
 
@@ -505,9 +503,14 @@ int main(void)
 
     facade_button_callbacks_t button_callbacks = {
         .pairing_callback = pairing_button_callback,
-        .fallback_callback = change_fallback_state,
+        .i2s_mux_callback = i2s_mux_button_callback,
     };
     facade_set_button_callbacks(button_callbacks);
+
+    /* Every boot starts on the on-board codec -- the selection is deliberately not stored -- so
+     * light its LED now rather than leave both dark until the first press. LED only: the mux
+     * line itself is put there by quasar_audio_init_sai() each time the audio comes up. */
+    facade_i2s_mux_status(false, true);
 
     /* Audio process timer initialization. */
     facade_audio_process_timer_init(audio_process_callback);
@@ -1680,10 +1683,6 @@ static void app_audio_core_compression_discard_interface_init(sac_processing_int
  *  could not hold a higher rung -- and a peer that has been silent for
  *  NODE_RESTART_SILENCE_MS is not that link any more. An obstruction, an order of magnitude
  *  shorter, is the same link and keeps its pin.
- *
- *  A manual selection from the button beats all of it. fallback_state leaves FALLBACK_AUTO
- *  only when a person has chosen a rung, and overriding that would make the button
- *  unreliable in exactly the situation someone reaches for it.
  */
 static void fallback_hold_handler(void)
 {
@@ -1698,11 +1697,6 @@ static void fallback_hold_handler(void)
     const uint8_t bottom_mode = (uint8_t)(FALLBACK_STATE_COUNT - 2);
     uint8_t mode;
     bool peer_present;
-
-    /* A person has taken the ladder; leave it alone. */
-    if (fallback_state != FALLBACK_AUTO) {
-        return;
-    }
 
     mode = sac_fallback_get_current_mode(&sac_fallback_instance, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
@@ -1930,24 +1924,10 @@ static void print_stats(void)
     /* ** APP Statistics ** */
     string_length = snprintf(stats_string, sizeof(stats_string), "\r\n<< Application Statistics >>\r\n");
     string_length += snprintf(stats_string + string_length, sizeof(stats_string) - string_length, "Fallback State:");
-    if (fallback_state == FALLBACK_AUTO) {
-        snprintf(stats_string + string_length, sizeof(stats_string) - string_length, " AUTO\r\n");
-    } else if (fallback_state == FALLBACK_96K_24BIT_UNCOMPRESSED) {
-        snprintf(stats_string + string_length, sizeof(stats_string) - string_length, " 96kHz 24-bit\r\n");
-    } else if (fallback_state == FALLBACK_48K_24BIT_UNCOMPRESSED) {
-        snprintf(stats_string + string_length, sizeof(stats_string) - string_length, " 48kHz 24-bit\r\n");
-    } else if (fallback_state == FALLBACK_48K_16BIT_UNCOMPRESSED) {
-        snprintf(stats_string + string_length, sizeof(stats_string) - string_length, " 48kHz 16-bit\r\n");
-    } else if (fallback_state == FALLBACK_48K_ADPCM_STEREO) {
-        snprintf(stats_string + string_length, sizeof(stats_string) - string_length, " 48kHz ADPCM\r\n");
-    } else if (fallback_state == FALLBACK_24K_ADPCM_STEREO) {
-        snprintf(stats_string + string_length, sizeof(stats_string) - string_length, " 24kHz ADPCM\r\n");
-    } else {
-        /* Every enumerator above supplies its own newline, so a state with no branch here does not
-         * merely lose its name -- it runs the next section onto this line. */
-        snprintf(stats_string + string_length, sizeof(stats_string) - string_length, " (unnamed state %u)\r\n",
-                 (unsigned)fallback_state);
-    }
+    /* Always AUTO since v2.4.2: the button that forced a rung now switches the I2S, and a rung
+     * pinned by FALLBACK_FORCE_MODE never showed here either. The line stays so the block keeps
+     * the shape existing logs and their readers have. */
+    snprintf(stats_string + string_length, sizeof(stats_string) - string_length, " AUTO\r\n");
 
     facade_print_string(stats_string);
 #endif /* !STATS_VERBOSE */
@@ -2121,15 +2101,17 @@ static void print_diagnostics(void)
     }
 }
 
-/** @brief Callback sends the button state at the DATA_TX_PERIOD_MS interval.
+/** @brief Callback sends the data packet at the DATA_TX_PERIOD_MS interval.
  */
 static void data_callback(void)
 {
     swc_error_t swc_err = SWC_ERR_NONE;
     user_data_t transmitted_user_data = {0};
 
-    /* Send the state of the button to the Node (The Link margin is not used). */
-    transmitted_user_data.button_state = facade_read_button_state();
+    /* button_state stays zero. Up to v2.4.1 it mirrored button 2 onto the peer's LED 4; button 2
+     * now switches the I2S, and a press there has no business blinking a LED on the other
+     * device. The field keeps its place -- user_data_t is append-only -- and zero reads as
+     * "not pressed" on a v2.4.1 peer. */
 
     /* Media key, if one is waiting. Cleared as it is packed: it is an edge, and the sender
      * has no way to learn whether this packet arrived. */
@@ -2142,6 +2124,29 @@ static void data_callback(void)
      * which is empty in almost every packet; sending the whole thing would put that reserved
      * space on the air a hundred times a second to carry nothing. See the header. */
     wireless_send_data(&transmitted_user_data, user_data_tx_size(&transmitted_user_data), &swc_err);
+}
+
+/** @brief Button 2: switch the I2S between the on-board codec and the external header.
+ *
+ *  Goes through at_cmd_core so that the button and AT+I2S_MUX share one selection; see
+ *  at_cmd_core_toggle_i2s_mux(). Safe from wherever facade_button_handling() is pumped --
+ *  paired, unpaired, mid-pairing or during the boot reconnect -- because it touches no
+ *  connection or pipeline state: a GPIO, two LEDs and a flag the I2S backend re-applies the
+ *  next time the audio comes up.
+ */
+static void i2s_mux_button_callback(void)
+{
+    facade_print_string(at_cmd_core_toggle_i2s_mux() ? "[I2S] mux -> EXT\r\n" : "[I2S] mux -> ON_BOARD\r\n");
+}
+
+/** @brief Apply an I2S MUX selection, from AT+I2S_MUX or from the button, and show it.
+ *
+ *  @param[in] use_ext  true = external header, false = on-board codec.
+ */
+static void i2s_mux_apply(bool use_ext)
+{
+    facade_set_i2s_mux(use_ext);
+    facade_i2s_mux_status(use_ext, true);
 }
 
 /** @brief Handle pairing button callback.
@@ -2527,25 +2532,6 @@ static void pairing_process_callback(void)
 static void abort_pairing_procedure(void)
 {
     pairing_abort();
-}
-
-/** @brief Iterate through fallback states.
- */
-static void change_fallback_state(void)
-{
-    sac_status_t sac_status;
-
-    fallback_state = (fallback_state + 1) % FALLBACK_STATE_COUNT;
-
-    if (device_pairing_state != DEVICE_PAIRED) {
-        return;
-    }
-
-    sac_fallback_set_manual_mode(&sac_fallback_instance, (fallback_state > FALLBACK_AUTO), &sac_status);
-
-    if (fallback_state > FALLBACK_AUTO) {
-        sac_fallback_set_current_mode(&sac_fallback_instance, (fallback_state - 1), &sac_status);
-    }
 }
 
 /** @brief Send data with a specific connection.

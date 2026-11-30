@@ -502,6 +502,18 @@ void at_cmd_core_register_pair_cb(void (*cb)(void));
 void at_cmd_core_register_i2s_mux_cb(void (*cb)(bool use_ext));
 
 /**
+ * @brief Toggle the I2S MUX selection exactly as AT+I2S_MUX does, without the AT reply.
+ *
+ * For a second way in -- a button -- that must not keep a selection of its own. The tracked
+ * state lives here and nowhere else on the app side: a caller that drove the registered
+ * callback directly would leave it behind, and the next AT+I2S_MUX would then report, and
+ * switch to, the selection the hardware is already on. Main-loop context only.
+ *
+ * @return The new selection: false = ON_BOARD, true = EXT.
+ */
+bool at_cmd_core_toggle_i2s_mux(void);
+
+/**
  * @brief Register a link margin getter polled by AT+CONN_LM?.
  *
  * The callback should call swc_connection_update_stats() on a connection that receives

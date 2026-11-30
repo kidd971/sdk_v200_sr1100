@@ -168,7 +168,7 @@ void facade_button_handling(void)
     static button_handle_t btn4_handle = {QUASAR_BUTTON_USER_4, false};
 
     handle_button_state(&btn1_handle, local_button_callbacks.pairing_callback);
-    handle_button_state(&btn2_handle, local_button_callbacks.fallback_callback);
+    handle_button_state(&btn2_handle, local_button_callbacks.i2s_mux_callback);
     handle_button_state(&btn3_handle, local_button_callbacks.volume_up_callback);
     handle_button_state(&btn4_handle, local_button_callbacks.volume_down_callback);
 }
@@ -973,6 +973,28 @@ void facade_set_i2s_mux(bool use_ext)
 bool unidir_backend_i2s_mux_is_ext(void)
 {
     return s_i2s_mux_ext;
+}
+
+void facade_i2s_mux_status(bool use_ext, bool coordinator)
+{
+#if !NO_CODEC
+    const quasar_led_peripherals_t on_board_led = coordinator ? QUASAR_LED_LINEIN : QUASAR_LED_HPJACK;
+
+    if (facade_is_certification_mode_active()) {
+        return;
+    }
+    if (use_ext) {
+        quasar_led_clear(on_board_led);
+        quasar_led_set(QUASAR_LED_USB);
+    } else {
+        quasar_led_clear(QUASAR_LED_USB);
+        quasar_led_set(on_board_led);
+    }
+#else
+    /* No mux and no codec: the I2S is on the header and cannot be anywhere else. */
+    (void)use_ext;
+    (void)coordinator;
+#endif
 }
 
 /* TX-activity debug IO. QUASAR_DEBUG_IO_1 is PA4 on both u5a5 and u535 -- the only debug IO the

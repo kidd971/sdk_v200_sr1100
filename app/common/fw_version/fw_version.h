@@ -15,7 +15,7 @@ extern "C" {
 
 /* CONSTANTS ******************************************************************/
 /** @brief SDK line this firmware is built from. */
-#define FW_VERSION_SDK  "v2.4.1"
+#define FW_VERSION_SDK  "v2.4.2"
 
 /** @brief Release suffix, INCLUDING its separator: "_rcN" for a candidate, "_official" once shipped.
  *
@@ -43,7 +43,7 @@ extern "C" {
  *  CMakeLists.txt adds them; quoting it there lands two sets of quotes on the compiler line.
  */
 #ifndef FW_VERSION_RELEASE
-#define FW_VERSION_RELEASE  "_official"
+#define FW_VERSION_RELEASE  "_rc1"
 #endif
 
 /** @brief What every version print and version query answers: "v2.4.1_rc6".
@@ -70,7 +70,7 @@ extern "C" {
  *  dots -- so the two forms of the same number sit together and cannot be changed one without
  *  seeing the other.
  */
-#define FW_VERSION_SDK_COMPACT  "v241"
+#define FW_VERSION_SDK_COMPACT  "v242"
 
 /** @brief One whitespace-free token: "v241_rc6".
  *

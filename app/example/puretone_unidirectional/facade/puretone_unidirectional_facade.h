@@ -49,8 +49,10 @@ typedef enum facade_certification_mode {
 typedef struct facade_button_callbacks {
     /*! Function callback to pair/unpair the device. */
     void (*pairing_callback)(void);
-    /*! Function callback to cycle through forced fallback states. */
-    void (*fallback_callback)(void);
+    /*! Function callback to switch the I2S between the on-board codec and the external header.
+     *  Button 2. Up to v2.4.1 this slot cycled the coordinator through forced fallback rungs;
+     *  that left the button in v2.4.2 -- FALLBACK_FORCE_MODE pins a rung for a bench run. */
+    void (*i2s_mux_callback)(void);
     /*! Function callback to increase the playback volume. */
     void (*volume_up_callback)(void);
     /*! Function callback to decrease the playback volume. */
@@ -308,6 +310,22 @@ bool facade_get_hardfault_snapshot(uint32_t *cfsr, uint32_t *hfsr, uint32_t *pc,
  *  @param[in] use_ext  true = external codec port, false = on-board codec.
  */
 void facade_set_i2s_mux(bool use_ext);
+
+/** @brief Show which I2S the device is on, for someone looking at the board.
+ *
+ *  Two LEDs, exactly one lit, so "on the on-board codec" is never confused with "not powered":
+ *    - on-board codec: the LED beside the jack this role actually uses -- LINE IN on the
+ *      coordinator, HP JACK on the node;
+ *    - external header: the USB LED, the one audio-source LED left over. Nothing else drives
+ *      any of the three in this app.
+ *  They are not among the LEDs facade_led_all_off() clears, so the indication survives pairing
+ *  and unpairing, which is right: the selection does too. Only a board with a mux shows it --
+ *  on u535 the I2S always goes to the header and there is nothing to tell apart.
+ *
+ *  @param[in] use_ext      true = external header, false = on-board codec.
+ *  @param[in] coordinator  true from the coordinator, false from the node.
+ */
+void facade_i2s_mux_status(bool use_ext, bool coordinator);
 
 /** @brief Initialize the TX-activity debug IO used to correlate FW timing with the radio.
  *

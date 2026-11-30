@@ -353,6 +353,8 @@ static void conn_rx_data_success_callback(void *conn, void *arg);
 static void data_callback(void);
 static void pairing_process_callback(void);
 static void pairing_button_callback(void);
+static void i2s_mux_button_callback(void);
+static void i2s_mux_apply(bool use_ext);
 static void volume_up(void);
 static void volume_down(void);
 
@@ -428,7 +430,7 @@ int main(void)
     at_cmd_core_register_dropout_count_cb(at_get_dropout_count);
     at_cmd_core_register_vol_cb(at_set_vol);
     at_cmd_core_register_cmd_tx_cb(at_cmd_tx);
-    at_cmd_core_register_i2s_mux_cb(facade_set_i2s_mux);
+    at_cmd_core_register_i2s_mux_cb(i2s_mux_apply);
     at_cmd_core_notify_build(AT_CMD_CORE_BUILD_ID);
     at_cmd_core_notify_uwb_ready();
 
@@ -463,10 +465,16 @@ int main(void)
 
     facade_button_callbacks_t button_callbacks = {
         .pairing_callback = pairing_button_callback,
+        .i2s_mux_callback = i2s_mux_button_callback,
         .volume_up_callback = volume_up,
         .volume_down_callback = volume_down,
     };
     facade_set_button_callbacks(button_callbacks);
+
+    /* Every boot starts on the on-board codec -- the selection is deliberately not stored -- so
+     * light its LED now rather than leave both dark until the first press. LED only: the mux
+     * line itself is put there by quasar_audio_init_sai() each time the audio comes up. */
+    facade_i2s_mux_status(false, false);
 
     /* Audio process timer initialization. */
     facade_audio_process_timer_init(audio_process_callback);
@@ -1888,7 +1896,7 @@ static void print_diagnostics(void)
 
 }
 
-/** @brief Callback sends the button state and link margin at the DATA_TX_PERIOD_MS interval.
+/** @brief Callback sends the link margin at the DATA_TX_PERIOD_MS interval.
  */
 static void data_callback(void)
 {
@@ -1896,12 +1904,15 @@ static void data_callback(void)
     swc_fallback_info_t fallback_info = {0};
     user_data_t transmitted_user_data = {0};
 
-    /* Send the state of the button and link margin to the Coordinator. */
+    /* Send the link margin to the Coordinator. */
     fallback_info = swc_connection_get_fallback_info(rx_audio_conn, &swc_err);
     ASSERT_SWC_STATUS(swc_err);
 
     transmitted_user_data.link_margin = fallback_info.link_margin;
-    transmitted_user_data.button_state = facade_read_button_state();
+    /* button_state stays zero. Up to v2.4.1 it mirrored button 2 onto the peer's LED 4; button 2
+     * now switches the I2S, and a press there has no business blinking a LED on the other
+     * device. The field keeps its place -- user_data_t is append-only -- and zero reads as
+     * "not pressed" on a v2.4.1 peer. */
 
     /* Media key, if one is waiting. Cleared as it is packed: it is an edge, and the sender
      * has no way to learn whether this packet arrived. Costs no airtime -- cmd_type sits
@@ -1915,6 +1926,29 @@ static void data_callback(void)
      * which is empty in almost every packet; sending the whole thing would put that reserved
      * space on the air a hundred times a second to carry nothing. See the header. */
     wireless_send_data(&transmitted_user_data, user_data_tx_size(&transmitted_user_data), &swc_err);
+}
+
+/** @brief Button 2: switch the I2S between the on-board codec and the external header.
+ *
+ *  Goes through at_cmd_core so that the button and AT+I2S_MUX share one selection; see
+ *  at_cmd_core_toggle_i2s_mux(). Safe from wherever facade_button_handling() is pumped --
+ *  paired, unpaired, mid-pairing or during the boot reconnect -- because it touches no
+ *  connection or pipeline state: a GPIO, two LEDs and a flag the I2S backend re-applies the
+ *  next time the audio comes up.
+ */
+static void i2s_mux_button_callback(void)
+{
+    facade_print_string(at_cmd_core_toggle_i2s_mux() ? "[I2S] mux -> EXT\r\n" : "[I2S] mux -> ON_BOARD\r\n");
+}
+
+/** @brief Apply an I2S MUX selection, from AT+I2S_MUX or from the button, and show it.
+ *
+ *  @param[in] use_ext  true = external header, false = on-board codec.
+ */
+static void i2s_mux_apply(bool use_ext)
+{
+    facade_set_i2s_mux(use_ext);
+    facade_i2s_mux_status(use_ext, false);
 }
 
 /** @brief Handle pairing button callback.

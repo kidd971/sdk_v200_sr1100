@@ -213,6 +213,15 @@ void at_cmd_core_register_i2s_mux_cb(void (*cb)(bool use_ext))
     s_i2s_mux_cb = cb;
 }
 
+bool at_cmd_core_toggle_i2s_mux(void)
+{
+    s_i2s_mux_is_ext = !s_i2s_mux_is_ext;
+    if (s_i2s_mux_cb != NULL) {
+        s_i2s_mux_cb(s_i2s_mux_is_ext);
+    }
+    return s_i2s_mux_is_ext;
+}
+
 void at_cmd_core_register_cmd_tx_cb(void (*cb)(uint8_t cmd_type, uint8_t value))
 {
     s_cmd_tx_cb = cb;
@@ -933,10 +942,7 @@ static bool handler_conn_lm(const char *args, char *resp, uint16_t resp_size)
 static bool handler_i2s_mux(const char *args, char *resp, uint16_t resp_size)
 {
     (void)args;
-    s_i2s_mux_is_ext = !s_i2s_mux_is_ext;
-    if (s_i2s_mux_cb != NULL) {
-        s_i2s_mux_cb(s_i2s_mux_is_ext);
-    }
+    (void)at_cmd_core_toggle_i2s_mux();
     snprintf(resp, resp_size, "+I2S_MUX: %s", s_i2s_mux_is_ext ? "EXT" : "ON_BOARD");
     return true;
 }
