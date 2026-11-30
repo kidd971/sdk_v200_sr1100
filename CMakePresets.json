@@ -912,7 +912,8 @@
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_1",
                 "CONSOLE_SILENT": "1",
                 "HS_CDC_RESAMPLE": "1",
-                "SAI_SLAVE_MCLK_OUT": "0"
+                "SAI_SLAVE_MCLK_OUT": "0",
+                "BOOT_RECONNECT_ENABLE": "0"
             }
         },
         {
@@ -934,7 +935,8 @@
                 "NODE_ISI_MITIG": "SWC_ISI_MITIG_1",
                 "CONSOLE_SILENT": "1",
                 "HS_CDC_RESAMPLE": "1",
-                "SAI_SLAVE_MCLK_OUT": "0"
+                "SAI_SLAVE_MCLK_OUT": "0",
+                "BOOT_RECONNECT_ENABLE": "0"
             }
         },
         {

@@ -107,6 +107,23 @@
 #define BOOT_RECONNECT_REPAIR_MS 3000
 #endif
 
+/** @brief Attempt the stored pairing at boot (1), or ignore it and pair on every boot (0).
+ *
+ *  0 exists because the setting-H u535 SMPS headset failed the boot reconnect every time
+ *  (2026-11-27, cause not yet found): each boot then cost RECONNECT_TIMEOUT_MS plus the re-pair
+ *  grace before it paired anyway. With 0, try_boot_reconnect() reports "no record" without
+ *  touching the radio, so boot goes straight to pairing. The flash record is still written on a
+ *  successful pairing and is simply not read -- flipping this back needs no re-provisioning.
+ *
+ *  Both ends or neither: a half that still reconnects transmits a schedule for 8 s + grace
+ *  instead of sitting in pairing mode, so a mixed pair only meets after that delay. Note that
+ *  AT+LE_UWB_CONNECT is a reset into this path, so with 0 it lands in pairing as well.
+ *  Forwarded by the root CMakeLists as -DBOOT_RECONNECT_ENABLE=<0|1>.
+ */
+#ifndef BOOT_RECONNECT_ENABLE
+#define BOOT_RECONNECT_ENABLE 1
+#endif
+
 /** @brief How long without a packet from the node before link_is_up() calls the link down.
  *
  *  The node sends one every DATA_TX_PERIOD_MS, so this is 20 consecutive misses -- clear of
@@ -2266,6 +2283,12 @@ static boot_reconnect_result_t try_boot_reconnect(void)
 {
     uint32_t start;
     bool connected = false;
+
+#if !BOOT_RECONNECT_ENABLE
+    /* Built to pair on every boot: answer as a factory device would. See BOOT_RECONNECT_ENABLE. */
+    facade_print_string("[BOOT] reconnect disabled by build; pairing\r\n");
+    return BOOT_RECONNECT_PAIR;
+#endif
 
     /* Blank, corrupt or wrong-version flash reads as no record, which is what a factory
      * device looks like, so it falls through to pairing with no special case. */

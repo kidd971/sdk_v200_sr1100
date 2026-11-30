@@ -184,6 +184,17 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(BOOT_RECONNECT_REPAIR_MS=${BOOT_RECONNECT_REPAIR_MS})
     endif()
 
+    # 0 skips the boot reconnect entirely: every boot pairs, the stored record is not read
+    # (puretone_unidirectional_{coord,node}.c). Both ends must be built the same way. Refused for
+    # other apps for the same reason as the knob above.
+    if (DEFINED BOOT_RECONNECT_ENABLE)
+        if (NOT APP STREQUAL "Puretone-Unidirectional")
+            message(FATAL_ERROR "BOOT_RECONNECT_ENABLE is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
+        endif()
+        message("BOOT_RECONNECT_ENABLE = ${BOOT_RECONNECT_ENABLE}")
+        add_compile_definitions(BOOT_RECONNECT_ENABLE=${BOOT_RECONNECT_ENABLE})
+    endif()
+
     # Radio-tuning knobs whose headers guard them with #ifndef, so that a comparison arm is a
     # -D on the configure line instead of an edit that has to be remembered and undone. Both
     # take their value through rather than being turned into a flag: NODE_ISI_MITIG is an

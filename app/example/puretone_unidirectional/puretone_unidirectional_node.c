@@ -102,6 +102,15 @@
 #define BOOT_RECONNECT_REPAIR_MS 3000
 #endif
 
+/** @brief Attempt the stored pairing at boot (1), or ignore it and pair on every boot (0).
+ *
+ *  Keep it equal to the coordinator's -- both ends or neither. The full account is at the same
+ *  macro in puretone_unidirectional_coord.c.
+ */
+#ifndef BOOT_RECONNECT_ENABLE
+#define BOOT_RECONNECT_ENABLE 1
+#endif
+
 /** @brief How long without a packet from the coordinator before the link counts as down.
  *
  *  The coordinator's data_callback() sends one every DATA_TX_PERIOD_MS unconditionally, so
@@ -2028,6 +2037,12 @@ static boot_reconnect_result_t try_boot_reconnect(void)
 {
     uint32_t start;
     bool connected = false;
+
+#if !BOOT_RECONNECT_ENABLE
+    /* Built to pair on every boot: answer as a factory device would. See BOOT_RECONNECT_ENABLE. */
+    facade_print_string("[BOOT] reconnect disabled by build; pairing\r\n");
+    return BOOT_RECONNECT_PAIR;
+#endif
 
     if (!reconnect_store_load(&pairing_assigned_address)) {
         return BOOT_RECONNECT_PAIR;
