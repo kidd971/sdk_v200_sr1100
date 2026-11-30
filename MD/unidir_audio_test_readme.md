@@ -227,7 +227,7 @@ u5a5 的 ST-Link VCP 是另一個 UART，**上面什麼都沒有** —— 那是
 | 連線中 | u535：**藍燈恆亮**，斷線（`LE_UWB_DISCONNECTED`）即熄、重連再亮；不再有封包閃爍（`v2.4.1_rc5` 起）<br>u5a5：配對成功後綠燈恆亮 |
 | 開機回連中 | **快閃 ×5**（100 ms） |
 | 回連逾時 | 單次慢閃（300 ms） |
-| I2S 來源（僅 u5a5，`v2.4.2_rc1` 起） | 板內 codec：DG 在 **LINE IN 有插線**時亮 LINE IN 燈、HS 在**耳機孔有插**時亮 HP JACK 燈；沒插則不亮<br>外部 I2S：**USB** 燈恆亮<br>兩顆都不亮 = 板內 codec 但沒插線。HS 的偵測靠 codec，**未連線（audio 沒起來）時讀不到，燈不亮**；DG 的偵測是 GPIO，隨時有效。約每 250 ms 更新一次 |
+| I2S 來源（僅 u5a5，`v2.4.2_rc1` 起） | 板內 codec：DG 亮 **LINE IN** 燈、HS 亮 **HP JACK** 燈<br>外部 I2S：亮 **USB** 燈<br>兩者互斥、恆亮，配對/解除配對不影響 |
 
 **按鍵 2 切換內部 / 外部 I2S**（`v2.4.2_rc1` 起，DG 與 HS 都是，僅 u5a5 有 mux）：短按一次切一次，
 console 印 `[I2S] mux -> EXT` 或 `[I2S] mux -> ON_BOARD`，效果與 `AT+I2S_MUX` 完全相同。

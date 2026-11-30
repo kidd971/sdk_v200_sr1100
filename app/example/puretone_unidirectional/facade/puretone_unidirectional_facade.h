@@ -313,30 +313,19 @@ void facade_set_i2s_mux(bool use_ext);
 
 /** @brief Show which I2S the device is on, for someone looking at the board.
  *
+ *  Two LEDs, exactly one lit, so "on the on-board codec" is never confused with "not powered":
  *    - on-board codec: the LED beside the jack this role actually uses -- LINE IN on the
- *      coordinator, HP JACK on the node -- and only while something is plugged into that jack,
- *      which is what the silkscreen beside the LED says it means. On the coordinator that is
- *      the LINEIN_DETECT pin; on the node it is the codec's own jack sense, which exists only
- *      while the audio is up, so an unpaired node shows it dark.
- *    - external header: the USB LED, the one audio-source LED left over, lit steadily.
- *  So both dark means "on-board codec, nothing plugged in". Nothing else drives any of the
- *  three in this app, and they are not among the LEDs facade_led_all_off() clears, so the
- *  indication survives pairing and unpairing, which is right: the selection does too. Only a
- *  board with a mux shows it -- on u535 the I2S always goes to the header and there is nothing
- *  to tell apart.
+ *      coordinator, HP JACK on the node;
+ *    - external header: the USB LED, the one audio-source LED left over. Nothing else drives
+ *      any of the three in this app.
+ *  They are not among the LEDs facade_led_all_off() clears, so the indication survives pairing
+ *  and unpairing, which is right: the selection does too. Only a board with a mux shows it --
+ *  on u535 the I2S always goes to the header and there is nothing to tell apart.
  *
  *  @param[in] use_ext      true = external header, false = on-board codec.
  *  @param[in] coordinator  true from the coordinator, false from the node.
  */
 void facade_i2s_mux_status(bool use_ext, bool coordinator);
-
-/** @brief Keep the I2S source LED following the jack. Call from the main loop.
- *
- *  Rate-limited inside, so calling it every pass costs a tick comparison. It is not pumped
- *  from the blocking pairing and boot-reconnect loops: for those few seconds the LED holds
- *  what it last showed.
- */
-void facade_i2s_mux_status_process(void);
 
 /** @brief Initialize the TX-activity debug IO used to correlate FW timing with the radio.
  *

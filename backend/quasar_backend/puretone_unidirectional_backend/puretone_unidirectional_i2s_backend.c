@@ -43,9 +43,6 @@ static void restore_i2s_mux(void);
 /* Owned by puretone_unidirectional_backend.c, which is where AT+I2S_MUX lands. */
 bool unidir_backend_i2s_mux_is_ext(void);
 
-/* Read by puretone_unidirectional_backend.c for the I2S source LED. */
-bool unidir_backend_hp_jack_present(void);
-
 /* PRIVATE GLOBALS ************************************************************/
 /* I2S clock role. 0 (the default) makes the SOC the slave and takes MCLK from the other side,
  * which is what the u5a5 boards want; 1 makes it the master, which is what the u535 node wants.
@@ -79,11 +76,6 @@ static max98091_i2c_hal_t codec_hal = {
     .read = codec_i2c_read,
     .write = codec_i2c_write,
 };
-
-/* True between facade_audio_*_init() and facade_audio_deinit(): the codec is out of reset with
- * jack detection enabled, and its I2C bus is up. Outside that window the jack status register
- * holds nothing worth reading -- see unidir_backend_hp_jack_present(). */
-static bool s_codec_ready;
 #endif
 
 /* PUBLIC FUNCTIONS ***********************************************************/
@@ -114,7 +106,6 @@ void facade_audio_coord_init(void)
     configure_max98091(true, false);
 
     restore_i2s_mux();
-    s_codec_ready = true;
 #endif
 }
 
@@ -145,7 +136,6 @@ void facade_audio_node_init(void)
     configure_max98091(false, true);
 
     restore_i2s_mux();
-    s_codec_ready = true;
 #endif
 }
 
@@ -154,8 +144,6 @@ void facade_audio_deinit(void)
     quasar_bsp_status_t quasar_err = QUASAR_OK;
 
 #if !NO_CODEC
-    s_codec_ready = false;
-
     /* Back to the on-board codec before tearing the SAI down, because the teardown needs its
      * clock. The SAI is a slave here, so SAI_Disable() inside HAL_SAI_DeInit() only sees SAIEN
      * clear at the end of a frame, and the DMA channel only drops EN when its block completes --
@@ -180,39 +168,6 @@ void facade_set_audio_complete_callback(void (*tx_callback)(void), void (*rx_cal
 {
     quasar_audio_set_sai_tx_dma_cplt_callback(tx_callback);
     quasar_audio_set_sai_rx_dma_cplt_callback(rx_callback);
-}
-
-/** @brief Whether something is plugged into the headphone jack, as the MAX98091 senses it.
- *
- *  Reads the codec's jack status register: LSNS (bit 2) is set while the jack sees no load, and
- *  clear for both a headphone and a headset. Only meaningful while the codec is configured, so
- *  with the audio down -- unpaired, or mid-pairing -- this answers false rather than report a
- *  register the reset left behind.
- *
- *  Deliberately not through codec_i2c_read(): that asserts on a bus error, which is right for a
- *  configuration write and wrong for a status poll a few times a second -- one glitched read
- *  would park the headset in the error handler over a LED. A failed read is "not present".
- *  Main-loop context only, like every other use of this bus.
- *
- *  @return true if a plug is detected.
- */
-bool unidir_backend_hp_jack_present(void)
-{
-#if !NO_CODEC
-    quasar_bsp_status_t quasar_err = QUASAR_OK;
-    uint8_t status = 0xFF;
-
-    if (!s_codec_ready) {
-        return false;
-    }
-    quasar_audio_i2c_read_byte_blocking(MAX98091A_I2C_ADDR, MAX98091_REG_JACK_STATUS, &status, &quasar_err);
-    if (quasar_err != QUASAR_OK) {
-        return false;
-    }
-    return (status & 0x04) == 0;
-#else
-    return false;
-#endif
 }
 
 /* PRIVATE FUNCTIONS **********************************************************/
