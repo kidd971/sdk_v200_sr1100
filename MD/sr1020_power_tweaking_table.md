@@ -2,9 +2,11 @@
 
 > 用途：改 `swc_cfg_coord.h` / `swc_cfg_node.h` 的 pulse width / gain，或動 `SR1100_PULSE_COUNT`
 > 之前的對照表。回答的是「哪一組設定比哪一組大」。
-> 來源：SPARK《SR1020 UWB Certification Application Note》§7.4 Step 3 – Power Tweaking，Table 8
-> （第 11–12 頁，共 19 頁）。
-> 留存日期：2026-12-01，由文件截圖轉錄。
+> 來源：SPARK《Certification of SPARK UWB devices》Application Note v1.1（2024-07-12，共 30 頁），
+> §7.4 Step 3 – Power Tweaking，Table 15（第 20–21 頁）。舊版（19 頁，Table 8）的表逐值相同。
+> 文件涵蓋 SR1010 / SR1020，流程以 SR1020 實作。本機路徑：`D:\Certification of SPARK UWB devices
+> Application Note v1.1.pdf`（不在 repo）。
+> 留存日期：2026-12-01。全文讀過後補的重點在 §6。
 
 ---
 
@@ -21,9 +23,10 @@
    不是在這條鏈路上量到的鏈路預算。確切值仍然要用頻譜儀或功率計量。
    附帶更正：先前推算的「pulse count 1→2 = +3 dB」（能量加倍）與此表不符。照表，
    同 width 下 count 1→2 是 5 級，約 **+2.5 dB**。
-3. **「Power Amplifier Backoff」對應 `tx_pulse_gain` 是推論。** 依據是 `swc_api.h` 把
-   `tx_pulse_gain` 定義為 0 = 最大（0 dB）、3 = 最小（−1.8 dB），方向與「backoff」一致。
-   原文件沒有直接寫出這個對應。
+3. **「Power Amplifier Backoff」就是 `tx_pulse_gain`，原文有寫。** §6.2：Pulse Amplitude
+   "also referred to as Transmit Gain or Power Amplifier Backoff ... an attenuation factor with
+   higher values resulting in lower output power"；Table 14 的 `txGain` 欄也註明
+   "referred to as PA Backoff in calculator"。與 `swc_api.h` 的 0 = 最大、3 = 最小一致。
 
 ---
 
@@ -134,3 +137,57 @@ Setting 越大輸出越大。
 - **只下 `-DSR1100_PULSE_COUNT=2`、不帶 `FB4_PWR_*`**：階 4 是 count 2 / width 6 / gain 1,1,1,0，
   約 Setting 17，約 +2.5 dB；ACK 是 count 2 / width 5 / gain 1，約 Setting 16。
 - **兩端都要帶同一組旗標**，各自編在獨立的 build 目錄。
+
+---
+
+## 6. 全文裡跟「加功率」直接相關的四件事
+
+### 6.1 法規限的是平均功率，所以功率與資料率是綁在一起的
+
+- 平均 EIRP 上限 **−41.3 dBm/MHz**（RMS、RBW 1 MHz、平均 1 ms）；峰值上限 **0 dBm / 50 MHz**。
+  FCC、ETSI、NCC、ARIB 都是這兩個數字（§4.2、§4.3、§5）。
+- §6.2 原文："we should expect output power to scale down with increasing data rate as the
+  average power is limited."
+- **這改變了對 fallback 功率表的解讀。** 階梯越往下 payload 越小、空中時間越短，同樣的平均功率
+  額度可以換成更大的單發功率 —— 所以「階 1 width 2、階 4 width 6」很可能是照 mask 排出來的，
+  而不只是「好鏈路不需要能量」。這是依文件推的，SPARK demo 的表怎麼來的沒有紀錄。
+- **含意：任何一階往上加之前，要先知道它現在離 mask 多遠。** repo 裡沒有任何一階的頻譜量測。
+  §10.1.1 的範例是留 1 dB 餘量；如果我們的表也貼著 mask，+2 / +3 dB 就是超標。
+- §8 第 5 點：認證通過的設定就是量產必須用的設定。功率表一動，認證就要重跑。
+
+### 6.2 ACK 可以用跟資料不同的 pulse count —— SPARK 自己的範例就是這樣
+
+Table 13（Link Calculator 輸出，48k/16-bit 音訊範例）：
+
+| | 資料 | ACK |
+|---|---|---|
+| Number of pulses | 1 | **3** |
+| Pulse Width | 4 | 6 |
+| PA Back-Off | 0 | 0 |
+
+- 資料 Setting 10，ACK Setting 20，同一條鏈路上差 10 級。ACK 很短，佔的平均功率額度小，
+  所以可以打得大。
+- `swc_channel_cfg_t` 的 `tx_pulse_count` 與 `rx_pulse_count` 是兩個獨立欄位，後者的註解是
+  "corresponding to the tx_pulse_count of the incoming frames"。音訊連線上：
+  DG 的 tx = 音訊、rx = ACK；HS 的 rx = 音訊、tx = ACK。
+- **現行程式碼把四個都設成 `SR1100_PULSE_COUNT`**（`..._coord.c:815-816`、`..._node.c:676-677`），
+  所以 `swc_cfg.h` 那段「pulse count 動每一階、兩個 ACK 一起動」描述的是我們的接法，不是 API 的限制。
+- **可行的 arm：只加 ACK 的 pulse count。** HS 音訊 ACK 的 `tx_pulse_count` 與 DG 音訊連線的
+  `rx_pulse_count` 一起改成 2 或 3，音訊方向維持 1。HS 的 ACK 是全 app 唯一不隨階梯動的功率，
+  現在約 Setting 11；改成 count 3 / width 6 / gain 0 是 Setting 20，約 +4.5 dB，而且不碰任何一階的
+  音訊功率與空中時間。需要新增一個旋鈕（並在根 `CMakeLists.txt` 轉發）。未實作、未量測。
+
+### 6.3 會送 ACK 的接收端在法規上也是發射機（§4.4）
+
+HS 的 ACK 功率要用同樣的 mask 單獨測，需要一份讓 HS 以 ACK 的 pulse 設定持續發射的韌體。
+`CERTIF_FORCE_MODE` 目前有沒有涵蓋這個情境要另外確認。
+
+### 6.4 兩個跟功率無關、但讀到了就該記下的法規點
+
+- **FCC 手持類（15.519）的 10 秒規則（§4.6）：** 收不到對方 ACK 就要在 10 秒內停止發射。
+  本 app 的 DG 在對方不在時會持續照排程發射（見 CLAUDE.md「Liveness and dropout」）。
+  室內類（15.517）不受此限，但要標示 indoor use only。台灣 NCC 手持類有同樣規定（§5.3.1.2）。
+  產品歸哪一類尚未確認。
+- **通道中心頻率與各區頻段：** `CHANNEL_FREQ {164, 174, 184, 194}` × 40.96 MHz =
+  6717 / 7127 / 7537 / 7946 MHz。FCC、ETSI（6–8.5 GHz）、台灣（6336–8976 MHz）都在範圍內；
+  中國（7163–8812 MHz）與日本（7.25–10.25 GHz）的範圍不含 164 與 174。
