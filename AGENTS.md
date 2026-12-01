@@ -344,6 +344,9 @@ later replaced. Where a doc and the code disagree, the code is the fact; fix the
 - `sr1020_power_tweaking_table.md` — SPARK's 21-step ordering of pulse count / width / PA backoff, and
   where today's tables sit on it. Read it before touching a TX power table or `SR1100_PULSE_COUNT`. It is
   the SR1020's table, not the SR1100's, and it gives an order, not dB — a "+3 dB" still has to be measured.
+- `datalink_latency_measurement.md` — what a latency figure taken on the `datalink` example covers (app →
+  SWC queue → air → peer app; no input or output interface, so it is not a product's end to end), and how
+  to measure it without losing packets. Reasoning from the code only — it holds no bench numbers yet.
 - `u535_ldo_rx_deficit.md`, `radio_stall_wedge_open_issue.md`, `dualradio_*.md` — open hardware and
   dual-radio issues.
 - `unidir_port_todo.md` — what is unported, changed-but-unverified, or deliberately shelved.
