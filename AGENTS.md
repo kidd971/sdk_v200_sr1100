@@ -341,6 +341,9 @@ later replaced. Where a doc and the code disagree, the code is the fact; fix the
   make blocking the only failure mode inside the specified room. Implemented in `c057a45`.
 - `link_dropout_arms_ledger.md`, `fallback_mono_rung_rationale.md`, `link_rf_settings_baseline.md`,
   `spark_link_budget_questions.md` — the measurements the ladder constants are set from.
+- `sr1020_power_tweaking_table.md` — SPARK's 21-step ordering of pulse count / width / PA backoff, and
+  where today's tables sit on it. Read it before touching a TX power table or `SR1100_PULSE_COUNT`. It is
+  the SR1020's table, not the SR1100's, and it gives an order, not dB — a "+3 dB" still has to be measured.
 - `u535_ldo_rx_deficit.md`, `radio_stall_wedge_open_issue.md`, `dualradio_*.md` — open hardware and
   dual-radio issues.
 - `unidir_port_todo.md` — what is unported, changed-but-unverified, or deliberately shelved.
