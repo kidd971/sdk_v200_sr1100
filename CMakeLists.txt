@@ -294,6 +294,13 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(SR1100_PULSE_COUNT=${SR1100_PULSE_COUNT})
     endif()
 
+    # Every TX power table on both roles at width 7 / gain 0 -- the whole-link ceiling arm. Does
+    # not set the pulse count; pass SR1100_PULSE_COUNT beside it. Both ends, lab only.
+    if (DEFINED TX_POWER_ALL_MAX)
+        message("TX_POWER_ALL_MAX = ${TX_POWER_ALL_MAX}")
+        add_compile_definitions(TX_POWER_ALL_MAX=${TX_POWER_ALL_MAX})
+    endif()
+
     if (DEFINED SINE_INJECT_DG)
         add_compile_definitions(SINE_INJECT_DG=1)
     endif()

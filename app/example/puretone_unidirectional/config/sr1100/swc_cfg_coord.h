@@ -303,6 +303,68 @@
         TX_AUDIO_FB_L4_GAIN_B4,\
     }
 
+/** @brief Every pulse this coordinator transmits at width 7 / gain 0, on every band and every rung.
+ *
+ *  The ceiling arm for the whole link rather than for one rung. FB4_PWR_WIDTH / FB4_PWR_GAIN take
+ *  only level 4 and the node's audio ACK to the rail; everything else -- levels 1 to 3, the main
+ *  channel, the data connection and its acknowledgment -- keeps its table. This switch flattens
+ *  all of them, here and in swc_cfg_node.h, so that with -DSR1100_PULSE_COUNT=3 beside it every
+ *  transmission in both directions is count 3 / width 7 / gain 0: Setting 21, the last row of
+ *  SPARK's power table (MD/sr1020_power_tweaking_table.md). The pulse count is not implied; pass
+ *  it separately, on both ends.
+ *
+ *  What it is for: bounding an answer. If the link at the rail in both directions drops out where
+ *  the shipping table does, transmit power is not what sets the distance, and no smaller step is
+ *  worth building.
+ *
+ *  What it throws away. The table steps power UP as the ladder steps DOWN, and SPARK's
+ *  certification note says why -- the regulatory limit is on average power, so a large payload
+ *  has to go out at a lower pulse energy than a small one. Level 1 at the rail is the largest
+ *  payload at the highest energy: the worst case for the average-power mask and for the near
+ *  field alike. Expect this arm to be over the mask, and do not read a near-field regression on
+ *  it as a fault in anything else.
+ *
+ *  Overrides FBK4_TX_POWER_REF, TX_PULSE_WIDTH_MAX and FB4_PWR_WIDTH / FB4_PWR_GAIN. Lab arm,
+ *  never a shipping setting; emissions not measured. */
+#ifndef TX_POWER_ALL_MAX
+#define TX_POWER_ALL_MAX 0
+#endif
+
+#if TX_POWER_ALL_MAX
+#undef TX_AUDIO_PULSE_WIDTH
+#undef TX_AUDIO_PULSE_GAIN
+#undef TX_DATA_PULSE_WIDTH
+#undef TX_DATA_PULSE_GAIN
+#undef TX_DATA_ACK_PULSE_WIDTH
+#undef TX_DATA_ACK_PULSE_GAIN
+#undef TX_AUDIO_FB_BAND_1_PULSE_WIDTH
+#undef TX_AUDIO_FB_BAND_1_PULSE_GAIN
+#undef TX_AUDIO_FB_BAND_2_PULSE_WIDTH
+#undef TX_AUDIO_FB_BAND_2_PULSE_GAIN
+#undef TX_AUDIO_FB_BAND_3_PULSE_WIDTH
+#undef TX_AUDIO_FB_BAND_3_PULSE_GAIN
+#undef TX_AUDIO_FB_BAND_4_PULSE_WIDTH
+#undef TX_AUDIO_FB_BAND_4_PULSE_GAIN
+/* Four entries each: one per channel for the connection tables, one per fallback level for the
+ * per-band ones. Both counts are 4 here, so one pair of lists serves all of them. */
+#define TX_POWER_ALL_MAX_WIDTH         {7, 7, 7, 7}
+#define TX_POWER_ALL_MAX_GAIN          {0, 0, 0, 0}
+#define TX_AUDIO_PULSE_WIDTH           TX_POWER_ALL_MAX_WIDTH
+#define TX_AUDIO_PULSE_GAIN            TX_POWER_ALL_MAX_GAIN
+#define TX_DATA_PULSE_WIDTH            TX_POWER_ALL_MAX_WIDTH
+#define TX_DATA_PULSE_GAIN             TX_POWER_ALL_MAX_GAIN
+#define TX_DATA_ACK_PULSE_WIDTH        TX_POWER_ALL_MAX_WIDTH
+#define TX_DATA_ACK_PULSE_GAIN         TX_POWER_ALL_MAX_GAIN
+#define TX_AUDIO_FB_BAND_1_PULSE_WIDTH TX_POWER_ALL_MAX_WIDTH
+#define TX_AUDIO_FB_BAND_1_PULSE_GAIN  TX_POWER_ALL_MAX_GAIN
+#define TX_AUDIO_FB_BAND_2_PULSE_WIDTH TX_POWER_ALL_MAX_WIDTH
+#define TX_AUDIO_FB_BAND_2_PULSE_GAIN  TX_POWER_ALL_MAX_GAIN
+#define TX_AUDIO_FB_BAND_3_PULSE_WIDTH TX_POWER_ALL_MAX_WIDTH
+#define TX_AUDIO_FB_BAND_3_PULSE_GAIN  TX_POWER_ALL_MAX_GAIN
+#define TX_AUDIO_FB_BAND_4_PULSE_WIDTH TX_POWER_ALL_MAX_WIDTH
+#define TX_AUDIO_FB_BAND_4_PULSE_GAIN  TX_POWER_ALL_MAX_GAIN
+#endif
+
 /* CCA settings. */
 #define SWC_CCA_AUDIO_FBK_1_TRY_COUNT 7
 #define SWC_CCA_AUDIO_FBK_2_TRY_COUNT 13

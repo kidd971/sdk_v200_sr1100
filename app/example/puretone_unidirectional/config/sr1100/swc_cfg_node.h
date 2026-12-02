@@ -224,6 +224,32 @@
         0,                     \
     }
 
+/* TX_POWER_ALL_MAX (see swc_cfg_coord.h, where the reasoning lives): everything this node
+ * transmits -- the audio ACK, its data packets and the data acknowledgment -- at width 7 / gain 0
+ * on every band. The audio ACK alone was already reachable through FB4_PWR_WIDTH / FB4_PWR_GAIN;
+ * the two data tables were not, and the data link is what link_is_up() listens to, so a range arm
+ * that leaves it behind can report a drop the audio did not have. Lab arm; emissions not measured. */
+#ifndef TX_POWER_ALL_MAX
+#define TX_POWER_ALL_MAX 0
+#endif
+
+#if TX_POWER_ALL_MAX
+#undef TX_ACK_PULSE_WIDTH
+#undef TX_ACK_PULSE_GAIN
+#undef TX_DATA_PULSE_WIDTH
+#undef TX_DATA_PULSE_GAIN
+#undef TX_DATA_ACK_PULSE_WIDTH
+#undef TX_DATA_ACK_PULSE_GAIN
+#define TX_POWER_ALL_MAX_WIDTH  {7, 7, 7, 7}
+#define TX_POWER_ALL_MAX_GAIN   {0, 0, 0, 0}
+#define TX_ACK_PULSE_WIDTH      TX_POWER_ALL_MAX_WIDTH
+#define TX_ACK_PULSE_GAIN       TX_POWER_ALL_MAX_GAIN
+#define TX_DATA_PULSE_WIDTH     TX_POWER_ALL_MAX_WIDTH
+#define TX_DATA_PULSE_GAIN      TX_POWER_ALL_MAX_GAIN
+#define TX_DATA_ACK_PULSE_WIDTH TX_POWER_ALL_MAX_WIDTH
+#define TX_DATA_ACK_PULSE_GAIN  TX_POWER_ALL_MAX_GAIN
+#endif
+
 /* CCA settings. */
 #define SWC_CCA_AUDIO_FBK_TRY_COUNT 14
 
