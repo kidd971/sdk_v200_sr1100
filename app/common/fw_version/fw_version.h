@@ -38,12 +38,16 @@ extern "C" {
  *  already shipped keeps whatever it shipped as, so the two forms coexist in the tags and in
  *  the older notes. Everything from v2.4.1 on is unpadded.
  *
+ *  "_rt01" (2026-12-03) is neither shape: it is the name asked for the package that carries the
+ *  3 s boot reconnect, HOST_LINK_CONTROL and the clockless u535 SAI teardown, kept as given so
+ *  the banner matches the folder it shipped in. It is a test package, not a candidate count.
+ *
  *  Overridable per build so a preset can stamp it without editing this file. Pass it through
  *  CMake WITHOUT quotes -- -DFW_VERSION_RELEASE=_rc6 -- because the forward in the root
  *  CMakeLists.txt adds them; quoting it there lands two sets of quotes on the compiler line.
  */
 #ifndef FW_VERSION_RELEASE
-#define FW_VERSION_RELEASE  "_rc1"
+#define FW_VERSION_RELEASE  "_rt01"
 #endif
 
 /** @brief What every version print and version query answers: "v2.4.1_rc6".
