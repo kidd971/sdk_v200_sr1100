@@ -101,6 +101,7 @@ static void audio_init_sai_nvic(void);
 static void audio_deinit_sai_nvic(void);
 static void audio_init_sai_dma(quasar_bsp_status_t *err);
 static void audio_deinit_sai_dma(quasar_bsp_status_t *err);
+static void audio_deinit_sai_block(SAI_HandleTypeDef *hsai, quasar_bsp_status_t *err, quasar_bsp_status_t failure_err);
 static void sai_dma_start_it(DMA_HandleTypeDef *hdma, uint32_t source_addr, uint32_t destination_addr, uint32_t size);
 static void sai_dma_tx_complete_callback(DMA_HandleTypeDef *hdma);
 static void sai_dma_rx_complete_callback(DMA_HandleTypeDef *hdma);
@@ -271,9 +272,11 @@ void quasar_audio_deinit_sai(quasar_bsp_status_t *err)
 
     audio_deinit_sai_nvic();
 
-    QUASAR_BSP_CHECK_ERROR(HAL_SAI_DeInit(&hsai_tx) != HAL_OK, err, QUASAR_ERR_AUDIO_SAI_TX_DEINIT, return);
+    audio_deinit_sai_block(&hsai_tx, err, QUASAR_ERR_AUDIO_SAI_TX_DEINIT);
+    QUASAR_BSP_CHECK_ERROR(*err != QUASAR_OK, err, *err, return);
 
-    QUASAR_BSP_CHECK_ERROR(HAL_SAI_DeInit(&hsai_rx) != HAL_OK, err, QUASAR_ERR_AUDIO_SAI_RX_DEINIT, return);
+    audio_deinit_sai_block(&hsai_rx, err, QUASAR_ERR_AUDIO_SAI_RX_DEINIT);
+    QUASAR_BSP_CHECK_ERROR(*err != QUASAR_OK, err, *err, return);
 
     quasar_gpio_deinit(sai_gpios_config.gpio_mclk_config.port, sai_gpios_config.gpio_mclk_config.pin);
     quasar_gpio_deinit(sai_gpios_config.gpio_sck_config.port, sai_gpios_config.gpio_sck_config.pin);
@@ -508,6 +511,44 @@ static void audio_deinit_sai_dma(quasar_bsp_status_t *err)
     QUASAR_BSP_CHECK_ERROR(HAL_DMA_DeInit(&hdma_sai_tx) != HAL_OK, err, QUASAR_ERR_AUDIO_DMA_TX_DEINIT, return);
 
     QUASAR_BSP_CHECK_ERROR(HAL_DMA_DeInit(&hdma_sai_rx) != HAL_OK, err, QUASAR_ERR_AUDIO_DMA_RX_DEINIT, return);
+}
+
+/** @brief Deinitialize one SAI block, without needing the I2S clock to be present.
+ *
+ *  HAL_SAI_DeInit() clears SAIEN and waits for it to read back 0, and a block only lets go at
+ *  the end of a frame. A slave block is clocked from outside, and this board has no codec: its
+ *  bit clock is whatever the host drives on the expansion port. With the host silent the frame
+ *  never ends, SAIEN stays 1, the HAL gives up after SAI_DEFAULT_TIMEOUT and the caller used to
+ *  treat that as fatal -- quasar_bsp_error_handler(), which never returns and, on a build with
+ *  the console compiled out, says nothing. Seen as a DG that printed its boot events and then
+ *  stopped answering AT: boot reconnect timed out, unpair_device() tore the audio down on the way to pairing, and
+ *  LE_UWB_PAIRING never came out. Any teardown of an established link hits it the same way
+ *  (AT+LE_UWB_DISCONNECT, AT+LE_UWB_PAIR, the pairing button).
+ *
+ *  Checked on a u535 over SWD with the core halted (2026-12-03): slave block, no clock, SAIEN
+ *  written 0 reads back 1 indefinitely; an RCC reset of SAI1 returns CR1 to its reset value.
+ *  The DMA half of the teardown was checked the same way and does not need this -- a channel
+ *  idle on a request that never comes is disabled by the one write HAL_DMA_DeInit() makes.
+ *
+ *  So: ask nicely first, which is all that happens while the clock is there, and only when
+ *  that times out pull the RCC reset and deinitialize again. The reset takes both blocks,
+ *  which is fine -- they are torn down together and quasar_audio_init_sai() rewrites every
+ *  register on the way back up.
+ *
+ *  @param[in]  hsai         SAI block handle.
+ *  @param[out] err          Quasar BSP status.
+ *  @param[in]  failure_err  Status to report if the block still cannot be deinitialized.
+ */
+static void audio_deinit_sai_block(SAI_HandleTypeDef *hsai, quasar_bsp_status_t *err, quasar_bsp_status_t failure_err)
+{
+    if (HAL_SAI_DeInit(hsai) == HAL_OK) {
+        return;
+    }
+
+    __HAL_RCC_SAI1_FORCE_RESET();
+    __HAL_RCC_SAI1_RELEASE_RESET();
+
+    QUASAR_BSP_CHECK_ERROR(HAL_SAI_DeInit(hsai) != HAL_OK, err, failure_err, return);
 }
 
 /** @brief Start the DMA transfer to or from the SAI peripheral.
