@@ -110,6 +110,18 @@ __attribute__((weak)) void facade_print_error_string(char *string)
     HAL_NVIC_SetPriority(OTG_HS_IRQn, 0, 0);
 #endif
     facade_print_string(string);
+
+    /* And wherever else this application can be heard. The console is not always there: the
+     * customer u535 builds compile it out (CONSOLE_SILENT), and every caller of this function
+     * is about to spin forever, so a console-only message leaves a board that has simply
+     * stopped answering. */
+    facade_fatal_error_report(string);
+}
+
+__attribute__((weak)) void facade_fatal_error_report(char *string)
+{
+    /* No second channel by default. An application with a host port overrides this. */
+    (void)string;
 }
 
 __attribute__((weak)) void facade_notify_enter_pairing(void)

@@ -106,6 +106,19 @@ bool facade_is_usb_connected(void);
  */
 void facade_print_error_string(char *string);
 
+/** @brief Report a fatal error on the application's host channel, if it has one.
+ *
+ *  Called by facade_print_error_string() after the console write. The default does nothing;
+ *  an application with a host port (the AT UART) overrides it so the error is still visible
+ *  on a build whose console is compiled out.
+ *
+ *  @note Same constraint as facade_print_error_string(): must work from any priority level,
+ *        because the caller never returns to let an interrupt-driven transmit drain.
+ *
+ *  @param[in] string  Null terminated string to report.
+ */
+void facade_fatal_error_report(char *string);
+
 /** @brief Enter pairing notification LED pattern.
  */
 void facade_notify_enter_pairing(void);

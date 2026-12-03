@@ -927,6 +927,45 @@ void facade_expansion_uart_flush(void)
 #endif
 }
 
+/** @brief Put a fatal error on the AT port as "+EVENT: FATAL: <message>".
+ *
+ *  Overrides the no-op in common_backend. Every caller of facade_print_error_string() spins
+ *  forever afterwards, and on the builds that ship to a customer the console it prints to is
+ *  compiled out (CONSOLE_SILENT) -- so a fatal error looked like a module that printed its
+ *  boot events and then stopped answering AT, with nothing to say why. That cost a bench
+ *  session on 2026-12-03 (the clockless SAI teardown, see audio_deinit_sai_block()).
+ *
+ *  Blocking, and not through facade_expansion_uart_write(): that one only queues, and the
+ *  queue drains from the UART interrupt, which never runs again if this was reached from a
+ *  higher-priority context. What is already queued is given the usual bounded wait first so
+ *  the line does not land in the middle of an event.
+ */
+void facade_fatal_error_report(char *string)
+{
+#if defined(AT_CONSOLE_UART_SELECTION)
+    static char prefix[] = "+EVENT: FATAL: ";
+    static char eol[] = "\r\n";
+    quasar_bsp_status_t err = QUASAR_OK;
+
+    if ((string == NULL) || !at_console_ready) {
+        return;
+    }
+
+    facade_expansion_uart_flush();
+
+    /* err is deliberately not checked: this IS the error path, and asserting on it would
+     * re-enter the handler that called us. */
+    quasar_uart_transmit_blocking(AT_CONSOLE_UART_SELECTION, (uint8_t *)prefix, strlen(prefix),
+                                  EXPANSION_UART_TX_TIMEOUT_MS, &err);
+    quasar_uart_transmit_blocking(AT_CONSOLE_UART_SELECTION, (uint8_t *)string, strlen(string),
+                                  EXPANSION_UART_TX_TIMEOUT_MS, &err);
+    quasar_uart_transmit_blocking(AT_CONSOLE_UART_SELECTION, (uint8_t *)eol, strlen(eol),
+                                  EXPANSION_UART_TX_TIMEOUT_MS, &err);
+#else
+    (void)string;
+#endif
+}
+
 uint8_t facade_expansion_uart_read_byte(void)
 {
 #if defined(AT_CONSOLE_UART_SELECTION)
