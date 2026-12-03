@@ -57,7 +57,20 @@ v2.4.1_rc3 起才是 dB；更早的版本回的是 transceiver 原始碼值（�
 ```
 +EVENT: BUILD: v2.4.2_rc1 role=<COORDINATOR|NODE> <date> <time>
 +EVENT: LE_UWB_READY
++EVENT: LE_UWB_RECONNECTING  flash 有配對紀錄，開始開機回連（v2.4.2_rc1 之後的版本才有）
 ```
+
+`LE_UWB_RECONNECTING` 之後只會接兩種結果：對方有回 → `LE_UWB_CONNECTED`；等 3 s 沒等到 →
+`LE_UWB_PAIRING`。flash 沒有紀錄時不會送，`LE_UWB_READY` 之後直接是 `LE_UWB_PAIRING`。
+
+### 致命錯誤
+
+```
++EVENT: FATAL: <訊息>        例如 +EVENT: FATAL: Quasar Error! Code: 123
+```
+
+模組送出這行之後就停住，不再回應 AT，只有 reset 能恢復。BSP / SAC / SWC / 配對模組的致命錯誤都走這裡。
+以前這個訊息只印在 console，而 set-H 的 u535 把 console 關掉了，所以看起來只是「模組沒反應」。
 
 ### 配對
 
@@ -241,10 +254,25 @@ console 印 `[I2S] mux -> EXT` 或 `[I2S] mux -> ON_BOARD`，效果與 `AT+I2S_M
 **第一次要配對**：兩邊都按配對鍵，或兩邊都下 `AT+LE_UWB_PAIR`。
 之後**開機會自動回連**，配對結果存在 flash 裡。
 
-**回連逾時後會自動重新配對**（`v2.4.1_rc8` 起，兩個角色都是）：等 8 s 沒等到對方，再多等 3 s，
-然後拆鏈路進配對；配對逾時或解除配對之後也會每 3 s 再進一次配對，所以裝置是持續可被配對的，
+**回連逾時後會自動重新配對**（`v2.4.1_rc8` 起，兩個角色都是）：等 3 s 沒等到對方就拆鏈路進配對
+（v2.4.1 是等 8 s 再多等 3 s；2026-12-03 起改成 3 s、不再多等，u5a5 已驗證、u535 待驗證）；
+配對視窗 10 s，逾時或解除配對之後每 3 s 再進一次配對，所以裝置是持續可被配對的，
 不只一個配對視窗。flash 裡的紀錄不會被這個流程擦掉，只有配對成功才覆寫。
 `AT+LE_UWB_DISCONNECT` / `AT+LE_UWB_SHUTDOWN` 之後不再自動配對，到下次 reset 為止。
+
+**所有 preset 都是這個行為**，包含 u535 set-H（set-H 曾短暫改成「每次開機都配對」，已拿掉）。
+
+**由 SoC 啟動（`-DHOST_LINK_CONTROL=1`，預設關）**：開機只送 `BUILD`、`LE_UWB_READY`，radio 與音訊都不啟動，等 SoC 下指令。
+
+| 指令 | 結果 |
+|---|---|
+| `AT+LE_UWB_CONNECT` | 有紀錄：`LE_UWB_RECONNECTING`，對方出現時 `LE_UWB_CONNECTED`，**沒有逾時**，一直等到 SoC 下別的指令。沒紀錄：立刻 `LE_UWB_CONNECT_FAIL` |
+| `AT+LE_UWB_PAIR` | 配對一次，`LE_UWB_PAIRED` 或 `LE_UWB_PAIR_FAIL`，不自動重試 |
+| `AT+LE_UWB_DISCONNECT` | 拆鏈路、保留紀錄、回到等待 |
+
+這個模式下沒有任何自動行為（不回連、不重配）；配對鍵仍有效。`AT+LE_UWB_SHUTDOWN` 之後再下
+`AT+LE_UWB_CONNECT` 會先 reset 模組（radio 斷電後只有 reset 能重新上電），等 `LE_UWB_READY` 再下一次。
+此模式僅編譯通過、**尚未上板驗證**。
 
 兩件事要注意：**兩端必須同版**（rc7 以前是「逾時就一直等」，一邊 rc7 一邊 rc8 會永遠對不上）；
 以及它會跟**附近任何在配對模式的 unidir 裝置**配上，現場有兩套時先確認只有一對在配對。
@@ -338,7 +366,7 @@ console 印 `[I2S] mux -> EXT` 或 `[I2S] mux -> ON_BOARD`，效果與 `AT+I2S_M
 | **連續運轉約 2 小時後 radio 停住** | 少數情況下放著跑約 110 分鐘後無線核心卡住、自動復原無效，需重開機。已記錄，未修 |
 | **set-H 的重取樣 CDC**（rc8 起） | set-H 的 HS 是 I2S slave，時脈來自 host 自己的晶振，PLL 微調碰不到，所以 rc8 起改用重取樣補漂移（`HS_CDC_RESAMPLE=1`），並讓兩端的 MCLK 腳位保持高阻（`SAI_SLAVE_MCLK_OUT=0`）。兩個已知現象，不影響聲音：補/丟樣本的計數交替較頻繁；首次播放佇列會先塞到接近滿再回落。只有 set-H 的映像有這兩項，u5a5 與其他 u535 不變 |
 | **set-H 映像沒有 console** | set-H 的兩個 preset 帶 `CONSOLE_SILENT=1`：沒有 `[BOOT]` 橫幅、沒有 `[DG]`/`[HS]` 統計行、沒有錯誤追蹤，因為 u535 的 console 與 AT 共用同一個 UART，統計行會干擾 host。辨識映像用 `AT+VER` / `AT+FW_VERSION?` 與 `+EVENT: BUILD`。u5a5 與其他 u535 映像不受影響 |
-| **開機回連逾時 8 s、逾時後自動配對**（rc8 起） | rc7 是 10 s 且逾時後只等不配對。rc8 逾時再 3 s 就進配對，見 §4；因此 rc7 與 rc8 不能混用 |
+| **開機回連逾時 3 s、逾時後自動配對** | rc7 是 10 s 且逾時後只等不配對；rc8 / v2.4.1 是 8 s 再 3 s 才進配對；2026-12-03 起是 3 s 直接進配對，見 §4。rc7 與 rc8 以後不能混用 |
 | **u5a5 的 console** | **預設走 USB CDC**（`36847a5` 起），插著供電的 USB 就看得到。更早的 binary 是跟 AT 共用 USART2 expansion 排針。`-DCONSOLE_ON_CDC=0` 可編回去。見 [console_at_uart_routing.md](console_at_uart_routing.md) |
 
 各板子還有什麼驗過、什麼沒驗過，看 `MANIFEST.md`。

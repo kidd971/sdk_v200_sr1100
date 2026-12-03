@@ -497,6 +497,25 @@ void at_cmd_core_notify_unpaired(void)
     facade_expansion_uart_write("+EVENT: LE_UWB_UNPAIRED\r\n");
 }
 
+void at_cmd_core_notify_reconnecting(void)
+{
+    /* Deliberately does NOT move s_uwb_conn_status to CONNECTING. That state belongs to the
+     * status machine's own window, which ends in LE_UWB_CONNECT_FAIL after
+     * AT_UWB_CONNECT_TIMEOUT_MS -- a second, differently timed verdict on an attempt the
+     * application is already timing itself, and one that would land while the application is
+     * still waiting. The outcome is reported by what already exists: LE_UWB_CONNECTED from the
+     * link poll if the peer answers, LE_UWB_PAIRING if the application gives up and pairs. */
+    facade_expansion_uart_write("+EVENT: LE_UWB_RECONNECTING\r\n");
+}
+
+void at_cmd_core_notify_connect_failed(void)
+{
+    /* Same line the CONNECTING window emits on timeout, for the case that never opens one: the
+     * application already knows the connect cannot work. The status is left where it is --
+     * nothing was started, so there is nothing to move it away from. */
+    facade_expansion_uart_write("+EVENT: LE_UWB_CONNECT_FAIL\r\n");
+}
+
 void at_cmd_core_notify_pairing_started(void)
 {
     /* Puts the status machine on hold: link polling is meaningless while the wireless core is

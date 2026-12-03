@@ -412,6 +412,30 @@ void at_cmd_core_notify_uwb_ready(void);
 void at_cmd_core_notify_unpaired(void);
 
 /**
+ * @brief Send +EVENT: LE_UWB_RECONNECTING to the external MCU.
+ *
+ * Call when a boot reconnect to the persisted peer starts, before the wireless core is brought
+ * up. Without it the host hears nothing between UWB_READY and whichever of UWB_CONNECTED or
+ * UWB_PAIRING ends the attempt -- up to RECONNECT_TIMEOUT_MS plus the re-pair grace, about
+ * 11 s, during which a module restoring its pairing is indistinguishable from a hung one, and
+ * a host expecting UWB_PAIRING straight after boot concludes the event was lost.
+ *
+ * Additive: the status is left alone, so a host that only knows the older events is unaffected.
+ * Not sent when there is no stored record or the build pairs on every boot
+ * (BOOT_RECONNECT_ENABLE=0); those go straight to UWB_PAIRING.
+ */
+void at_cmd_core_notify_reconnecting(void);
+
+/**
+ * @brief Send +EVENT: LE_UWB_CONNECT_FAIL to the external MCU.
+ *
+ * Call when a connect the host asked for cannot be attempted at all -- there is no stored peer
+ * to connect to. The host's next step is AT+LE_UWB_PAIR; without this line it would wait for a
+ * UWB_CONNECTED that cannot come. The status is left alone.
+ */
+void at_cmd_core_notify_connect_failed(void);
+
+/**
  * @brief Send +EVENT: LE_UWB_PAIRING and move the status to Pairing for the procedure.
  *
  * Call when entering pairing. Link polling is suspended while the status is Pairing, so the

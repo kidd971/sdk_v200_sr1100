@@ -59,11 +59,19 @@
 /** @brief How long to wait for the stored peer to answer before giving up on a silent
  *         reconnect, in ms.
  *
- *  Eight seconds; ten until the bench asked for less. Long enough for a node that is powering
- *  up at the same moment (keep it equal on both roles, or one gives up first), short enough
- *  that a user who is actually waiting to pair does not conclude the device is dead.
+ *  Three seconds from 2026-12-03 (ten at first, eight from rc8). The wait is only worth what it
+ *  saves: a peer that is already up answers well inside it, and one that is not is met in
+ *  pairing a few seconds later anyway, because both ends fall through to pairing and keep
+ *  retrying. Eight plus the grace was eleven seconds of a module that looked dead every time one
+ *  end had been reflashed or was switched on alone. Keep it equal on both roles, or one gives
+ *  up first. Checked on a u5a5 pair at 3000 with no grace (2026-12-03); u535 not yet.
+ *
+ *  Guarded so a bench arm is -DRECONNECT_TIMEOUT_MS=<ms> on the configure line (forwarded by the
+ *  root CMakeLists) and not an edit to undo. Both roles read the same -D.
  */
-#define RECONNECT_TIMEOUT_MS 8000
+#ifndef RECONNECT_TIMEOUT_MS
+#define RECONNECT_TIMEOUT_MS 3000
+#endif
 
 /** @brief Answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
  *
@@ -107,6 +115,19 @@
 #define BOOT_RECONNECT_REPAIR_MS 3000
 #endif
 
+/** @brief Extra time the restored link is kept open after RECONNECT_TIMEOUT_MS, before pairing, ms.
+ *
+ *  Part (a) of BOOT_RECONNECT_REPAIR_MS, split out so that the wait before pairing can be
+ *  shortened without also changing how often an unpaired device retries pairing (part (b)).
+ *  0, the default from 2026-12-03, pairs the moment the reconnect times out; until then every
+ *  build waited BOOT_RECONNECT_REPAIR_MS here as well. Only read when BOOT_RECONNECT_REPAIR_MS
+ *  is non-zero; both ends should carry the same value. Forwarded by the root CMakeLists as
+ *  -DBOOT_RECONNECT_GRACE_MS=<ms>.
+ */
+#ifndef BOOT_RECONNECT_GRACE_MS
+#define BOOT_RECONNECT_GRACE_MS 0
+#endif
+
 /** @brief Attempt the stored pairing at boot (1), or ignore it and pair on every boot (0).
  *
  *  0 exists because the setting-H u535 SMPS headset failed the boot reconnect every time
@@ -122,6 +143,41 @@
  */
 #ifndef BOOT_RECONNECT_ENABLE
 #define BOOT_RECONNECT_ENABLE 1
+#endif
+
+/** @brief Who starts the link: this firmware by itself (0), or the host over AT (1).
+ *
+ *  0 is the shipping behaviour and what every preset builds: at boot the stored peer is tried
+ *  first, and a peer that does not answer is given up on and paired with again (see
+ *  RECONNECT_TIMEOUT_MS and BOOT_RECONNECT_REPAIR_MS).
+ *
+ *  1 hands those decisions to the SoC. Boot stops after +EVENT: LE_UWB_READY with the radio and
+ *  the audio path untouched, and nothing happens until the host asks:
+ *
+ *    AT+LE_UWB_CONNECT   bring the link up on the stored record and keep it up. There is no
+ *                        timeout: the two hosts do not know when the other one asks, so
+ *                        whichever side is second simply joins the first. LE_UWB_RECONNECTING
+ *                        when it starts, LE_UWB_CONNECTED when the peer is heard;
+ *                        LE_UWB_CONNECT_FAIL straight away if there is no record to use.
+ *    AT+LE_UWB_PAIR      one pairing attempt, LE_UWB_PAIRED or LE_UWB_PAIR_FAIL. Not retried.
+ *    AT+LE_UWB_DISCONNECT  link down, record kept, back to waiting.
+ *
+ *  Nothing is automatic in this mode -- no boot reconnect, no grace period, no periodic
+ *  re-pairing -- which is why it forces BOOT_RECONNECT_REPAIR_MS to 0 below, and why the root
+ *  CMakeLists refuses it together with either of the BOOT_RECONNECT_* knobs. The pairing button
+ *  still works. A link that drops mid-session is handled exactly as in mode 0: nothing is torn
+ *  down and it resumes by itself.
+ *
+ *  The two ends need not match: one module that waits for its host and one that starts by itself
+ *  still meet, as long as both end up doing the same thing (connecting, or pairing) at the same
+ *  time. Forwarded by the root CMakeLists as -DHOST_LINK_CONTROL=<0|1>.
+ */
+#ifndef HOST_LINK_CONTROL
+#define HOST_LINK_CONTROL 0
+#endif
+#if HOST_LINK_CONTROL
+#undef BOOT_RECONNECT_REPAIR_MS
+#define BOOT_RECONNECT_REPAIR_MS 0
 #endif
 
 /** @brief How long without a packet from the node before link_is_up() calls the link down.
@@ -333,6 +389,11 @@ static bool s_boot_reconnect_abort;
  * shutdown the radios are unpowered. Main-loop context only. */
 static bool s_auto_repair_inhibit;
 #endif
+#if HOST_LINK_CONTROL
+/* The radios were powered off by AT+LE_UWB_SHUTDOWN. Only a reset powers them again, so
+ * at_start_connect() has to know not to build a wireless core on top of them. */
+static bool s_radio_shut_down;
+#endif
 
 /* Why the fallback ladder is currently held in manual mode. Two separate reasons, tracked
  * separately on purpose: both are implemented with the same sac_fallback_set_manual_mode()
@@ -366,6 +427,7 @@ static uint32_t s_link_up_tick;
 static bool s_link_up_valid;
 static bool s_link_settled;
 
+#if !HOST_LINK_CONTROL
 /** @brief Outcome of a boot auto-reconnect attempt. */
 typedef enum {
     BOOT_RECONNECT_OK,   /* The stored link was re-established; stay paired and stream. */
@@ -374,6 +436,7 @@ typedef enum {
                             core running -- it is the timebase master -- so the node syncs
                             whenever it does boot. */
 } boot_reconnect_result_t;
+#endif
 
 /* Main channel audio sample accumulator settings. */
 uint8_t main_channel_acc_mul[] = MAIN_CHANNEL_ACC_MUL;
@@ -408,7 +471,10 @@ static void app_audio_core_compression_discard_interface_init(sac_processing_int
 /* **** Button actions **** */
 static void enter_pairing_mode(void);
 static bool link_is_up(void);
+static bool restore_stored_link(void);
+#if !HOST_LINK_CONTROL
 static boot_reconnect_result_t try_boot_reconnect(void);
+#endif
 static void unpair_device(bool forget_peer);
 #if BOOT_RECONNECT_REPAIR_MS
 static bool boot_reconnect_idle_wait(uint32_t duration_ms);
@@ -546,6 +612,12 @@ int main(void)
 
     device_pairing_state = DEVICE_UNPAIRED;
 
+#if HOST_LINK_CONTROL
+    /* The host starts the link. Nothing is brought up here -- no wireless core, no audio --
+     * and the loop below idles until AT+LE_UWB_CONNECT or AT+LE_UWB_PAIR arrives. See
+     * HOST_LINK_CONTROL. */
+    facade_print_string("[BOOT] host link control; waiting for AT\r\n");
+#else
     /* Boot auto-reconnect: if a previous pairing was persisted, re-establish it silently
      * rather than pairing again. Only enter pairing when there is no usable record -- a
      * factory device, or one the user unpaired -- or when the user asks for it mid-attempt.
@@ -560,7 +632,7 @@ int main(void)
         enter_pairing_mode();
     }
 #if BOOT_RECONNECT_REPAIR_MS
-    else if ((boot_result == BOOT_RECONNECT_IDLE) && boot_reconnect_idle_wait(BOOT_RECONNECT_REPAIR_MS)) {
+    else if ((boot_result == BOOT_RECONNECT_IDLE) && boot_reconnect_idle_wait(BOOT_RECONNECT_GRACE_MS)) {
         /* Still silent after the grace period (or the user asked to pair during it): give up
          * on the stored link and pair. The flash record is kept on purpose -- the next boot
          * tries the stored peer first again. Opt-in; see BOOT_RECONNECT_REPAIR_MS. */
@@ -569,6 +641,7 @@ int main(void)
         enter_pairing_mode();
     }
 #endif
+#endif /* HOST_LINK_CONTROL */
 
     while (1) {
         facade_button_handling();
@@ -2272,6 +2345,54 @@ static bool link_is_up(void)
     return (facade_get_tick_ms() - s_node_rx_tick) < NODE_RX_TIMEOUT_MS;
 }
 
+/** @brief Bring the link up on the persisted pairing, without waiting for the peer.
+ *
+ *  The half of a reconnect that boot and AT+LE_UWB_CONNECT share: load the record, rebuild
+ *  what the wireless core needs from it, start the core and the audio path. Returns as soon
+ *  as that is done -- whether the node is actually there is the caller's question, and
+ *  link_is_up() answers it.
+ *
+ *  @return true if a record was found and the link was started (device is DEVICE_PAIRED);
+ *          false if there is no usable record, in which case nothing was touched.
+ */
+static bool restore_stored_link(void)
+{
+    /* Blank, corrupt or wrong-version flash reads as no record, which is what a factory
+     * device looks like, so it falls through to pairing with no special case. */
+    if (!reconnect_store_load(&pairing_assigned_address)) {
+        return false;
+    }
+
+    /* A valid record should never carry a zero node address. Guard anyway and treat it as
+     * no record rather than building a core around it. */
+    if (pairing_assigned_address.node_address == 0) {
+        return false;
+    }
+
+    /* app_swc_core_init() reads both addresses out of the discovery list, so rebuild it from
+     * the persisted pair. */
+    pairing_discovery_list[PAIRING_DEVICE_ROLE_COORDINATOR].node_address =
+        pairing_assigned_address.coordinator_address;
+    pairing_discovery_list[PAIRING_DEVICE_ROLE_NODE].node_address =
+        pairing_assigned_address.node_address;
+
+    /* Say so on the LED as well as the console. The console is the bench's instrument; the
+     * LED is what someone standing in front of the product can read, and on a board with no
+     * display it is the only thing separating "restoring your pairing" from "pairing now".
+     */
+    facade_notify_reconnecting();
+    facade_print_string("[BOOT] reconnecting to stored pair\r\n");
+    /* And on the AT port, which is the only channel a host has: the console line above is
+     * compiled out on the boards that ship with CONSOLE_SILENT. */
+    at_cmd_core_notify_reconnecting();
+
+    app_init();
+    device_pairing_state = DEVICE_PAIRED;
+
+    return true;
+}
+
+#if !HOST_LINK_CONTROL
 /** @brief Re-establish a persisted pairing without running the pairing procedure.
  *
  *  Restores the discovery list from flash, brings the wireless core up on those addresses,
@@ -2295,34 +2416,9 @@ static boot_reconnect_result_t try_boot_reconnect(void)
     return BOOT_RECONNECT_PAIR;
 #endif
 
-    /* Blank, corrupt or wrong-version flash reads as no record, which is what a factory
-     * device looks like, so it falls through to pairing with no special case. */
-    if (!reconnect_store_load(&pairing_assigned_address)) {
+    if (!restore_stored_link()) {
         return BOOT_RECONNECT_PAIR;
     }
-
-    /* A valid record should never carry a zero node address. Guard anyway and treat it as
-     * no record rather than building a core around it. */
-    if (pairing_assigned_address.node_address == 0) {
-        return BOOT_RECONNECT_PAIR;
-    }
-
-    /* app_swc_core_init() reads both addresses out of the discovery list, so rebuild it from
-     * the persisted pair. */
-    pairing_discovery_list[PAIRING_DEVICE_ROLE_COORDINATOR].node_address =
-        pairing_assigned_address.coordinator_address;
-    pairing_discovery_list[PAIRING_DEVICE_ROLE_NODE].node_address =
-        pairing_assigned_address.node_address;
-
-    /* Say so on the LED as well as the console. The console is the bench's instrument; the
-     * LED is what someone standing in front of the product can read, and on a board with no
-     * display it is the only thing separating "restoring your pairing" from "pairing now".
-     */
-    facade_notify_reconnecting();
-    facade_print_string("[BOOT] reconnecting to stored pair\r\n");
-
-    app_init();
-    device_pairing_state = DEVICE_PAIRED;
 
     s_boot_reconnect_abort = false;
     s_boot_reconnect_active = true;
@@ -2365,6 +2461,7 @@ static boot_reconnect_result_t try_boot_reconnect(void)
     facade_print_string("[BOOT] stored pair did not answer; core left running\r\n");
     return BOOT_RECONNECT_IDLE;
 }
+#endif /* !HOST_LINK_CONTROL */
 
 #if BOOT_RECONNECT_REPAIR_MS
 /** @brief Keep the restored link open a little longer after a boot-reconnect timeout.
@@ -2384,6 +2481,13 @@ static bool boot_reconnect_idle_wait(uint32_t duration_ms)
 {
     uint32_t start = facade_get_tick_ms();
     bool pair = true;
+
+    /* Before the loop, not only inside it: with a zero grace the loop body never runs, and an
+     * AT+LE_UWB_DISCONNECT handled during the reconnect poll has already torn everything down.
+     * Answering "pair" then would have the caller tear down a second time. */
+    if (device_pairing_state != DEVICE_PAIRED) {
+        return false;
+    }
 
     s_boot_reconnect_abort = false;
     s_boot_reconnect_active = true;
@@ -2580,6 +2684,11 @@ static void at_start_pairing(void)
  *  Does nothing when already paired, and nothing while boot reconnect is still running --
  *  resetting a device that is a second away from connecting by itself would restart the wait
  *  rather than shorten it.
+ *
+ *  Under HOST_LINK_CONTROL none of that applies and this is a connect after all: boot did not
+ *  run the sequence, so there is nothing to keep in step with, and a reset would only land
+ *  back in the idle wait. It calls restore_stored_link() in place and returns; the link poll
+ *  reports LE_UWB_CONNECTED whenever the peer is heard, with no timeout.
  */
 static void at_start_connect(void)
 {
@@ -2591,8 +2700,31 @@ static void at_start_connect(void)
         return;
     }
 
+#if HOST_LINK_CONTROL
+    /* In place, not through a reset: a reset in this mode lands back in the idle wait, and
+     * nothing has to be undone first -- the device is unpaired, so there is no core and no
+     * pipeline standing. Not while pairing: the pairing module owns the radio and the SWC
+     * memory pool until it returns. */
+    if (device_pairing_state != DEVICE_UNPAIRED) {
+        return;
+    }
+
+    if (s_radio_shut_down) {
+        /* AT+LE_UWB_SHUTDOWN unpowered the radios and only board init powers them again.
+         * The host sees LE_UWB_READY and asks again. */
+        facade_expansion_uart_flush();
+        facade_system_reset();
+    }
+
+    if (!restore_stored_link()) {
+        /* Never paired, or the record was erased: connecting cannot work and waiting will
+         * not change that. Say so now -- the host's next move is AT+LE_UWB_PAIR. */
+        at_cmd_core_notify_connect_failed();
+    }
+#else
     facade_expansion_uart_flush();
     facade_system_reset();
+#endif
 }
 
 /** @brief AT+LE_UWB_DISCONNECT -- take the link down, keep the pairing.
@@ -2633,6 +2765,9 @@ static void at_start_shutdown(void)
 {
     at_start_disconnect();
     facade_uwb_shutdown();
+#if HOST_LINK_CONTROL
+    s_radio_shut_down = true;
+#endif
 }
 
 /** @brief AT+LE_UWB_CONN_STATUS? -- is there a link right now.

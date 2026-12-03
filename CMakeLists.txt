@@ -195,6 +195,45 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(BOOT_RECONNECT_ENABLE=${BOOT_RECONNECT_ENABLE})
     endif()
 
+    # How long a boot reconnect waits for the stored peer, ms (puretone_unidirectional_{coord,node}.c,
+    # default 3000). Both ends must be built with the same value, or one gives up first. Refused
+    # for other apps: the headset line has its own constant and would ignore this.
+    if (DEFINED RECONNECT_TIMEOUT_MS)
+        if (NOT APP STREQUAL "Puretone-Unidirectional")
+            message(FATAL_ERROR "RECONNECT_TIMEOUT_MS is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
+        endif()
+        message("RECONNECT_TIMEOUT_MS = ${RECONNECT_TIMEOUT_MS}")
+        add_compile_definitions(RECONNECT_TIMEOUT_MS=${RECONNECT_TIMEOUT_MS})
+    endif()
+
+    # How much longer the restored link is kept open after RECONNECT_TIMEOUT_MS before pairing, ms.
+    # Unset or 0 pairs the moment the reconnect times out. Both ends
+    # the same. Refused for other apps for the same reason as the knobs above.
+    if (DEFINED BOOT_RECONNECT_GRACE_MS)
+        if (NOT APP STREQUAL "Puretone-Unidirectional")
+            message(FATAL_ERROR "BOOT_RECONNECT_GRACE_MS is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
+        endif()
+        message("BOOT_RECONNECT_GRACE_MS = ${BOOT_RECONNECT_GRACE_MS}")
+        add_compile_definitions(BOOT_RECONNECT_GRACE_MS=${BOOT_RECONNECT_GRACE_MS})
+    endif()
+
+    # 1 hands link start-up to the host: boot stops after LE_UWB_READY and the module waits for
+    # AT+LE_UWB_CONNECT or AT+LE_UWB_PAIR (puretone_unidirectional_{coord,node}.c). Unset or 0 is
+    # the shipping reconnect-then-pair. Refused together with the BOOT_RECONNECT_* knobs: those
+    # tune the automatic start-up this turns off, so the pair would be a setting that is accepted
+    # and ignored.
+    if (DEFINED HOST_LINK_CONTROL)
+        if (NOT APP STREQUAL "Puretone-Unidirectional")
+            message(FATAL_ERROR "HOST_LINK_CONTROL is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
+        endif()
+        if (HOST_LINK_CONTROL AND (DEFINED BOOT_RECONNECT_ENABLE OR DEFINED BOOT_RECONNECT_REPAIR_MS OR
+            DEFINED BOOT_RECONNECT_GRACE_MS OR DEFINED RECONNECT_TIMEOUT_MS))
+            message(FATAL_ERROR "HOST_LINK_CONTROL=1 turns the automatic boot reconnect off; do not combine it with BOOT_RECONNECT_ENABLE / BOOT_RECONNECT_REPAIR_MS / BOOT_RECONNECT_GRACE_MS / RECONNECT_TIMEOUT_MS")
+        endif()
+        message("HOST_LINK_CONTROL = ${HOST_LINK_CONTROL}")
+        add_compile_definitions(HOST_LINK_CONTROL=${HOST_LINK_CONTROL})
+    endif()
+
     # Radio-tuning knobs whose headers guard them with #ifndef, so that a comparison arm is a
     # -D on the configure line instead of an edit that has to be remembered and undone. Both
     # take their value through rather than being turned into a flag: NODE_ISI_MITIG is an

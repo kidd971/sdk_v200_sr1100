@@ -140,14 +140,20 @@ certification binary cannot be used to test pre-provisioning.
 `try_boot_reconnect()` returns three ways, and the third is the interesting one: `BOOT_RECONNECT_OK`
 (stored link re-established), `BOOT_RECONNECT_PAIR` (no usable record → `enter_pairing_mode()`), and
 `BOOT_RECONNECT_IDLE` — a record existed but the peer was not up within `RECONNECT_TIMEOUT_MS`
-(8 s). Up to rc7, IDLE deliberately did not re-pair on either side: both left the wireless core running
+(3 s from 2026-12-03; 8 s in v2.4.1). Up to rc7, IDLE deliberately did not re-pair on either side: both left the wireless core running
 and waited, because a timed-out peer is transmitting a schedule rather than sitting in pairing mode, so
 a device that answered a timeout by pairing could never meet it; whichever box was switched on second
 joined the first. **From v2.4.1_rc8 both roles re-pair instead**: `BOOT_RECONNECT_REPAIR_MS` defaults to
 3000 in `puretone_unidirectional_coord.c` and `_node.c` (set there, not per preset, so one edit flips both
-roles — 0 restores the wait-forever behaviour): after the timeout plus that grace, and whenever the device
-sits unpaired, it enters pairing by itself. Both ends must carry the same value — an rc8 half never meets an
+roles — 0 restores the wait-forever behaviour): after the timeout, and whenever the device sits unpaired
+for that long, it enters pairing by itself. The wait between the timeout and that first pairing is its own
+knob, `BOOT_RECONNECT_GRACE_MS`, now 0 (v2.4.1 waited the same 3000 there, so 8 + 3 s; today it is 3 s flat). Both ends must carry the same value — an rc8 half never meets an
 rc7 half — and it pairs with any unidir peer in pairing mode nearby; the macro's comment says why.
+All of that is the default, `HOST_LINK_CONTROL=0`. With `-DHOST_LINK_CONTROL=1` none of it runs: boot stops
+after `LE_UWB_READY` with no radio and no audio up, and the link is started by the host —
+`AT+LE_UWB_CONNECT` calls `restore_stored_link()` in place (no reset, no timeout, `LE_UWB_CONNECT_FAIL` at
+once if there is no record) and `AT+LE_UWB_PAIR` pairs once without retrying. `try_boot_reconnect()` is
+compiled out in that mode; `restore_stored_link()` is the half the two modes share.
 The persisted address is 4 bytes in a reserved flash page behind
 `app/common/reconnect_store/` (magic `'RCON'` + version + CRC32; a blank page reads 0xFF and
 naturally fails as "no record", and a mass-erase reflash wipes it). Pairing itself is
