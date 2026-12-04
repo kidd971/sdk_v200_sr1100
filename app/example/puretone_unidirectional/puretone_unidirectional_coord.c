@@ -247,6 +247,19 @@
 #define STATS_VERBOSE 0
 #endif
 
+/* HEARTBEAT_DOT=1: the console carries one "." a second and nothing else -- the statistics line is
+ * replaced, not joined, so a stopped dot is unmistakable.
+ *
+ * For telling WHICH end hung. The dot is printed from the main loop whether or not the device is
+ * paired, so it stopping means this MCU is no longer running its loop (a fault handler, a blocked
+ * call, an interrupt that never returns); it continuing while the link stays down means this end
+ * is alive and the wedge is in the radio or on the other side. The statistics line cannot answer
+ * that: it stops by design the moment the device is not paired. Lab arm, off by default; on the
+ * u535 setting-H presets it also needs -DCONSOLE_SILENT=0 or there is no console to print on. */
+#ifndef HEARTBEAT_DOT
+#define HEARTBEAT_DOT 0
+#endif
+
 /* **** Fallback **** */
 /* Number of SWC fallback modes. */
 #define SWC_FALLBACK_MODE_COUNT 4
@@ -655,10 +668,22 @@ int main(void)
             fallback_hold_handler();
         }
 
+#if HEARTBEAT_DOT
+        {
+            static uint32_t heartbeat_tick;
+            uint32_t heartbeat_now = facade_get_tick_ms();
+
+            if ((heartbeat_now - heartbeat_tick) >= 1000U) {
+                heartbeat_tick = heartbeat_now;
+                facade_print_string(".");
+            }
+        }
+#else
         /* Statistics are displayed at intervals set by the timer when paired; timer stops if unpaired. */
         if (should_print_stats()) {
             print_stats();
         }
+#endif
 
         /* Wait for an interrupt event. */
         facade_wait_for_interrupt();
