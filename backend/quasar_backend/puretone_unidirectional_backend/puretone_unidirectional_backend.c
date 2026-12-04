@@ -15,6 +15,7 @@
 #include "quasar_it.h" /* dual-radio HW counters + HardFault snapshot (u535 & u5a5) */
 #include "sac_cfg.h"
 #include "tusb.h"  /* CONSOLE_ON_CDC: tud_cdc_* for the console */
+#include <stdio.h>
 #include <string.h>
 
 /* CONSTANTS ******************************************************************/
@@ -222,8 +223,12 @@ void facade_fallback_status(bool on)
     }
 }
 
+static void console_link_status(bool connected);
+
 void facade_link_status(bool connected)
 {
+    console_link_status(connected);
+
     if (facade_is_certification_mode_active()) {
         return;
     }
@@ -811,6 +816,34 @@ void facade_print_string(char *string)
     cdc_write_all(string, len);
 }
 #endif /* CONSOLE_ON_CDC */
+
+/** @brief Say on the console that the link came up or went down.
+ *
+ *  Only where the console is USB CDC, which is where it is needed: "+EVENT: LE_UWB_CONNECTED" and
+ *  "+EVENT: LE_UWB_DISCONNECTED" go to the AT UART, and on the u5a5 that is the expansion header,
+ *  so a board read over its USB cable showed statistics and never the one line that says the link
+ *  dropped. A range walk had to infer a disconnect from the counters.
+ *
+ *  Called on the same edge as the events -- at_cmd_core's debounced state, 400 ms down-edge
+ *  included -- so this line and the AT port cannot disagree. Not written as "+EVENT:" on purpose:
+ *  that prefix is the AT port's contract, and a CDC log pasted beside an AT log should not look
+ *  like the host was sent the line twice.
+ *
+ *  Not done where the console shares the AT queue (u535 SMPS, or -DCONSOLE_ON_CDC=0): the event
+ *  itself is already on that wire. The tick is there to line the edge up against the statistics.
+ */
+static void console_link_status(bool connected)
+{
+#if CONSOLE_ON_CDC
+    char line[48];
+
+    snprintf(line, sizeof(line), "[LINK] %s @%lu ms\r\n", connected ? "CONNECTED" : "DISCONNECTED",
+             (unsigned long)facade_get_tick_ms());
+    facade_print_string(line);
+#else
+    (void)connected;
+#endif
+}
 
 #if !defined(QUASAR_U535) && !CONSOLE_ON_CDC
 /** @brief Console output for boards that are not the u535.
