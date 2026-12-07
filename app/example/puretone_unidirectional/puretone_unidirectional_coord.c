@@ -2306,8 +2306,8 @@ static void enter_pairing_mode(void)
     if (pairing_err != PAIRING_ERR_NONE) {
         /* Both codes, because the sentence alone cannot tell a dead SPI bus from a full queue:
          * pairing_err is a pairing_error_t (pairing_def.h), and when it is
-         * PAIRING_ERR_WIRELESS_ERROR (7) swc names the swc_error_t of the SWC call that failed.
-         * swc is never cleared by the module, so it only means something next to a 7.
+         * PAIRING_ERR_WIRELESS_ERROR (7) swc names the swc_error_t of the first SWC call that failed.
+         * swc=0 next to a 7 means no SWC call failed: the module rejected a received message.
          */
         char buffer[80];
 

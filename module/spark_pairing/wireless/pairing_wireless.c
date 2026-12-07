@@ -52,6 +52,7 @@ void pairing_wireless_init(pairing_cfg_t *pairing_cfg, swc_role_t network_role)
 #endif
 
     local_network_role = network_role;
+    swc_error = SWC_ERR_NONE;
 
     /* Copy the pairing configuration locally. */
     app_pairing_cfg = pairing_cfg;
@@ -397,6 +398,11 @@ static void store_radio_serial_number(void)
  */
 static void handle_wireless_error(swc_error_t swc_err)
 {
-    swc_error = swc_err;
+    /* Keep the first one only. After a failed init, pairing_deinit() still calls swc_disconnect() on a
+     * core that never came up, and that follow-on SWC_ERR_NOT_INITIALIZED replaced the real cause.
+     */
+    if (swc_error == SWC_ERR_NONE) {
+        swc_error = swc_err;
+    }
     pairing_error_set_error(PAIRING_ERR_WIRELESS_ERROR);
 }
