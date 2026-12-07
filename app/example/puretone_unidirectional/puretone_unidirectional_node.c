@@ -2070,7 +2070,16 @@ static void enter_pairing_mode(void)
     pairing_event = pairing_node_start(&app_pairing_cfg, &pairing_assigned_address, PAIRING_DEVICE_ROLE_NODE,
                                        &pairing_err);
     if (pairing_err != PAIRING_ERR_NONE) {
-        facade_print_error_string("An error occurred during the pairing process.");
+        /* Both codes, because the sentence alone cannot tell a dead SPI bus from a full queue:
+         * pairing_err is a pairing_error_t (pairing_def.h), and when it is
+         * PAIRING_ERR_WIRELESS_ERROR (7) swc names the swc_error_t of the SWC call that failed.
+         * swc is never cleared by the module, so it only means something next to a 7.
+         */
+        char buffer[80];
+
+        snprintf(buffer, sizeof(buffer), "An error occurred during the pairing process. pairing_err=%d swc=%d",
+                 (int)pairing_err, (int)pairing_get_swc_error());
+        facade_print_error_string(buffer);
         while (1);
     }
 
