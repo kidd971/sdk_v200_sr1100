@@ -587,6 +587,27 @@ void Error_Handler(void)
     while (1);
 }
 
+/** @brief Hook called once from the HardFault handler, after the snapshot is taken.
+ *
+ *  Weak and empty: the BSP has nowhere to report to. An application with a host port overrides
+ *  it to put the snapshot on the wire -- up to here a HardFault captured its registers and then
+ *  spun, and the only reader of the capture was the main loop that had just stopped running.
+ */
+__attribute__((weak)) void quasar_it_hardfault_hook(void)
+{
+}
+
+/** @brief Tail of the HardFault handler: report once, then halt as before.
+ *
+ *  Runs on whatever stack faulted. If the fault was a stack overflow this may fault again, which
+ *  locks the core up exactly as the bare spin did -- nothing is lost by trying.
+ */
+__attribute__((used)) void hardfault_report_and_halt(void)
+{
+    quasar_it_hardfault_hook();
+    while (1);
+}
+
         /* 读取故障状态寄存器 */
 __attribute__((naked))
 void HardFault_Handler(void)
@@ -607,7 +628,7 @@ void HardFault_Handler(void)
         " LDR R2, =0xE000ED2C \n"
         " LDR R2, [R2]        \n"
         " STR R2, [R1]        \n"
-        " B .                 \n"
+        " B hardfault_report_and_halt \n"
     );
 }
 

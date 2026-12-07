@@ -999,6 +999,75 @@ void facade_fatal_error_report(char *string)
 #endif
 }
 
+#if defined(QUASAR_U535) && defined(AT_CONSOLE_UART_SELECTION)
+/** @brief Push one string out of the AT UART by polling the registers. Fault context only.
+ *
+ *  Neither of the usual writers works from a HardFault: the queued one drains from the UART
+ *  interrupt, which can never run again, and HAL_UART_Transmit() refuses with HAL_BUSY whenever
+ *  that interrupt-driven transfer was in flight. So the TX interrupts are switched off and the
+ *  data register is fed directly. Bounded per character, because nothing here may wait on a tick
+ *  that has stopped.
+ */
+static void fault_uart_puts(const char *text)
+{
+    UART_HandleTypeDef *handle = quasar_uart_get_selected_handle(AT_CONSOLE_UART_SELECTION);
+    USART_TypeDef *uart;
+
+    if (handle == NULL) {
+        return;
+    }
+    uart = handle->Instance;
+    uart->CR1 &= ~(USART_CR1_TXEIE_Msk | USART_CR1_TCIE_Msk);
+
+    while (*text != '\0') {
+        uint32_t spins = 2000000U;
+
+        while (((uart->ISR & USART_ISR_TXE) != USART_ISR_TXE) && (spins != 0U)) {
+            spins--;
+        }
+        uart->TDR = (uint8_t)*text++;
+    }
+}
+
+static void fault_uart_put_hex(uint32_t value)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    char text[11] = "0x";
+
+    for (int i = 0; i < 8; i++) {
+        text[2 + i] = digits[(value >> (28 - (4 * i))) & 0xFU];
+    }
+    text[10] = '\0';
+    fault_uart_puts(text);
+}
+
+/** @brief Put a HardFault on the AT port: "+EVENT: FATAL: HardFault cfsr=.. hfsr=.. pc=.. lr=..".
+ *
+ *  Overrides the empty hook in the u535 BSP. A HardFault used to leave a board that had simply
+ *  stopped: the snapshot was captured, but the only thing that prints it is print_diagnostics()
+ *  in the main loop, and a faulted core never gets back there. On 2026-12-07 that was an HS whose
+ *  heartbeat stopped with nothing to say where. pc and lr are the stacked values -- look them up
+ *  in the .elf with arm-none-eabi-addr2line. u535 only, where the AT port is always a UART.
+ *
+ *  Not exercised on hardware yet.
+ */
+void quasar_it_hardfault_hook(void)
+{
+    if (!at_console_ready) {
+        return;
+    }
+    fault_uart_puts("\r\n+EVENT: FATAL: HardFault cfsr=");
+    fault_uart_put_hex(hardfault_cfsr);
+    fault_uart_puts(" hfsr=");
+    fault_uart_put_hex(hardfault_hfsr);
+    fault_uart_puts(" pc=");
+    fault_uart_put_hex(hardfault_regs.pc);
+    fault_uart_puts(" lr=");
+    fault_uart_put_hex(hardfault_regs.lr);
+    fault_uart_puts("\r\n");
+}
+#endif
+
 uint8_t facade_expansion_uart_read_byte(void)
 {
 #if defined(AT_CONSOLE_UART_SELECTION)

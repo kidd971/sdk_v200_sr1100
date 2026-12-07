@@ -40,6 +40,8 @@ extern volatile HardFaultRegs_t hardfault_regs;
 extern volatile uint32_t hardfault_cfsr;
 /*! HardFault Status Register (0xE000ED2C) snapshot at last HardFault. */
 extern volatile uint32_t hardfault_hfsr;
+/*! Called once from the HardFault handler after the snapshot above is taken. Weak, empty by default. */
+void quasar_it_hardfault_hook(void);
 
 /* DEBUG: per-radio hardware liveness counters (dual-radio bring-up / crash triage).
  * IRQ counters live in quasar_it.c, DMA-complete counters in quasar_dma.c. If one of
