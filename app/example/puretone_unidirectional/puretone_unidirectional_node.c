@@ -195,6 +195,17 @@
 #define HEARTBEAT_DOT 0
 #endif
 
+#if HEARTBEAT_DOT
+/* The main loop's heartbeat as the DG sees it: 1..100, stepped twice a second by the loop and
+ * carried in user_data_t.battery_pct, which nothing in this application reads or writes. The
+ * headset's UART is not reachable on the bench that needs this, so the DG prints for both ends.
+ * The packet itself goes out from the data timer's interrupt, which is the point: a headset whose
+ * loop has stopped but whose interrupts still run keeps sending the SAME number, and the DG can
+ * tell that apart from a headset it cannot hear at all. No layout change -- the field is in its
+ * usual place, so a build without this flag just sees a battery level it ignores. */
+static volatile uint8_t s_loop_beat;
+#endif
+
 /* **** Fallback **** */
 /* Fallback channel index. */
 #define FALLBACK_INDEX_0 0
@@ -593,9 +604,17 @@ int main(void)
             static uint32_t heartbeat_tick;
             uint32_t heartbeat_now = facade_get_tick_ms();
 
+            static uint32_t loop_beat_tick;
+
             if ((heartbeat_now - heartbeat_tick) >= 1000U) {
                 heartbeat_tick = heartbeat_now;
                 facade_print_string(".");
+            }
+            /* The same heartbeat, sent to the DG -- see s_loop_beat. Twice a second, so the DG's
+             * once-a-second look always finds it moved. */
+            if ((heartbeat_now - loop_beat_tick) >= 500U) {
+                loop_beat_tick = heartbeat_now;
+                s_loop_beat = (uint8_t)((s_loop_beat % 100U) + 1U);
             }
         }
 #else
@@ -1972,6 +1991,9 @@ static void data_callback(void)
     ASSERT_SWC_STATUS(swc_err);
 
     transmitted_user_data.link_margin = fallback_info.link_margin;
+#if HEARTBEAT_DOT
+    transmitted_user_data.battery_pct = s_loop_beat;
+#endif
     /* button_state stays zero. Up to v2.4.1 it mirrored button 2 onto the peer's LED 4; button 2
      * now switches the I2S, and a press there has no business blinking a LED on the other
      * device. The field keeps its place -- user_data_t is append-only -- and zero reads as

@@ -260,6 +260,12 @@
 #define HEARTBEAT_DOT 0
 #endif
 
+#if HEARTBEAT_DOT
+/* The headset's main-loop heartbeat, as last received in user_data_t.battery_pct -- see
+ * s_loop_beat in puretone_unidirectional_node.c for what it is and why it rides there. */
+static volatile uint8_t s_peer_loop_beat;
+#endif
+
 /* **** Fallback **** */
 /* Number of SWC fallback modes. */
 #define SWC_FALLBACK_MODE_COUNT 4
@@ -674,8 +680,30 @@ int main(void)
             uint32_t heartbeat_now = facade_get_tick_ms();
 
             if ((heartbeat_now - heartbeat_tick) >= 1000U) {
+                static uint8_t peer_beat_prev;
+                static uint8_t peer_beat_stale;
+                uint8_t peer_beat = s_peer_loop_beat;
+
                 heartbeat_tick = heartbeat_now;
-                facade_print_string(".");
+
+                /* One character a second, and it speaks for the headset too:
+                 *   .  headset heard, and its main loop is running
+                 *   H  headset heard, but its heartbeat has not moved for 3 s -- loop stopped,
+                 *      interrupts still sending
+                 *   x  headset not heard at all (out of range, halted, or reset)
+                 * This character appearing at all is the DG's own main loop. */
+                if (!link_is_up()) {
+                    peer_beat_stale = 0;
+                    facade_print_string("x");
+                } else {
+                    if (peer_beat != peer_beat_prev) {
+                        peer_beat_stale = 0;
+                    } else if (peer_beat_stale < 255U) {
+                        peer_beat_stale++;
+                    }
+                    facade_print_string((peer_beat_stale >= 3U) ? "H" : ".");
+                }
+                peer_beat_prev = peer_beat;
             }
         }
 #else
@@ -1165,6 +1193,9 @@ static void conn_rx_data_success_callback(void *conn, void *arg)
          * only direct evidence this side ever gets that the node is alive. */
         s_node_rx_tick = facade_get_tick_ms();
         s_node_rx_seen = true;
+#if HEARTBEAT_DOT
+        s_peer_loop_beat = received_user_data.battery_pct;
+#endif
     }
 }
 
