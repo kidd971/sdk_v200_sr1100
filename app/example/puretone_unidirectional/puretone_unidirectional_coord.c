@@ -144,16 +144,13 @@
  *  AT+LE_UWB_CONNECT is a reset into this path, so with 0 it lands in pairing as well.
  *  Forwarded by the root CMakeLists as -DBOOT_RECONNECT_ENABLE=<0|1>.
  *
- *  0 is the default from 2026-12-11 (1 before): while the dual-radio headset dying on a marginal
- *  link is being chased, a board that reboots must come back by itself under a debugger that was
- *  attached from reset, and a reconnect that waits on a stored peer does not do that when the
- *  other box was reflashed or re-paired meanwhile. Every boot pairs, PAIR_RETRY_MS keeps trying,
- *  and the two meet whichever is switched on first. The cost is the one the paragraph above
- *  names: it pairs with any unidir box in pairing mode nearby, and a host's AT+LE_UWB_CONNECT
- *  lands in pairing. -DBOOT_RECONNECT_ENABLE=1 restores the stored-peer reconnect.
+ *  1 is the default: a stored peer is reconnected at boot, a box with no record pairs, and a
+ *  reconnect that times out does not pair (BOOT_RECONNECT_REPAIR_MS is 0). It was 0 from
+ *  2026-12-11 to 2026-12-15, to have a board that reboots come back under a debugger while the
+ *  dual-radio headset dying on a marginal link was chased.
  */
 #ifndef BOOT_RECONNECT_ENABLE
-#define BOOT_RECONNECT_ENABLE 0
+#define BOOT_RECONNECT_ENABLE 1
 #endif
 
 /** @brief Who starts the link: this firmware by itself (0), or the host over AT (1).

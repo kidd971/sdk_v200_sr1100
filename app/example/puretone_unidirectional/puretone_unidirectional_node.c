@@ -113,11 +113,11 @@
 
 /** @brief Attempt the stored pairing at boot (1), or ignore it and pair on every boot (0).
  *
- *  0 from 2026-12-11. Keep it equal to the coordinator's -- both ends or neither. The full
+ *  1: reconnect the stored peer, pair only when there is no record. Keep it equal to the coordinator's -- both ends or neither. The full
  *  account is at the same macro in puretone_unidirectional_coord.c.
  */
 #ifndef BOOT_RECONNECT_ENABLE
-#define BOOT_RECONNECT_ENABLE 0
+#define BOOT_RECONNECT_ENABLE 1
 #endif
 
 /** @brief Who starts the link: this firmware by itself (0), or the host over AT (1).

@@ -71,8 +71,8 @@ bin 一律放 `bin/SET_H/`（md5 與旗標見該目錄的 `MANIFEST.md`）。
 - 2026-12-15 commit 的診斷改動：
   - `-DRESET_CAUSE_REPORT=1`（僅 u535）：HS 記錄 fault 後自動重開、啟動約 4 s watchdog，
     並把重開原因經空中送到 DG 印出（`[HS] reset=...`）。HS 的 UART 接不到時靠這個。
-  - 預設值改為 `BOOT_RECONNECT_ENABLE=0`（每次開機都配對）、`PAIR_RETRY_MS=2000`。
-- 因此現在直接建出的版本，回連行為**和已出貨版本不同**。查「不回連」時要先確認機台燒的是哪一版。
+  - 預設值：`BOOT_RECONNECT_ENABLE=1`（有記錄就回連，回連失敗不配對；沒記錄開機配對）、`PAIR_RETRY_MS=2000`。
+- 回連失敗後自動配對在已出貨的 rt03 以前是開的，現在是關的。查「不回連」時要先確認機台燒的是哪一版。
 
 建置指令（pixi 環境內）：
 
