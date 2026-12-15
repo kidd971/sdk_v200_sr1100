@@ -344,6 +344,21 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(TX_POWER_ALL_MAX=${TX_POWER_ALL_MAX})
     endif()
 
+    # Profiler sweep: timeslot length, top payload, and how many doublings reach it from 2 bytes.
+    # DUT and helper must be built with the same three -- the helper follows the same sweep and a
+    # pair out of step never finishes a payload size. Refused elsewhere: no other app reads them.
+    if (DEFINED PROFILER_TIMESLOT_US OR DEFINED PROFILER_MAX_PAYLOAD OR DEFINED PROFILER_PAYLOAD_SIZE_COUNT)
+        if (NOT APP STREQUAL "Profiler")
+            message(FATAL_ERROR "PROFILER_* knobs are only read by APP=Profiler (got '${APP}')")
+        endif()
+    endif()
+    foreach (PROFILER_KNOB PROFILER_TIMESLOT_US PROFILER_MAX_PAYLOAD PROFILER_PAYLOAD_SIZE_COUNT)
+        if (DEFINED ${PROFILER_KNOB})
+            message("${PROFILER_KNOB} = ${${PROFILER_KNOB}}")
+            add_compile_definitions(${PROFILER_KNOB}=${${PROFILER_KNOB}})
+        endif()
+    endforeach()
+
     if (DEFINED SINE_INJECT_DG)
         add_compile_definitions(SINE_INJECT_DG=1)
     endif()
