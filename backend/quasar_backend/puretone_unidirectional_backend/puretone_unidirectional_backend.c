@@ -1053,18 +1053,27 @@ static void fault_uart_put_hex(uint32_t value)
  */
 void quasar_it_hardfault_hook(void)
 {
-    if (!at_console_ready) {
-        return;
+    if (at_console_ready) {
+        fault_uart_puts("\r\n+EVENT: FATAL: HardFault cfsr=");
+        fault_uart_put_hex(hardfault_cfsr);
+        fault_uart_puts(" hfsr=");
+        fault_uart_put_hex(hardfault_hfsr);
+        fault_uart_puts(" pc=");
+        fault_uart_put_hex(hardfault_regs.pc);
+        fault_uart_puts(" lr=");
+        fault_uart_put_hex(hardfault_regs.lr);
+        fault_uart_puts("\r\n");
     }
-    fault_uart_puts("\r\n+EVENT: FATAL: HardFault cfsr=");
-    fault_uart_put_hex(hardfault_cfsr);
-    fault_uart_puts(" hfsr=");
-    fault_uart_put_hex(hardfault_hfsr);
-    fault_uart_puts(" pc=");
-    fault_uart_put_hex(hardfault_regs.pc);
-    fault_uart_puts(" lr=");
-    fault_uart_put_hex(hardfault_regs.lr);
-    fault_uart_puts("\r\n");
+#if defined(RESET_CAUSE_REPORT) && RESET_CAUSE_REPORT
+    /* And restart with the fault on record, so the other end of the link can say it too. Which
+     * fault status registers were set is folded into four bits; the stacked pc is what locates it. */
+    facade_fault_reset(FACADE_FAULT_HARDFAULT,
+                       (int32_t)((((hardfault_cfsr & 0x000000FFUL) != 0UL) ? 1U : 0U) |
+                                 (((hardfault_cfsr & 0x0000FF00UL) != 0UL) ? 2U : 0U) |
+                                 (((hardfault_cfsr & 0xFFFF0000UL) != 0UL) ? 4U : 0U) |
+                                 (((hardfault_hfsr & 0x40000000UL) != 0UL) ? 8U : 0U)),
+                       hardfault_regs.pc);
+#endif
 }
 #endif
 
@@ -1084,6 +1093,106 @@ uint8_t facade_expansion_uart_read_byte(void)
 void facade_system_reset(void)
 {
     quasar_system_reset();
+}
+
+#if defined(QUASAR_U535)
+/* The fault record: written just before a deliberate reset, read by the boot that follows. It
+ * sits in .noinit (see the linker script), which the startup code leaves alone, so it survives
+ * every reset that keeps the supply up. After a power loss the bytes are whatever the RAM came up
+ * with, hence the magic -- and hence a record can never explain a brown-out, only rule one in. */
+#define FAULT_RECORD_MAGIC 0x464C5431UL /* "FLT1" */
+
+typedef struct fault_record {
+    uint32_t magic;
+    uint32_t kind;
+    int32_t code;
+    uint32_t pc;
+} fault_record_t;
+
+static volatile fault_record_t s_fault_record __attribute__((section(".noinit"), used));
+
+/* The previous boot's record, copied out on first use. */
+static bool s_fault_last_read;
+static uint8_t s_fault_last_kind;
+static int32_t s_fault_last_code;
+static uint32_t s_fault_last_pc;
+#endif
+
+void facade_fault_reset(uint8_t kind, int32_t code, uint32_t pc)
+{
+#if defined(QUASAR_U535)
+    s_fault_record.kind = kind;
+    s_fault_record.code = code;
+    s_fault_record.pc = pc;
+    s_fault_record.magic = FAULT_RECORD_MAGIC;
+    quasar_system_reset();
+#else
+    (void)kind;
+    (void)code;
+    (void)pc;
+#endif
+    while (1) {
+    }
+}
+
+void facade_fault_last(uint8_t *kind, int32_t *code, uint32_t *pc)
+{
+#if defined(QUASAR_U535)
+    if (!s_fault_last_read) {
+        if (s_fault_record.magic == FAULT_RECORD_MAGIC) {
+            s_fault_last_kind = (uint8_t)s_fault_record.kind;
+            s_fault_last_code = s_fault_record.code;
+            s_fault_last_pc = s_fault_record.pc;
+        }
+        s_fault_record.magic = 0;
+        s_fault_last_read = true;
+    }
+    *kind = s_fault_last_kind;
+    *code = s_fault_last_code;
+    *pc = s_fault_last_pc;
+#else
+    *kind = FACADE_FAULT_NONE;
+    *code = 0;
+    *pc = 0;
+#endif
+}
+
+void facade_watchdog_start(void)
+{
+#if defined(QUASAR_U535)
+    uint32_t spins = 200000UL;
+
+    /* Registers directly: the HAL's IWDG module is not part of this build. 0xCCCC starts the
+     * watchdog (and the LSI with it), 0x5555 unlocks the prescaler and reload. LSI 32 kHz / 64 =
+     * 500 Hz, times 2000 = 4 s. The wait is bounded: these bits clear within a few LSI periods,
+     * and a watchdog left on its 512 ms default is still a watchdog. */
+    IWDG->KR = 0x0000CCCCUL;
+    IWDG->KR = 0x00005555UL;
+    IWDG->PR = 4UL;
+    IWDG->RLR = 2000UL;
+    while (((IWDG->SR & (IWDG_SR_PVU | IWDG_SR_RVU)) != 0UL) && (spins != 0UL)) {
+        spins--;
+    }
+    IWDG->KR = 0x0000AAAAUL;
+#endif
+}
+
+void facade_watchdog_feed(void)
+{
+#if defined(QUASAR_U535)
+    IWDG->KR = 0x0000AAAAUL;
+#endif
+}
+
+uint8_t facade_get_reset_cause(void)
+{
+#if defined(QUASAR_U535)
+    /* RCC->CSR bits 25..31, captured and cleared by quasar_init(); see quasar_reset_cause_csr. */
+    return (uint8_t)(quasar_reset_cause_csr >> 25);
+#else
+    /* The u5a5 BSP does not capture it. */
+    return 0;
+#endif
 }
 
 void facade_uwb_shutdown(void)

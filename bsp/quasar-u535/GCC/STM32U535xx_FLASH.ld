@@ -150,6 +150,18 @@ SECTIONS
     __bss_end__ = _ebss;
   } >RAM
 
+  /* RAM that the startup code neither clears nor loads, so what is written there is still there
+   * after a reset that kept the supply up (software, watchdog, NRST). Holds the fault record the
+   * unidirectional backend leaves for the next boot. A power loss leaves it undefined, which is
+   * why whatever lives here carries its own magic number. */
+  .noinit (NOLOAD) :
+  {
+    . = ALIGN(4);
+    KEEP(*(.noinit))
+    KEEP(*(.noinit*))
+    . = ALIGN(4);
+  } >RAM
+
   /* User_heap_stack section, used to check that there is enough "RAM" Ram type memory left */
   ._user_heap_stack :
   {
