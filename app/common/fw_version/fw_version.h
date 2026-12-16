@@ -46,14 +46,15 @@ extern "C" {
  *  "_rt03" (2026-12-07) keeps the first of those SWC errors: in rt02 the deinit that follows a failed
  *  init overwrote it with SWC_ERR_NOT_INITIALIZED (-1).
  *  "_rt05" (2026-12-16) is rt03 with automatic re-pairing off (BOOT_RECONNECT_REPAIR_MS 0). It does
- *  not contain rt04, which was abandoned.
+ *  not contain rt04, which was abandoned. Builds still under test are "_rt05_dbgNN" (NN goes up
+ *  with every change that gets flashed, and is never reused); plain "_rt05" is the one that passed.
  *
  *  Overridable per build so a preset can stamp it without editing this file. Pass it through
  *  CMake WITHOUT quotes -- -DFW_VERSION_RELEASE=_rc6 -- because the forward in the root
  *  CMakeLists.txt adds them; quoting it there lands two sets of quotes on the compiler line.
  */
 #ifndef FW_VERSION_RELEASE
-#define FW_VERSION_RELEASE  "_rt05"
+#define FW_VERSION_RELEASE  "_rt05_dbg01"
 #endif
 
 /** @brief What every version print and version query answers: "v2.4.1_rc6".

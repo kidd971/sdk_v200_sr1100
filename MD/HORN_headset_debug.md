@@ -4,7 +4,8 @@
 
 **2026-12-16：程式退回 v2.4.2_rt03。** 下文的 `RESET_CAUSE_REPORT`、`PAIR_RETRY_MS` 與診斷版建置指令，目前的程式裡沒有；
 給了旗標也不會有作用。rt04 的程式（含未 commit 的改動）在本機分支 `backup/rt04-abandoned`。
-同日出 **v2.4.2_rt05** = rt03 + 關掉自動重新配對（`BOOT_RECONNECT_REPAIR_MS` 0），bin 在 `bin/SET_H/Puretone_gen2_v2.4.2_rt05/`。
+同日出 **v2.4.2_rt05_dbg01** = rt03 + 關掉自動重新配對（`BOOT_RECONNECT_REPAIR_MS` 0），bin 在 `bin/SET_H/Puretone_gen2_v2.4.2_rt05_dbg01/`。
+測試中的版本用 `rt05_dbgNN`，要燒板的改動每次加 1；測試通過的才叫 `rt05`。
 
 ## 問題
 
