@@ -184,18 +184,6 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(BOOT_RECONNECT_REPAIR_MS=${BOOT_RECONNECT_REPAIR_MS})
     endif()
 
-    # How long after a pairing attempt ends without a peer the next one starts, ms; 0 = never, the
-    # box then waits for a button or AT+LE_UWB_PAIR (puretone_unidirectional_{coord,node}.c).
-    # Unset is 2000. Unlike the knob above this retries pairing only -- a boot reconnect that times
-    # out still waits for the stored peer. Refused for other apps for the same reason.
-    if (DEFINED PAIR_RETRY_MS)
-        if (NOT APP STREQUAL "Puretone-Unidirectional")
-            message(FATAL_ERROR "PAIR_RETRY_MS is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
-        endif()
-        message("PAIR_RETRY_MS = ${PAIR_RETRY_MS}")
-        add_compile_definitions(PAIR_RETRY_MS=${PAIR_RETRY_MS})
-    endif()
-
     # 0 skips the boot reconnect entirely: every boot pairs, the stored record is not read
     # (puretone_unidirectional_{coord,node}.c). Both ends must be built the same way. Refused for
     # other apps for the same reason as the knob above.
@@ -238,9 +226,9 @@ if (NOT BUILD_TESTS)
         if (NOT APP STREQUAL "Puretone-Unidirectional")
             message(FATAL_ERROR "HOST_LINK_CONTROL is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
         endif()
-        if (HOST_LINK_CONTROL AND (DEFINED BOOT_RECONNECT_ENABLE OR DEFINED BOOT_RECONNECT_REPAIR_MS OR DEFINED PAIR_RETRY_MS OR
+        if (HOST_LINK_CONTROL AND (DEFINED BOOT_RECONNECT_ENABLE OR DEFINED BOOT_RECONNECT_REPAIR_MS OR
             DEFINED BOOT_RECONNECT_GRACE_MS OR DEFINED RECONNECT_TIMEOUT_MS))
-            message(FATAL_ERROR "HOST_LINK_CONTROL=1 turns the automatic boot reconnect off; do not combine it with BOOT_RECONNECT_ENABLE / BOOT_RECONNECT_REPAIR_MS / PAIR_RETRY_MS / BOOT_RECONNECT_GRACE_MS / RECONNECT_TIMEOUT_MS")
+            message(FATAL_ERROR "HOST_LINK_CONTROL=1 turns the automatic boot reconnect off; do not combine it with BOOT_RECONNECT_ENABLE / BOOT_RECONNECT_REPAIR_MS / BOOT_RECONNECT_GRACE_MS / RECONNECT_TIMEOUT_MS")
         endif()
         message("HOST_LINK_CONTROL = ${HOST_LINK_CONTROL}")
         add_compile_definitions(HOST_LINK_CONTROL=${HOST_LINK_CONTROL})
@@ -305,17 +293,6 @@ if (NOT BUILD_TESTS)
     if (DEFINED HEARTBEAT_DOT)
         message("HEARTBEAT_DOT = ${HEARTBEAT_DOT}")
         add_compile_definitions(HEARTBEAT_DOT=${HEARTBEAT_DOT})
-    endif()
-
-    # 1 has the headset report why it last reset and its uptime, and the DG print it once per
-    # link-up (puretone_unidirectional_{coord,node}.c). Lab arm; both ends, and not together with
-    # HEARTBEAT_DOT -- the sources refuse that pair. Refused for other apps: none of them reads it.
-    if (DEFINED RESET_CAUSE_REPORT)
-        if (NOT APP STREQUAL "Puretone-Unidirectional")
-            message(FATAL_ERROR "RESET_CAUSE_REPORT is only implemented for APP=Puretone-Unidirectional (got '${APP}')")
-        endif()
-        message("RESET_CAUSE_REPORT = ${RESET_CAUSE_REPORT}")
-        add_compile_definitions(RESET_CAUSE_REPORT=${RESET_CAUSE_REPORT})
     endif()
     if (DEFINED STATS_VERBOSE)
         add_compile_definitions(STATS_VERBOSE=${STATS_VERBOSE})

@@ -112,10 +112,7 @@
  *  -DBOOT_RECONNECT_REPAIR_MS=<ms>; 3000 is the value the headset line used.
  */
 #ifndef BOOT_RECONNECT_REPAIR_MS
-/* 0 from 2026-12-10: re-pairing after a failed reconnect is switched off again, so both sides
- * keep their cores running and wait for the stored peer. -DBOOT_RECONNECT_REPAIR_MS=3000
- * restores the rc8..v2.4.2_rt03 behaviour. */
-#define BOOT_RECONNECT_REPAIR_MS 0
+#define BOOT_RECONNECT_REPAIR_MS 3000
 #endif
 
 /** @brief Extra time the restored link is kept open after RECONNECT_TIMEOUT_MS, before pairing, ms.
@@ -143,11 +140,6 @@
  *  instead of sitting in pairing mode, so a mixed pair only meets after that delay. Note that
  *  AT+LE_UWB_CONNECT is a reset into this path, so with 0 it lands in pairing as well.
  *  Forwarded by the root CMakeLists as -DBOOT_RECONNECT_ENABLE=<0|1>.
- *
- *  1 is the default: a stored peer is reconnected at boot, a box with no record pairs, and a
- *  reconnect that times out does not pair (BOOT_RECONNECT_REPAIR_MS is 0). It was 0 from
- *  2026-12-11 to 2026-12-15, to have a board that reboots come back under a debugger while the
- *  dual-radio headset dying on a marginal link was chased.
  */
 #ifndef BOOT_RECONNECT_ENABLE
 #define BOOT_RECONNECT_ENABLE 1
@@ -187,29 +179,6 @@
 #undef BOOT_RECONNECT_REPAIR_MS
 #define BOOT_RECONNECT_REPAIR_MS 0
 #endif
-
-/** @brief Start pairing again this long after a pairing attempt ends without a peer, ms.
- *
- *  The narrow half of what BOOT_RECONNECT_REPAIR_MS used to do. With that knob at 0 a pairing that
- *  timed out left the box sitting unpaired until a button or AT+LE_UWB_PAIR, so two boxes had to
- *  be started inside one PAIRING_TIMEOUT_IN_SECONDS window -- which a board held at a debugger's
- *  reset, or a second box across the room, regularly misses. This retries the pairing and nothing
- *  else: a boot reconnect that times out still waits for the stored peer with its core running,
- *  because that branch stays on BOOT_RECONNECT_REPAIR_MS. It applies whenever the device is
- *  UNPAIRED -- a timed-out or aborted pairing, a button unpair -- except after
- *  AT+LE_UWB_DISCONNECT / SHUTDOWN (s_auto_repair_inhibit). 0 turns it off. A non-zero
- *  BOOT_RECONNECT_REPAIR_MS takes precedence as the delay, as before. Each end retries by itself,
- *  so the two need not match. Forwarded by the root CMakeLists as -DPAIR_RETRY_MS=<ms>.
- */
-#ifndef PAIR_RETRY_MS
-#define PAIR_RETRY_MS 2000
-#endif
-#if HOST_LINK_CONTROL
-#undef PAIR_RETRY_MS
-#define PAIR_RETRY_MS 0
-#endif
-/* The delay auto_repair_tick() waits; 0 compiles it out. */
-#define AUTO_REPAIR_MS (BOOT_RECONNECT_REPAIR_MS ? BOOT_RECONNECT_REPAIR_MS : PAIR_RETRY_MS)
 
 /** @brief How long without a packet from the node before link_is_up() calls the link down.
  *
@@ -289,65 +258,6 @@
  * u535 setting-H presets it also needs -DCONSOLE_SILENT=0 or there is no console to print on. */
 #ifndef HEARTBEAT_DOT
 #define HEARTBEAT_DOT 0
-#endif
-
-/* RESET_CAUSE_REPORT=1: the headset says why it last reset and how long ago, and the DG prints it
- * once each time the link comes up -- "[HS] reset=PIN (0x02) up=4 s".
- *
- * For a headset that restarts by itself where neither its UART nor a debugger can be kept on it:
- * the probe drops with the reset, and the board is boxed. The cause is the MCU's own record
- * (facade_get_reset_cause()), so a supply dip and a pulled NRST read as readily as a software
- * reset. The uptime is what tells the two reasons for a link coming up apart: a few seconds means
- * the headset has just restarted and the cause is that restart's; 127 (it saturates) means it
- * never went away and only the radio path did.
- *
- * The same flag changes how the headset stops. Its fatal handlers -- SWC error, SAC error, pairing
- * error, HardFault -- used to end in while (1), and with no watchdog a headset that had stopped
- * was indistinguishable from one without power: on 2026-12-11 a dead headset could only be
- * brought back by cutting its supply, and nothing said which of the two it was. Under this flag
- * they record what and where (facade_fault_reset()) and restart, and a watchdog restarts whatever
- * stops without reaching a handler. The record rides along, so the line reads e.g.
- * "... reset=SFT+PIN (0x0A) fault=SWC code=-27 pc=0x0801A2C4". What still needs its supply cut
- * after all that has no running MCU, and that is the answer too.
- *
- * It all rides in user_data_t.battery_pct, which nothing in this application reads or writes, a
- * nibble a packet: the high nibble numbers the frame 1..15, the low nibble is its data -- 1-2 the
- * cause, 3-4 the uptime in seconds (saturating at 255), 5 the fault kind (FACADE_FAULT_*), 6-7 its
- * code as a signed byte, 8-15 its pc, low nibble first. A full cycle is 150 ms. Frame 0 does not
- * exist, so a zero byte is still a headset built without the report. One spare byte in the
- * always-transmitted prefix is all there is, and a field appended after the vendor block would
- * put the whole block on the air every 10 ms. That is also why it cannot be combined with
- * HEARTBEAT_DOT, which uses the same byte.
- *
- * Lab arm, off by default; both ends must be built with it, and the headset has to be able to
- * come back to this DG by itself after its restart, so it wants -DBOOT_RECONNECT_ENABLE=1. On the
- * u535 setting-H presets the DG also needs -DCONSOLE_SILENT=0 to have a console to print on. */
-#ifndef RESET_CAUSE_REPORT
-#define RESET_CAUSE_REPORT 0
-#endif
-#if RESET_CAUSE_REPORT && HEARTBEAT_DOT
-#error "RESET_CAUSE_REPORT and HEARTBEAT_DOT both carry their value in user_data_t.battery_pct; build one or the other"
-#endif
-
-#if RESET_CAUSE_REPORT
-/* The headset's report -- see RESET_CAUSE_REPORT. The RX callback collects one cycle of frames and
- * publishes it only when frames 1..15 all arrived in order within that cycle, so the main loop
- * never reads halves of two cycles; s_peer_report_ready is set by the callback and cleared by the
- * main loop while the link is down. */
-static uint8_t s_peer_frame[16];
-static uint16_t s_peer_frame_have;
-static volatile uint8_t s_peer_reset_cause;
-static volatile uint8_t s_peer_uptime_s;
-static volatile uint8_t s_peer_fault_kind;
-static volatile int8_t s_peer_fault_code;
-static volatile uint32_t s_peer_fault_pc;
-static volatile bool s_peer_report_ready;
-#endif
-
-#if HEARTBEAT_DOT
-/* The headset's main-loop heartbeat, as last received in user_data_t.battery_pct -- see
- * s_loop_beat in puretone_unidirectional_node.c for what it is and why it rides there. */
-static volatile uint8_t s_peer_loop_beat;
 #endif
 
 /* **** Fallback **** */
@@ -486,7 +396,7 @@ static volatile bool s_node_rx_seen;
  * defers through s_boot_reconnect_abort and the loop unwinds first. */
 static bool s_boot_reconnect_active;
 static bool s_boot_reconnect_abort;
-#if AUTO_REPAIR_MS
+#if BOOT_RECONNECT_REPAIR_MS
 /* Set once the host has asked for the link to be down (AT+LE_UWB_DISCONNECT / SHUTDOWN), and
  * never cleared: auto_repair_tick() must not answer that request by pairing, and after a
  * shutdown the radios are unpowered. Main-loop context only. */
@@ -581,8 +491,6 @@ static boot_reconnect_result_t try_boot_reconnect(void);
 static void unpair_device(bool forget_peer);
 #if BOOT_RECONNECT_REPAIR_MS
 static bool boot_reconnect_idle_wait(uint32_t duration_ms);
-#endif
-#if AUTO_REPAIR_MS
 static void auto_repair_tick(void);
 #endif
 static void abort_pairing_procedure(void);
@@ -752,7 +660,7 @@ int main(void)
         facade_button_handling();
         at_cmd_core_process();
 
-#if AUTO_REPAIR_MS
+#if BOOT_RECONNECT_REPAIR_MS
         auto_repair_tick();
 #endif
 
@@ -760,125 +668,16 @@ int main(void)
             fallback_hold_handler();
         }
 
-#if RESET_CAUSE_REPORT
-        {
-            /* One line per link-up, once a whole report has arrived, and it carries the verdict
-             * rather than leaving it to the reader. The cause the headset sends is that of its
-             * LAST boot, so a headset that was simply switched on says brown-out every time the
-             * link returns -- which was read on the bench as a brown-out on every dropout. What
-             * decides is whether it booted during the outage: this side knows how long the outage
-             * lasted, the headset says how long it has been up.
-             *
-             * The report is discarded while the link is down so that the line after a restart is
-             * built from what the restarted headset sent, not from what the previous boot left. */
-            static bool reset_cause_reported;
-            static bool link_seen; /* a link has been up since this DG booted */
-            static bool link_was_up;
-            static uint32_t link_down_tick;
-
-            if (!link_is_up()) {
-                if (link_was_up) {
-                    link_was_up = false;
-                    link_down_tick = facade_get_tick_ms();
-                }
-                reset_cause_reported = false;
-                s_peer_report_ready = false;
-            } else if (!reset_cause_reported && s_peer_report_ready) {
-                static const char *const cause_name[7] = {"OBL", "PIN", "BOR", "SFT", "IWDG", "WWDG", "LPWR"};
-                static const char *const fault_name[5] = {"none", "SWC", "SAC", "PAIRING", "HardFault"};
-                char cause_text[40];
-                char fault_text[56];
-                char line[200];
-                uint8_t cause = s_peer_reset_cause;
-                uint8_t fault_kind = s_peer_fault_kind;
-                unsigned int up_s = s_peer_uptime_s;
-                unsigned int outage_s = (unsigned int)((facade_get_tick_ms() - link_down_tick) / 1000U);
-                const char *up_more = (up_s >= 255U) ? " or more" : "";
-                int len = 0;
-
-                cause_text[0] = '\0';
-                for (uint8_t bit = 0; bit < 7U; bit++) {
-                    if ((cause & (1U << bit)) != 0U) {
-                        len += snprintf(&cause_text[len], sizeof(cause_text) - (size_t)len, "%s%s",
-                                        (len != 0) ? "+" : "", cause_name[bit]);
-                    }
-                }
-                /* The fault belongs to the boot before the headset's current one; "none" is said
-                 * out loud, because its absence is half of what the line is read for. */
-                if (fault_kind == 0U) {
-                    snprintf(fault_text, sizeof(fault_text), " fault=none");
-                } else {
-                    snprintf(fault_text, sizeof(fault_text), " fault=%s code=%d pc=0x%08lX",
-                             (fault_kind < 5U) ? fault_name[fault_kind] : "?", (int)s_peer_fault_code,
-                             (unsigned long)s_peer_fault_pc);
-                }
-
-                if (!link_seen) {
-                    /* Nothing to compare against: this DG has only just met the headset. */
-                    snprintf(line, sizeof(line),
-                             "\r\n[HS] first link since DG boot: HS booted %u s%s ago, reset=%s (0x%02X)%s\r\n", up_s,
-                             up_more, cause_text, (unsigned int)cause, fault_text);
-                } else if ((up_s < 255U) && (up_s <= (outage_s + 2U))) {
-                    snprintf(line, sizeof(line),
-                             "\r\n[HS] RESTARTED %u s ago, reset=%s (0x%02X)%s; link was down %u s\r\n", up_s, cause_text,
-                             (unsigned int)cause, fault_text, outage_s);
-                } else if ((up_s >= 255U) && (outage_s >= 253U)) {
-                    /* The uptime saturates at 255 s; past that an old boot and a restart look alike. */
-                    snprintf(line, sizeof(line),
-                             "\r\n[HS] link back after %u s; HS up 255 s or more, restart not excluded; last reset=%s "
-                             "(0x%02X)%s\r\n",
-                             outage_s, cause_text, (unsigned int)cause, fault_text);
-                } else {
-                    snprintf(line, sizeof(line), "\r\n[HS] same boot, link back after %u s (HS up %u s%s)\r\n", outage_s,
-                             up_s, up_more);
-                }
-                facade_print_string(line);
-                reset_cause_reported = true;
-                link_seen = true;
-                link_was_up = true;
-            } else if (reset_cause_reported) {
-                link_was_up = true;
-            }
-        }
-#endif
-
 #if HEARTBEAT_DOT
         {
             static uint32_t heartbeat_tick;
             uint32_t heartbeat_now = facade_get_tick_ms();
 
             if ((heartbeat_now - heartbeat_tick) >= 1000U) {
-                static uint8_t peer_beat_prev;
-                static uint8_t peer_beat_stale;
-                uint8_t peer_beat = s_peer_loop_beat;
-
                 heartbeat_tick = heartbeat_now;
-
-                /* One character a second, and it speaks for the headset too:
-                 *   .  headset heard, and its main loop is running
-                 *   H  headset heard, but its heartbeat has not moved for 3 s -- loop stopped,
-                 *      interrupts still sending
-                 *   x  headset not heard at all (out of range, halted, or reset)
-                 * This character appearing at all is the DG's own main loop. */
-                if (!link_is_up()) {
-                    peer_beat_stale = 0;
-                    facade_print_string("x");
-                } else {
-                    if (peer_beat != peer_beat_prev) {
-                        peer_beat_stale = 0;
-                    } else if (peer_beat_stale < 255U) {
-                        peer_beat_stale++;
-                    }
-                    facade_print_string((peer_beat_stale >= 3U) ? "H" : ".");
-                }
-                peer_beat_prev = peer_beat;
+                facade_print_string(".");
             }
         }
-#elif RESET_CAUSE_REPORT
-        /* No statistics line: this arm's console exists for the one "[HS] reset=" line per link-up,
-         * and a line a second scrolls it away. The flag is still consumed, so the stats timer does
-         * not sit raised. +EVENT: lines are not affected. */
-        (void)should_print_stats();
 #else
         /* Statistics are displayed at intervals set by the timer when paired; timer stops if unpaired. */
         if (should_print_stats()) {
@@ -1366,37 +1165,6 @@ static void conn_rx_data_success_callback(void *conn, void *arg)
          * only direct evidence this side ever gets that the node is alive. */
         s_node_rx_tick = facade_get_tick_ms();
         s_node_rx_seen = true;
-#if HEARTBEAT_DOT
-        s_peer_loop_beat = received_user_data.battery_pct;
-#endif
-#if RESET_CAUSE_REPORT
-        {
-            uint8_t frame_id = received_user_data.battery_pct >> 4;
-
-            /* Frame 0 is a headset built without the report. Frame 1 opens a cycle; a cycle
-             * with a lost packet never completes and the next one is taken instead. */
-            if (frame_id == 1U) {
-                s_peer_frame_have = 0;
-            }
-            if (frame_id != 0U) {
-                s_peer_frame[frame_id] = received_user_data.battery_pct & 0x0FU;
-                s_peer_frame_have |= (uint16_t)(1U << frame_id);
-            }
-            if ((frame_id == 15U) && (s_peer_frame_have == 0xFFFEU)) {
-                uint32_t pc = 0;
-
-                for (uint8_t i = 0; i < 8U; i++) {
-                    pc |= (uint32_t)s_peer_frame[8U + i] << (4U * i);
-                }
-                s_peer_reset_cause = (uint8_t)(s_peer_frame[1] | (s_peer_frame[2] << 4));
-                s_peer_uptime_s = (uint8_t)(s_peer_frame[3] | (s_peer_frame[4] << 4));
-                s_peer_fault_kind = s_peer_frame[5];
-                s_peer_fault_code = (int8_t)(s_peer_frame[6] | (s_peer_frame[7] << 4));
-                s_peer_fault_pc = pc;
-                s_peer_report_ready = true;
-            }
-        }
-#endif
     }
 }
 
@@ -2781,9 +2549,7 @@ static bool boot_reconnect_idle_wait(uint32_t duration_ms)
 
     return pair;
 }
-#endif /* BOOT_RECONNECT_REPAIR_MS */
 
-#if AUTO_REPAIR_MS
 /** @brief Start another pairing attempt once the device has been UNPAIRED for a while.
  *
  *  Main-loop tick. Covers every way of ending up unpaired -- a pairing that timed out
@@ -2810,14 +2576,14 @@ static void auto_repair_tick(void)
         unpaired_since = facade_get_tick_ms();
         return;
     }
-    if ((facade_get_tick_ms() - unpaired_since) < AUTO_REPAIR_MS) {
+    if ((facade_get_tick_ms() - unpaired_since) < BOOT_RECONNECT_REPAIR_MS) {
         return;
     }
     armed = false;
     facade_print_string("[PAIR] unpaired; pairing again\r\n");
     enter_pairing_mode();
 }
-#endif /* AUTO_REPAIR_MS */
+#endif /* BOOT_RECONNECT_REPAIR_MS */
 
 /** @brief Unpair the device. This will reset its discovery list.
  *
@@ -3008,7 +2774,7 @@ static void at_start_connect(void)
  */
 static void at_start_disconnect(void)
 {
-#if AUTO_REPAIR_MS
+#if BOOT_RECONNECT_REPAIR_MS
     /* Before the early return: SHUTDOWN comes through here too, and it must stop the automatic
      * pairing even when there was no link to take down. */
     s_auto_repair_inhibit = true;

@@ -96,13 +96,12 @@
 
 /** @brief Answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
  *
- *  0, the default from 2026-12-10, is the wait-forever behaviour rc7 shipped; 3000 was the
- *  default from v2.4.1_rc8 to v2.4.2_rt03. Keep it equal to the coordinator's -- both ends or
- *  neither -- and change it here, not per preset. The full account is at the same macro in
- *  puretone_unidirectional_coord.c.
+ *  3000 from v2.4.1_rc8 on; 0 is the wait-forever behaviour rc7 shipped. Keep it equal to the
+ *  coordinator's -- both ends or neither -- and change it here, not per preset. The full
+ *  account is at the same macro in puretone_unidirectional_coord.c.
  */
 #ifndef BOOT_RECONNECT_REPAIR_MS
-#define BOOT_RECONNECT_REPAIR_MS 0
+#define BOOT_RECONNECT_REPAIR_MS 3000
 #endif
 
 /** @brief Extra time the restored link is kept open after RECONNECT_TIMEOUT_MS, before pairing, ms.
@@ -113,8 +112,8 @@
 
 /** @brief Attempt the stored pairing at boot (1), or ignore it and pair on every boot (0).
  *
- *  1: reconnect the stored peer, pair only when there is no record. Keep it equal to the coordinator's -- both ends or neither. The full
- *  account is at the same macro in puretone_unidirectional_coord.c.
+ *  Keep it equal to the coordinator's -- both ends or neither. The full account is at the same
+ *  macro in puretone_unidirectional_coord.c.
  */
 #ifndef BOOT_RECONNECT_ENABLE
 #define BOOT_RECONNECT_ENABLE 1
@@ -132,18 +131,6 @@
 #undef BOOT_RECONNECT_REPAIR_MS
 #define BOOT_RECONNECT_REPAIR_MS 0
 #endif
-
-/** @brief Start pairing again this long after a pairing attempt ends without a peer, ms.
- *         The full account is at the same macro in puretone_unidirectional_coord.c. */
-#ifndef PAIR_RETRY_MS
-#define PAIR_RETRY_MS 2000
-#endif
-#if HOST_LINK_CONTROL
-#undef PAIR_RETRY_MS
-#define PAIR_RETRY_MS 0
-#endif
-/* The delay auto_repair_tick() waits; 0 compiles it out. */
-#define AUTO_REPAIR_MS (BOOT_RECONNECT_REPAIR_MS ? BOOT_RECONNECT_REPAIR_MS : PAIR_RETRY_MS)
 
 /** @brief How long without a packet from the coordinator before the link counts as down.
  *
@@ -206,28 +193,6 @@
  * u535 setting-H presets it also needs -DCONSOLE_SILENT=0 or there is no console to print on. */
 #ifndef HEARTBEAT_DOT
 #define HEARTBEAT_DOT 0
-#endif
-
-/* RESET_CAUSE_REPORT=1: this headset's reset cause, uptime and last recorded fault go to the DG in
- * user_data_t.battery_pct, a nibble a packet; the fatal handlers below record and restart instead
- * of halting; and the watchdog runs. The full account is at the same macro in
- * puretone_unidirectional_coord.c. */
-#ifndef RESET_CAUSE_REPORT
-#define RESET_CAUSE_REPORT 0
-#endif
-#if RESET_CAUSE_REPORT && HEARTBEAT_DOT
-#error "RESET_CAUSE_REPORT and HEARTBEAT_DOT both carry their value in user_data_t.battery_pct; build one or the other"
-#endif
-
-#if HEARTBEAT_DOT
-/* The main loop's heartbeat as the DG sees it: 1..100, stepped twice a second by the loop and
- * carried in user_data_t.battery_pct, which nothing in this application reads or writes. The
- * headset's UART is not reachable on the bench that needs this, so the DG prints for both ends.
- * The packet itself goes out from the data timer's interrupt, which is the point: a headset whose
- * loop has stopped but whose interrupts still run keeps sending the SAME number, and the DG can
- * tell that apart from a headset it cannot hear at all. No layout change -- the field is in its
- * usual place, so a build without this flag just sees a battery level it ignores. */
-static volatile uint8_t s_loop_beat;
 #endif
 
 /* **** Fallback **** */
@@ -362,7 +327,7 @@ static volatile uint8_t s_pending_cmd;
  * handler defers through s_boot_reconnect_abort so the loop unwinds before teardown. */
 static bool s_boot_reconnect_active;
 static bool s_boot_reconnect_abort;
-#if AUTO_REPAIR_MS
+#if BOOT_RECONNECT_REPAIR_MS
 /* Set once the host has asked for the link to be down (AT+LE_UWB_DISCONNECT / SHUTDOWN), and
  * never cleared: auto_repair_tick() must not answer that request by pairing, and after a
  * shutdown the radios are unpowered. Main-loop context only. */
@@ -453,8 +418,6 @@ static boot_reconnect_result_t try_boot_reconnect(void);
 static void unpair_device(bool forget_peer);
 #if BOOT_RECONNECT_REPAIR_MS
 static bool boot_reconnect_idle_wait(uint32_t duration_ms);
-#endif
-#if AUTO_REPAIR_MS
 static void auto_repair_tick(void);
 #endif
 static void abort_pairing_procedure(void);
@@ -597,12 +560,6 @@ int main(void)
      * HOST_LINK_CONTROL. */
     facade_print_string("[BOOT] host link control; waiting for AT\r\n");
 #else
-#if RESET_CAUSE_REPORT
-    /* From here on a main loop that stops for 4 s is a reset with IWDG as its cause. Fed from
-     * every place main-loop context can spend time: the loop below, the pairing callback and the
-     * two boot-reconnect polls. */
-    facade_watchdog_start();
-#endif
     /* Boot auto-reconnect: if a previous pairing was persisted, re-establish it silently
      * rather than pairing again. Only pair when there is no usable record -- a factory
      * device, or one the user unpaired -- or when the user asks for it mid-attempt. */
@@ -624,13 +581,10 @@ int main(void)
 #endif /* HOST_LINK_CONTROL */
 
     while (1) {
-#if RESET_CAUSE_REPORT
-        facade_watchdog_feed();
-#endif
         facade_button_handling();
         at_cmd_core_process();
 
-#if AUTO_REPAIR_MS
+#if BOOT_RECONNECT_REPAIR_MS
         auto_repair_tick();
 #endif
 
@@ -639,17 +593,9 @@ int main(void)
             static uint32_t heartbeat_tick;
             uint32_t heartbeat_now = facade_get_tick_ms();
 
-            static uint32_t loop_beat_tick;
-
             if ((heartbeat_now - heartbeat_tick) >= 1000U) {
                 heartbeat_tick = heartbeat_now;
                 facade_print_string(".");
-            }
-            /* The same heartbeat, sent to the DG -- see s_loop_beat. Twice a second, so the DG's
-             * once-a-second look always finds it moved. */
-            if ((heartbeat_now - loop_beat_tick) >= 500U) {
-                loop_beat_tick = heartbeat_now;
-                s_loop_beat = (uint8_t)((s_loop_beat % 100U) + 1U);
             }
         }
 #else
@@ -2026,45 +1972,6 @@ static void data_callback(void)
     ASSERT_SWC_STATUS(swc_err);
 
     transmitted_user_data.link_margin = fallback_info.link_margin;
-#if HEARTBEAT_DOT
-    transmitted_user_data.battery_pct = s_loop_beat;
-#endif
-#if RESET_CAUSE_REPORT
-    {
-        /* Fifteen frames, one a packet: the high nibble numbers the frame 1..15, the low nibble
-         * is its data -- cause (2), uptime (2), fault kind (1), fault code (2), fault pc (8). The
-         * values are sampled once a cycle, at frame 1, so the DG never joins halves of two
-         * different seconds. Called from the data timer's interrupt only, so the statics need no
-         * guard. Layout at RESET_CAUSE_REPORT in puretone_unidirectional_coord.c. */
-        static uint8_t frame;       /* 0..14 */
-        static uint8_t nibble[15];
-
-        if (frame == 0U) {
-            uint32_t uptime_s = facade_get_tick_ms() / 1000U;
-            uint8_t cause = facade_get_reset_cause();
-            uint8_t fault_kind = FACADE_FAULT_NONE;
-            int32_t fault_code = 0;
-            uint32_t fault_pc = 0;
-
-            facade_fault_last(&fault_kind, &fault_code, &fault_pc);
-            if (uptime_s > 255U) {
-                uptime_s = 255U;
-            }
-            nibble[0] = cause & 0x0FU;
-            nibble[1] = (cause >> 4) & 0x0FU;
-            nibble[2] = (uint8_t)(uptime_s & 0x0FU);
-            nibble[3] = (uint8_t)((uptime_s >> 4) & 0x0FU);
-            nibble[4] = fault_kind & 0x0FU;
-            nibble[5] = (uint8_t)((uint32_t)fault_code & 0x0FU);
-            nibble[6] = (uint8_t)(((uint32_t)fault_code >> 4) & 0x0FU);
-            for (uint8_t i = 0; i < 8U; i++) {
-                nibble[7U + i] = (uint8_t)((fault_pc >> (4U * i)) & 0x0FU);
-            }
-        }
-        transmitted_user_data.battery_pct = (uint8_t)(((frame + 1U) << 4) | nibble[frame]);
-        frame = (uint8_t)((frame + 1U) % 15U);
-    }
-#endif
     /* button_state stays zero. Up to v2.4.1 it mirrored button 2 onto the peer's LED 4; button 2
      * now switches the I2S, and a press there has no business blinking a LED on the other
      * device. The field keeps its place -- user_data_t is append-only -- and zero reads as
@@ -2173,10 +2080,6 @@ static void enter_pairing_mode(void)
         snprintf(buffer, sizeof(buffer), "An error occurred during the pairing process. pairing_err=%d swc=%d",
                  (int)pairing_err, (int)pairing_get_swc_error());
         facade_print_error_string(buffer);
-#if RESET_CAUSE_REPORT
-        /* code: the pairing error in the low nibble, the SWC error behind it above. */
-        facade_fault_reset(FACADE_FAULT_PAIRING, (int32_t)pairing_err, (uint32_t)(int32_t)pairing_get_swc_error());
-#endif
         while (1);
     }
 
@@ -2301,9 +2204,6 @@ static boot_reconnect_result_t try_boot_reconnect(void)
             connected = true;
             break;
         }
-#if RESET_CAUSE_REPORT
-        facade_watchdog_feed();
-#endif
         facade_button_handling();
         at_cmd_core_process();
 
@@ -2379,9 +2279,6 @@ static bool boot_reconnect_idle_wait(uint32_t duration_ms)
             pair = false;
             break;
         }
-#if RESET_CAUSE_REPORT
-        facade_watchdog_feed();
-#endif
         facade_button_handling();
         at_cmd_core_process();
 
@@ -2394,9 +2291,7 @@ static bool boot_reconnect_idle_wait(uint32_t duration_ms)
 
     return pair;
 }
-#endif /* BOOT_RECONNECT_REPAIR_MS */
 
-#if AUTO_REPAIR_MS
 /** @brief Start another pairing attempt once the device has been UNPAIRED for a while.
  *
  *  Main-loop tick. Covers every way of ending up unpaired -- a pairing that timed out
@@ -2423,14 +2318,14 @@ static void auto_repair_tick(void)
         unpaired_since = facade_get_tick_ms();
         return;
     }
-    if ((facade_get_tick_ms() - unpaired_since) < AUTO_REPAIR_MS) {
+    if ((facade_get_tick_ms() - unpaired_since) < BOOT_RECONNECT_REPAIR_MS) {
         return;
     }
     armed = false;
     facade_print_string("[PAIR] unpaired; pairing again\r\n");
     enter_pairing_mode();
 }
-#endif /* AUTO_REPAIR_MS */
+#endif /* BOOT_RECONNECT_REPAIR_MS */
 
 /** @brief Unpair the device. This will reset its internal state.
  *
@@ -2494,9 +2389,6 @@ static void pairing_process_callback(void)
      * Note: The button press will only be detected when the pairing executes the registered pairing process callback,
      *       which might take a variable amount of time.
      */
-#if RESET_CAUSE_REPORT
-    facade_watchdog_feed();
-#endif
     facade_button_handling();
 
     /* And the AT channel, for the same reason. pairing_coordinator_start() does not return
@@ -2616,7 +2508,7 @@ static void at_start_connect(void)
  */
 static void at_start_disconnect(void)
 {
-#if AUTO_REPAIR_MS
+#if BOOT_RECONNECT_REPAIR_MS
     /* Before the early return: SHUTDOWN comes through here too, and it must stop the automatic
      * pairing even when there was no link to take down. */
     s_auto_repair_inhibit = true;
@@ -2915,30 +2807,22 @@ static void app_init(void)
     facade_data_timer_start();
 }
 
-/* noinline on both handlers: under RESET_CAUSE_REPORT the address they were called from is what
- * names the failing call, and an inlined handler has no caller to name. */
-__attribute__((noinline)) void sac_error_handler(sac_status_t sac_status)
+void sac_error_handler(sac_status_t sac_status)
 {
     char buffer[ERROR_MESSAGE_BUFFER_SIZE];
 
     snprintf(buffer, sizeof(buffer), "SAC Error! Code: %d\n\r", sac_status);
     facade_print_error_string(buffer);
 
-#if RESET_CAUSE_REPORT
-    facade_fault_reset(FACADE_FAULT_SAC, (int32_t)sac_status, (uint32_t)(uintptr_t)__builtin_return_address(0));
-#endif
     while (1);
 }
 
-__attribute__((noinline)) void swc_error_handler(swc_error_t swc_status)
+void swc_error_handler(swc_error_t swc_status)
 {
     char buffer[ERROR_MESSAGE_BUFFER_SIZE];
 
     snprintf(buffer, sizeof(buffer), "SWC Error ! Code: %d\n\r", swc_status);
     facade_print_error_string(buffer);
 
-#if RESET_CAUSE_REPORT
-    facade_fault_reset(FACADE_FAULT_SWC, (int32_t)swc_status, (uint32_t)(uintptr_t)__builtin_return_address(0));
-#endif
     while (1);
 }

@@ -64,10 +64,6 @@ typedef struct quasar_config {
  */
 void quasar_init(quasar_config_t quasar_config, quasar_bsp_status_t *err);
 
-/** @brief Reset flags of RCC->CSR captured by quasar_init(); see the definition in quasar.c.
- */
-extern volatile uint32_t quasar_reset_cause_csr;
-
 /** @brief Initiate a system reset request to reset the MCU.
  */
 void quasar_system_reset(void);

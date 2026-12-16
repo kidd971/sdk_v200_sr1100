@@ -154,57 +154,6 @@ void facade_fallback_status(bool on);
  */
 void facade_link_status(bool connected);
 
-/** @brief Why this MCU last came out of reset, as the hardware recorded it.
- *
- *  One bit per cause, bit 0 upward: option-byte load, NRST pin, brown-out, software, independent
- *  watchdog, window watchdog, low power. The pin bit accompanies every other cause; only the pin
- *  bit by itself means NRST was pulled from outside. 0 means the board does not record it.
- *  Fixed for the life of the boot. See RESET_CAUSE_REPORT in puretone_unidirectional_coord.c.
- *
- *  @return The cause bits, or 0.
- */
-uint8_t facade_get_reset_cause(void);
-
-/** @brief Kinds of fatal stop facade_fault_reset() can leave a record of. 0 is "none". */
-#define FACADE_FAULT_NONE      0
-#define FACADE_FAULT_SWC       1 /* swc_error_handler(): code is the swc_error_t */
-#define FACADE_FAULT_SAC       2 /* sac_error_handler(): code is the sac_status_t */
-#define FACADE_FAULT_PAIRING   3 /* pairing module error: code is the pairing_error_t */
-#define FACADE_FAULT_HARDFAULT 4 /* code: bit0 MemManage, bit1 BusFault, bit2 UsageFault, bit3 forced */
-
-/** @brief Leave a record of a fatal stop where the next boot can find it, then reset the MCU.
- *
- *  For the places that used to end in while (1). A stopped MCU and an unpowered one look the same
- *  from outside; one that restarts and says why does not. Does not return. On a board without
- *  somewhere to keep the record it halts as before.
- *
- *  @param[in] kind  One of FACADE_FAULT_*.
- *  @param[in] code  The error code that goes with it.
- *  @param[in] pc    Where it happened -- for a handler, the address it was called from.
- */
-void facade_fault_reset(uint8_t kind, int32_t code, uint32_t pc);
-
-/** @brief The record the previous boot left through facade_fault_reset(), if any.
- *
- *  Read once at boot and then fixed, so every call returns the same answer; the stored record is
- *  cleared on that first read so that it describes one boot only.
- *
- *  @param[out] kind  FACADE_FAULT_NONE if the previous boot did not end in a recorded fault.
- *  @param[out] code  Its error code.
- *  @param[out] pc    Its location.
- */
-void facade_fault_last(uint8_t *kind, int32_t *code, uint32_t *pc);
-
-/** @brief Start the independent watchdog, about 4 s. It cannot be stopped again.
- *
- *  For the stops that go through no error handler at all. Not to be combined with anything that
- *  parks the MCU on purpose (AT+LE_UWB_SHUTDOWN): the watchdog keeps counting there.
- */
-void facade_watchdog_start(void);
-
-/** @brief Reload the watchdog. Harmless when it was never started. */
-void facade_watchdog_feed(void);
-
 /** @brief Initialize the audio process timer.
  *
  *  @param[in] callback  Callback function to execute on timer event.

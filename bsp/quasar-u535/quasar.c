@@ -18,24 +18,6 @@
 #include "quasar_power.h"
 #include "quasar_timer_ext.h"
 
-/* PUBLIC GLOBALS *************************************************************/
-/* Why the MCU last came out of reset: the reset flags of RCC->CSR as they stood when quasar_init()
- * ran, i.e. bits 25..31 (OBL / PIN / BOR / SFT / IWDG / WWDG / LPWR).
- *
- * Kept because a board that restarts by itself says nothing about why, and the two causes being
- * told apart here need no firmware at all to happen: BORRSTF (0x08000000) is the supply having
- * dipped under the brown-out threshold, PINRSTF alone (0x04000000) is NRST driven low from outside
- * the MCU -- a host SoC, a probe, a button. The flags are set by the reset circuit itself and
- * survive the reset, so the cause of a hardware reset is as readable as that of a software one
- * (SFTRSTF, 0x10000000). PINRSTF comes up next to every other cause as well, since any reset drives
- * the pin; only PINRSTF by itself means the pin was the origin.
- *
- * The flags are cleared once copied (RMVF): they accumulate otherwise, and the second restart
- * would read as the sum of both. Not static and volatile so that a debugger's watch window finds
- * it and the linker keeps it. What it cannot say: why the supply dipped or who pulled the pin, and
- * nothing at all about an MCU that stopped without resetting. */
-volatile uint32_t quasar_reset_cause_csr;
-
 /* PRIVATE GLOBALS ************************************************************/
 static uint8_t board_revision;
 
@@ -46,11 +28,6 @@ static void patch_board_revision(quasar_revision_t board_revision);
 void quasar_init(quasar_config_t quasar_config, quasar_bsp_status_t *err)
 {
     *err = QUASAR_OK;
-
-    /* First thing, before anything can reset the board again. See quasar_reset_cause_csr. */
-    quasar_reset_cause_csr = RCC->CSR & (RCC_CSR_OBLRSTF | RCC_CSR_PINRSTF | RCC_CSR_BORRSTF | RCC_CSR_SFTRSTF |
-                                         RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF | RCC_CSR_LPWRRSTF);
-    RCC->CSR |= RCC_CSR_RMVF;
 
     quasar_clock_init(quasar_config.clk_freq, err);
     QUASAR_BSP_CHECK_ERROR(*err != QUASAR_OK, err, *err, return);
