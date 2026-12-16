@@ -2,6 +2,10 @@
 
 開案日：2026-12-15。HORN = 客戶設定 H（u535 SMPS，DG / HS 兩端 I2S slave，std 格式，ISI 1）。
 
+**2026-12-16：程式退回 v2.4.2_rt03。** 下文的 `RESET_CAUSE_REPORT`、`PAIR_RETRY_MS` 與診斷版建置指令，目前的程式裡沒有；
+給了旗標也不會有作用。rt04 的程式（含未 commit 的改動）在本機分支 `backup/rt04-abandoned`。
+同日出 **v2.4.2_rt05** = rt03 + 關掉自動重新配對（`BOOT_RECONNECT_REPAIR_MS` 0），bin 在 `bin/SET_H/Puretone_gen2_v2.4.2_rt05/`。
+
 ## 問題
 
 1. 偶爾不回連
@@ -83,6 +87,11 @@ cmake --build build/horn-rcr-SR
 ```
 
 B 組另加 `-DSWC_SINGLE_RADIO_ID=2`；C 組改用 `...-DR-set-H` preset。
+
+## 待辦
+
+- [ ] 功率 count 3 版（稍後做）：`-DSR1100_PULSE_COUNT=3 -DTX_POWER_ALL_MAX=1`，兩端相同。
+  現有 `max_power` 只是 pulse count 1 的上限（寬度 7 / gain 0）。僅限實驗室，未評估法規。
 
 ## 紀錄
 

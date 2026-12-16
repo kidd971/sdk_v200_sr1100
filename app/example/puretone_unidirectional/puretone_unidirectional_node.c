@@ -96,12 +96,12 @@
 
 /** @brief Answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
  *
- *  3000 from v2.4.1_rc8 on; 0 is the wait-forever behaviour rc7 shipped. Keep it equal to the
+ *  0 from v2.4.2_rt05 on: wait forever, as rc7 did. v2.4.1_rc8 to v2.4.2_rt03 had 3000. Keep it equal to the
  *  coordinator's -- both ends or neither -- and change it here, not per preset. The full
  *  account is at the same macro in puretone_unidirectional_coord.c.
  */
 #ifndef BOOT_RECONNECT_REPAIR_MS
-#define BOOT_RECONNECT_REPAIR_MS 3000
+#define BOOT_RECONNECT_REPAIR_MS 0
 #endif
 
 /** @brief Extra time the restored link is kept open after RECONNECT_TIMEOUT_MS, before pairing, ms.

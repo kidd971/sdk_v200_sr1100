@@ -66,6 +66,9 @@
  *  end had been reflashed or was switched on alone. Keep it equal on both roles, or one gives
  *  up first. Checked on a u5a5 pair at 3000 with no grace (2026-12-03); u535 not yet.
  *
+ *  From v2.4.2_rt05 nothing falls through to pairing any more (BOOT_RECONNECT_REPAIR_MS is 0), so
+ *  this only bounds the blocking poll: the core stays up after it and a late peer still joins.
+ *
  *  Guarded so a bench arm is -DRECONNECT_TIMEOUT_MS=<ms> on the configure line (forwarded by the
  *  root CMakeLists) and not an edit to undo. Both roles read the same -D.
  */
@@ -75,9 +78,9 @@
 
 /** @brief Answer a failed reconnect, or any spell of being unpaired, by pairing again, ms.
  *
- *  3000 is the shipping value from v2.4.1_rc8 on (decided 2026-11-17: on for every preset, set
- *  HERE and not per preset, so that one edit turns it on or off for both roles at once -- set it
- *  to 0 to get the wait-forever behaviour back). 0 is what rc7 and earlier shipped and what
+ *  0 from v2.4.2_rt05 on (decided 2026-12-16), so nothing pairs again by itself. v2.4.1_rc8 to
+ *  v2.4.2_rt03 shipped 3000 (decided 2026-11-17). Set HERE and not per preset, so that one edit
+ *  turns it on or off for both roles at once. 0 is also what rc7 and earlier shipped and what
  *  try_boot_reconnect() describes: a stored peer that does not answer is waited for
  *  indefinitely, and a pairing that times out stays timed out until a button or AT+LE_UWB_PAIR
  *  asks again.
@@ -112,7 +115,7 @@
  *  -DBOOT_RECONNECT_REPAIR_MS=<ms>; 3000 is the value the headset line used.
  */
 #ifndef BOOT_RECONNECT_REPAIR_MS
-#define BOOT_RECONNECT_REPAIR_MS 3000
+#define BOOT_RECONNECT_REPAIR_MS 0
 #endif
 
 /** @brief Extra time the restored link is kept open after RECONNECT_TIMEOUT_MS, before pairing, ms.
