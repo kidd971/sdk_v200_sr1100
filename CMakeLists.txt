@@ -69,6 +69,12 @@ if (NOT BUILD_TESTS)
     if (NOT DEFINED BOOT_RECONNECT_REPAIR_MS AND "${MCU_VARIANT}" STREQUAL "U535")
         set(BOOT_RECONNECT_REPAIR_MS 3000)
     endif()
+    # 0 = never reconnect to the stored peer: every boot goes straight to pairing, and the headset
+    # retries a pairing that timed out (the dongle's retry is BOOT_RECONNECT_REPAIR_MS). Flash both sides.
+    if (DEFINED BOOT_RECONNECT_ENABLE)
+        message("BOOT_RECONNECT_ENABLE = ${BOOT_RECONNECT_ENABLE}")
+        add_compile_definitions(BOOT_RECONNECT_ENABLE=${BOOT_RECONNECT_ENABLE})
+    endif()
     if (DEFINED BOOT_RECONNECT_REPAIR_MS)
         message("BOOT_RECONNECT_REPAIR_MS = ${BOOT_RECONNECT_REPAIR_MS}")
         add_compile_definitions(BOOT_RECONNECT_REPAIR_MS=${BOOT_RECONNECT_REPAIR_MS})

@@ -53,6 +53,11 @@
 #define DATA_TX_PERIOD_MS 10
 /* Boot auto-reconnect: max time to wait for the persisted peer before falling back to pairing. */
 #define RECONNECT_TIMEOUT_MS 10000
+#ifndef BOOT_RECONNECT_ENABLE
+#define BOOT_RECONNECT_ENABLE 1
+#endif
+/* With boot reconnect off, how long to stay unpaired before pairing again. */
+#define PAIR_RETRY_MS 2000
 /* Period for statistics print timer in ms. */
 #define STATS_PRINT_PERIOD_MS 1000
 /* Size of the buffer used to print errors (room for the assert file:line + code). */
@@ -603,6 +608,20 @@ int main(void)
     while (1) {
         facade_button_handling();
         at_cmd_core_process();
+
+#if !BOOT_RECONNECT_ENABLE
+        /* Nothing else would bring an unpaired headset back, so keep pairing until it succeeds. */
+        {
+            static uint32_t unpaired_since;
+
+            if (device_pairing_state != DEVICE_UNPAIRED) {
+                unpaired_since = facade_get_tick_ms();
+            } else if ((facade_get_tick_ms() - unpaired_since) >= PAIR_RETRY_MS) {
+                enter_pairing_mode();
+                unpaired_since = facade_get_tick_ms();
+            }
+        }
+#endif
 
         /* Read battery level every 10 seconds. */
         {
@@ -2581,6 +2600,11 @@ static boot_reconnect_result_t try_boot_reconnect(void)
     swc_error_t swc_err = SWC_ERR_NONE;
     uint32_t start;
     bool connected = false;
+
+#if !BOOT_RECONNECT_ENABLE
+    /* The stored record is ignored: every boot pairs. */
+    return BOOT_RECONNECT_PAIR;
+#endif
 
     /* Blank / corrupt / wrong-version flash -> no record -> never paired -> pair. */
     if (!reconnect_store_load(&pairing_assigned_address)) {

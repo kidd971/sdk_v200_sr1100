@@ -66,6 +66,9 @@
  * instead of a running schedule. The root CMakeLists sets 3000 for MCU_VARIANT=U535 (this file cannot
  * see a board macro -- QUASAR_U535 is private to the hardware target) and forwards any explicit
  * -DBOOT_RECONNECT_REPAIR_MS=<ms>; the default here is the old behaviour. */
+#ifndef BOOT_RECONNECT_ENABLE
+#define BOOT_RECONNECT_ENABLE 1
+#endif
 #ifndef BOOT_RECONNECT_REPAIR_MS
 #define BOOT_RECONNECT_REPAIR_MS 0
 #endif
@@ -2566,6 +2569,11 @@ static boot_reconnect_result_t try_boot_reconnect(void)
     swc_error_t swc_err = SWC_ERR_NONE;
     uint32_t start;
     bool connected = false;
+
+#if !BOOT_RECONNECT_ENABLE
+    /* The stored record is ignored: every boot pairs. */
+    return BOOT_RECONNECT_PAIR;
+#endif
 
     /* Blank / corrupt / wrong-version flash -> no record -> never paired -> pair. */
     if (!reconnect_store_load(&pairing_assigned_address)) {
