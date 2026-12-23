@@ -265,7 +265,7 @@
         {
             "name": "bsp-validator-u535-single-radio",
             "description": "BSP validator on U535, single radio - runs the radio 1 SPI/CS/reset/IRQ/DMA tests",
-            "hidden": false,
+            "hidden": true,
             "inherits": [
                 "base",
                 "quasar-u535"
@@ -277,6 +277,7 @@
         },
         {
             "name": "bsp-validator-u535-dual-radio",
+            "hidden": true,
             "inherits": [
                 "base",
                 "quasar-u535"
@@ -290,8 +291,8 @@
         },
         {
             "name": "bsp-validator-tool-quasar",
-            "description": "BSP Validator tool with Quasar",
-            "hidden": true,
+            "description": "BSP Validator tool with Quasar (u5a5), output on the AT command port (USART2)",
+            "hidden": false,
             "inherits": [
                 "base",
                 "quasar"

@@ -7,6 +7,8 @@
 > 相關：[link_dropout_arms_ledger.md](link_dropout_arms_ledger.md)、[unidir_port_todo.md](unidir_port_todo.md)、
 > [fallback_mono_rung_rationale.md](fallback_mono_rung_rationale.md)
 > 建立：2026-09-02
+> 另一軸（§32 起）：**v2.1.1 vs v2.4.0 兩棵原廠樹、同一支原廠 `audio_unidirectional`** ——
+> 只驗 wireless core，與上面那組對照無關。**已結案：兩版無可量到的差異（§32.8.8）**
 
 ---
 
@@ -586,503 +588,94 @@ bin 在 `d:/w_audio_demo_v140/bin_local/lock-headphone-bottom/`，含 MANIFEST�
 
 ---
 
-## 6. 「把 demo 的 wps core 拿過來」可行性分析
+## 6. 「把 demo 的 wps core 拿過來」可行性分析 —— **結論：不值得做**
 
-### 6.1 先講一個讓前面兩個選項都變次要的事實
+> **2026-09-17 收斂。** 本節原有 395 行，評估兩個移植方向並記錄 core A/B 的建置過程。
+> §32 用兩次 core A/B 證實**換 core 不會改善距離**，所以 6.2 與 6.3 都不必做。
+> 保留下列判斷依據；建置除錯的完整紀錄在 `bin/demo-align/core-ab/MANIFEST.txt`。
 
-**兩棵樹都出貨了同一支 SDK 範例 `audio_unidirectional`**，檔名一模一樣
-（`audio_unidirectional_coord.c` / `_node.c`），v2.4.0 是 2645 行、v1.4.0 是 2355 行。
-而且 v1.4.0 的 SDK 自己就帶著 `audio-unidirectional-quasar` preset。
+### 6.1 零移植的 core 對 core 測試（這一節唯一真正有用的產出）
 
-所以有一個**零移植的 core 對 core 測試**：把原廠自己的單向範例在兩個 SDK 上各建一版，
-同一塊 Quasar EVK、把組態調成一樣，量距離。
+**兩棵樹都出貨同一支 SDK 範例 `audio_unidirectional`**，檔名一模一樣。
+所以有一個零移植的 core 對 core 測試：在兩個 SDK 上各建一版，同一塊 EVK，量距離。
+這把「應用程式」整個從比較裡拿掉。
 
-這把「應用程式」整個從比較裡拿掉。v1.4.0 的範例走得比 v2.4.0 的範例遠 →
-core 就被證實了，一個下午，不用寫任何一行程式。走得一樣遠 →
-差異回到我們的 app，而前面所有的對齊結論都要重新看。
+這個方法後來做了兩次 —— v1.4.0 對 v2.4.0（§7，方法有瑕疵）與
+**v2.1.1 對 v2.4.0（§32，乾淨）** —— 兩次都是「沒有差異」。
 
-**這件事應該排在 6.2、6.3 之前做。** 它決定那兩個選項值不值得評估。
+### 6.2／6.3 兩個移植方向的成本 —— **作廢（§34.2）**
 
-### 6.2 方向 A：把 v1.4.0 的 core 搬進 W240
+> **2026-09-17 作廢。** 下表的成本估計建立在「demo 的 SDK 是另一個世代、
+> 33 個 SWC API 只有 3 個簽章相同」之上。**那個前提是錯的** ——
+> `lib/sdk` 的 `swc_api.h` 與 v2.1.1 去註解後**只差一行**（`presets[]`）。
+> 真正的差距是一個小 patch，不是一萬行移植。詳 §34。
+> 下表保留只為記錄當時的判斷。
 
-**前提成立**：v2.4.0 的 core 只有 prebuilt `.a`（`core/wireless/prebuilt/`，七個變體），
-唯一的原始碼是 HAL facade；v1.4.0 的 core 是 51 個 `.c`、約 **35,110 行**全開源。
-
-**但這不是換 core，是換掉 app 底下的一切。** v2.4.0 把 `swc_node_t*` handle 整個拿掉、
-改成單例，所以幾乎每個呼叫的簽章都變了：
-
-```
-v240: swc_init(cfg, node_cfg, callback, err)        v140: swc_init(cfg, callback, err)
-v240: swc_connection_init(cfg, err)                 v140: swc_connection_init(node, cfg, err)
-v240: swc_setup(err)                                v140: swc_setup(node, err)
-```
-
-`puretone_unidirectional` 用到的 33 個 SWC API 裡：**只有 3 個簽章相同**
-（`swc_connection_get_payload_buffer`、`swc_connection_send`、`swc_get_status`），
-19 個簽章不同，11 個 v1.4.0 根本沒有（`swc_channel_list_init`、`swc_radio_module_calib`、
-`swc_connection_set_channels` / `_fallback_channels`、`swc_core_init`、三個 `swc_get_current_*` 等）。
-
-而且不只 app：
-
-| 元件 | 用到幾個 SWC API | 行數 |
+| 方向 | 內容 | 成本 |
 |---|---|---|
-| `module/spark_pairing` | 24 | 2,847 |
-| `core/audio` | 12 | 9,119 |
-| `app/common/at_cmd_core` | 5 | 1,861 |
-| `backend/.../wireless_core_backend` | **反方向的 46 個 `swc_hal_*`** | 410 |
+| A：把 v1.4.0 的 core 搬進 W240 | v2.4.0 只有 prebuilt `.a`；v1.4.0 是 51 個 `.c`／35,110 行全開源。但 v2.4.0 拿掉了 `swc_node_t*` handle 改成單例，33 個 SWC API 只有 3 個簽章相同、11 個 v1.4.0 沒有。連 BSP 膠水層的 46 個 `swc_hal_*` 也有 22 個不存在。 | 約 12,000 行改寫 ＋ 35,000 行搬移 ＝ **實質是整個 SDK 降版** |
+| B：把 W240 的 app 搬進 v1.4.0 那棵樹 | `d:/w_audio_demo_v140/lib/sdk` 是完整 SDK 且已在這塊硬體上跑起來，core／HAL／BSP／pairing／audio core 全部免費。 | 約 10,600 行搬移 ＋ 33 個 SWC／34 個 SAC 呼叫改寫 ＝ **約 A 的三分之一** |
 
-最後那一列是另一份合約：core 呼叫 BSP。**46 個裡有 22 個 v1.4.0 不存在** ——
-QSPI access mode、non-blocking transfer IRQ、begin/end transfer 拆分。所以無線 BSP 膠水層也要重寫。
+若將來有理由重啟，走 B 不要走 A。
 
-**淨結果**：要換掉 core、audio core、pairing、radio HAL —— app 底下的每一層。
-不是「借他們的 core」，是「把整個 SDK 降版、只留 app」，
-而 app 本身還要重寫成舊 API。約 12,000 行既有程式改寫 ＋ 35,000 行 core 搬進來
-＋ 一份少了一半符號的 HAL 合約。
-
-### 6.3 方向 B：把 W240 的 app 搬進 v1.4.0 那棵樹
-
-**成本低很多，而且風險完全不同。**
-
-`d:/w_audio_demo_v140/lib/sdk/` 不是只有 core —— 它是**一套完整的 SPARK SDK v1.4.0**：
-`app / backend / bsp / core / driver / library / middleware / module / third-party / toolchain`，
-外加自己的 `CMakePresets.json`。**而且它已經在這塊硬體上跑起來了** ——
-`Quasar-R1` 建得出 dongle/headset 並實機出聲。
-
-所以 core、HAL、BSP、driver、pairing、audio core **全部免費，而且已經驗證過**。
-
-要搬的（約 10,600 行）：
-
-| | 行數 |
-|---|---|
-| `puretone_unidirectional`（含 config、facade） | 6,377 |
-| `at_cmd_core` | 1,861 |
-| backend 膠水層 | 1,336 |
-| `at_module` | 560 |
-| `link_data` ＋ `reconnect_store` | 473 |
-
-要改寫的：33 個 SWC 呼叫（存活 3 個）、34 個 SAC 呼叫
-（20 個相同、8 個簽章不同、3 個真的缺 —— `sac_fallback_set_current_mode` /
-`_get_current_mode` / `_mode_set_active_state`，v1.4.0 有對應功能但名字不同）。
-而 `lib/sdk/app/example/audio_unidirectional` 就是現成的骨架，已經接好 v1.4.0 的 API。
-
-**大約是方向 A 的三分之一，而且 app 底下什麼都不動。**
-
-### 6.4 建議順序
-
-1. **6.1 的 core 對 core 測試。** 零移植，一個下午，而且它決定後面兩項值不值得做。
-2. 若證實是 core → **走 B，不要走 A**。
-3. **不論結果如何都要找 SPARK。** 他們手上有 v2.4.0 的原始碼，
-   同一顆 SR1120、同樣 20.48 MHz ＋ ISI 2 ＋ 相同發射功率，接收餘裕少 4–6 dB
-   是他們的 bug，不是一萬行移植能解決的問題。
-
-> **一個不是工程量的限制。** 出貨在 v1.4.0 上等於放棄 v2.4.0 的所有修正
-> （程式碼註解裡提到的 TDMA re-sync fix 等）以及原廠往後的支援。
+> **一個不是工程量的限制。** 出貨在 v1.4.0 上等於放棄 v2.4.0 的所有修正以及原廠往後的支援。
 > 這是產品決定，不是只有工時。
 
-### 6.5 §6.1 已經建出來了
+### 6.4 當時的建議順序，以及它現在的狀態
 
-兩邊都建好，bin 在 `bin/demo-align/core-ab/`（`v240/` 與 `v140/`，含 MANIFEST）。
+1. ~~先做 6.1 的 core 對 core 測試~~ —— **已做兩次，見 §7 與 §32。**
+2. ~~若證實是 core → 走 B~~ —— **前提未成立。**
+3. **不論結果如何都要找 SPARK。** 同一顆 SR1120、同樣 20.48 MHz ＋ 相同發射功率，
+   接收餘裕少 4–6 dB 是他們的 bug，不是一萬行移植能解決的問題。
+   —— **這一點現在是唯一還站著的方向**（§32.8.8）。
 
-```
-v2.4.0：cd d:/w240              && cmake --preset core-ab-v240-audio-unidir
-v1.4.0：cd d:/w_audio_demo_v140/lib/sdk && cmake --preset audio-unidirectional-quasar
-```
+### 6.5 建置紀錄
 
-兩邊 configure 都報 `SWC_RADIO_COUNT = 1` 與 `STM32U5A5xx`。組態逐值相同：
-13 samples / 2ch / 24-bit / 78 B、1 階 16-bit fallback、pool 6000+10000、
-`DATA_TX_PERIOD_MS` 10、schedule 200 µs × 50、channels `{163,171,179,187,195}`、
-CCA 204 / 4 / 6 / 6。
-
-**已知還差一格：發射功率。** 巨集在改版時被改名，哪個餵給哪條連線要讀 `.c` 才知道，還沒查。
-差一級 gain 遠小於在追的 4–6 dB，不影響第一次量測 —— 但如果兩邊結果接近，這是第一個要先釐清的。
-
-#### 兩件當初沒預料到的事
-
-**一、v1.4.0 的 SDK 建不出自己的範例。** `lib/sdk` 不是乾淨的 release ——
-它的 audio core 和 Quasar BSP 都往前走了，範例被留在後面。修了 15 處，全是 API 形狀、沒有行為改動：
-
-| 舊 | 新 |
-|---|---|
-| `sac_fallback_get_defaults()` ＋ `instance.cca_max_try_count` | 每階宣告成 `sac_fallback_mode_t`、用 `sac_fallback_add_mode` 註冊並掛上處理級 |
-| `sac_fallback_gate_is_fallback_on` / `_off` | 都變成 `sac_fallback_gate_is_process_active` |
-| `sac_fallback_is_active()` | `sac_fallback_get_current_mode_index()` |
-| `sac_error_handler(status)` | 多了 `func`、`line` 兩個參數 |
-| `quasar_audio_init()` / `_deinit()` | 拆成 I2C 與 SAI 兩半（照同棵樹裡能跑的 `app_analog_backend.c`） |
-
-**SWC 呼叫一個都沒動** —— 那正是重點：範例本來就講 v1.4.0 的無線 API，不碰它才能讓無線 core 當唯一變數。
-
-**二、兩邊的 audio core 也不完全相同。** 這修正了我先前的說法。
-v1.4.0 的 `sac_fallback` 用 mode 指標模型、v2.4.0 用 index 模型；`sac_error_handler` 簽章不同；
-puretone 用到的 SAC API 裡 20 個相同、8 個簽章不同、3 個沒有對應。
-
-所以這**不是嚴格的「同 app、單一變數」**，而是「相同的應用邏輯 ＋ 相同的空中組態，
-底下兩個世代的 audio core ＋ 兩個世代的 wireless core」。
-
-> **對「量距離」而言這可以接受**：link budget 由 radio、wireless core 與空中組態決定，
-> 而空中組態逐值相同。audio core 決定 sample 是什麼，不決定它傳多遠。
-> 但這對音質或延遲的比較就不成立。
-
-#### 兩個結果各代表什麼
-
-| | 意義 |
-|---|---|
-| **v140 明顯較遠** | wireless core 就是差異，應用層對齊工作到此為止。這是前四階一直指向、但無法證明的結論 |
-| **兩邊一樣遠** | core 被洗清，差異回到應用層或其組態 —— 那表示 ledger §2.1「已經對齊」清單裡又有東西是錯的 |
-
-**兩邊都要成對燒（v240 coordinator 不會跟 v140 node 通）**，走跟 5 m / 8 m 同一條路線、同一個朝向。
-
-#### 第一版 v140 bin 配得上但當住 —— 已修
-
-`sac_fallback_add_mode()` 有一道檢查：
-
-```c
-SAC_CHECK_STATUS(mode->sample_count == 0, status, SAC_ERR_FALLBACK_INIT_FAILURE, return);
-```
-
-而 `sac_fallback_mode_get_defaults()` 從 `{0}` 起手、**從來不設 `sample_count`**，我補的階層註冊也沒設，
-所以 `add_mode` 失敗、`ASSERT_SAC_STATUS` 卡住。配對發生在音訊初始化之前，
-所以症狀正好是「配得上、然後沒聲音」而不是連不上。
-
-兩階都補上 `sample_count = 13`，由 78 B 的空中 payload 推導（13 × 2ch × 3 B）而不是寫死。
-兩階載的都是同樣 13 個 sample —— fallback 階的差別是打包成 16-bit，不是載得比較少。
-
-> **這一格不能從 v2.4.0 那邊照抄**：它的 `sac_fallback_mode_cfg_t` 預設值本身就帶可用的
-> `sample_count`，所以它的範例從來不用設。這是兩個 audio core 的**第三個**差異 ——
-> 前兩個是 mode 指標 vs index 模型、以及 `sac_error_handler` 的簽章。
->
-> 同一個函式對 TX 端還有第二道檢查（`consumer_buffer_load_threshold_tenths` 預設 13，
-> 必須小於 `consumer_buffer_size_tenths` ＝ `SAC_LATENCY_QUEUE_SIZE` × 10 ＝ 110），
-> 這次改用靜態驗證而不是再上板試一次。
-
-#### 補了 sample_count 之後還是當 —— 改成讓板子自己說在哪
-
-補 `sample_count` 是必要的但不是全部。與其猜第三次，這一版讓失效自己現形：
-
-| 訊號 | 怎麼判讀 |
-|---|---|
-| **RGB 變紅** | `facade_print_error_string()` 在印之前會把 RGB 設紅，**只有 SAC assert 會這樣**。當機但燈不紅 ＝ 別的失效，audio core 可以排除 |
-| **USB CDC** | 這支範例的 console 是 `tud_cdc` 不是 UART，要開板子的 USB 序列埠才看得到 |
-| **那一行** | `sac_error_handler` 現在印 `SAC Error <code> at <function>:<line>`，不再只有錯誤碼 |
-
-另外兩件事**用讀原始碼確認過不是原因**，不用再試：
-
-- **I2C 拆分**：`facade_board_init()` 早就呼叫過 `quasar_audio_init_i2c()`，
-  這正是 `max98091_reset_codec()` 放在那個位置能work的原因。我先前多加的那次是冗餘的，已移除 ——
-  該處只該有 `quasar_audio_init_sai()`。
-- **`add_mode` 的位置**：`sac_fallback_init()` 設 `_internal.pipeline`，
-  而它是在 `sac_pipeline_setup()` 期間由處理級的 init 呼叫的，
-  所以緊接在那之後註冊階層是對的位置。它同時會 memset `_internal`，
-  所以**放在前面反而會被清掉**。
-
-#### 音訊為零的原因：SWC 端點缺了 `.endpoint` 回指標
-
-coordinator 的統計把它指出來了：
+兩邊的 bin 在 `bin/demo-align/core-ab/`（`v240/` 與 `v140/`）。
 
 ```
-Consumer  Buffer Load: 11 / Size: 11      ← 滿的
-          Buffer Overflow Count: 每秒 +3700
-<<< TX Audio Connection >>>
-  Packet Sent And ACK'd:        2
-  No Packet Transmission:  100.00%
+v2.4.0：cd d:/w240                        && cmake --preset core-ab-v240-audio-unidir
+v1.4.0：cd d:/w_audio_demo_v140/lib/sdk   && cmake --preset audio-unidirectional-quasar
 ```
 
-**SAC 一直在排隊、SWC 一個都沒收到。** `ep_swc_action_consume()` 和 `_produce()` 開頭都有：
+讓 v1.4.0 那側建得起來、配得上、出得了聲，一共修了五個問題：
+`sac_fallback` 的 `sample_count` 未設、SWC 端點缺 `.endpoint` 回指標、
+SAI 停在 master mode 導致 codec 沒有時鐘、`fallback_cfg.presets` 變成必填而範例沒跟上、
+以及階梯停在 fallback 階。**每一個的細節、症狀與修法都記在
+`bin/demo-align/core-ab/MANIFEST.txt`**，該檔同時記錄了 LED／`[STAGE]` 除錯約定
+與「這支範例不自己產生音源，要餵 line-in」這件事。
 
-```c
-if ((swc_instance == NULL) || (swc_instance->connection == NULL) || (swc_instance->endpoint == NULL)) {
-    return 0;
-}
-```
-
-而 SDK 範例只設 `.connection`，**從來沒設 `.endpoint`** —— 也沒有任何地方會自動填。
-所以每次 consume 都直接 return 0。
-
-> **能跑的 demo app 兩個都設**（`app/dongle.c:1730-1731`、`2089-2090`）。
-> 這是「範例落後於同一棵樹裡的核心」的第四個實例，
-> 前三個是 SAC fallback 的 mode 模型、`sac_error_handler` 簽章、以及 `presets` 必填。
->
-> 那 **2 個送出的封包**是 `ep_swc_consumer_start()` 直接發的 zero-length 開場包 ——
-> 它繞過這道守衛，所以計數正好是 2。每個數字都對得上。
-
-順帶也修掉起始階層：`sac_fallback_add_mode` 結尾有 `/* Fallback starts on last mode. */`，
-每次 add 都把 current 指向剛加的那個，所以加完兩階會停在最後一階。
-補上 `sac_fallback_set_fallback_mode(&inst, 0, &status)`，兩個角色都有。
-（`Mode usage: [0] 00.01%` 證實它生效了 —— 從 mode 0 起跳，然後因為佇列塞死才掉下去。）
-
-> **門檻刻意不調。** `consumer_buffer_load_threshold_tenths` 預設 13，
-> 而 v2.4.0 的 `sac_fallback_mode_get_defaults()` 也是 13 —— 兩邊一致，A/B 才誠實。
-> 佇列一旦正常流動就不會長期停在 110。
-
-#### 鏈路起來了，資料連線健康
-
-SAI 修好之後兩個角色都走完 `app_init()` 並進主迴圈，**資料連線健康**：
-收包率 99.2%、`Link Margin Block Average` 約 310（coord 313 / node 309）。
-
-但 node 的音訊連線是完全零：
-
-```
-<<< RX Audio Connection >>>
-RX Timeslot Occurrence:   418346
-  Packet Successfully Received:   0 (00.00%)
-  No Packet Reception:       418346 (100.00%)
-Packet Rejected:                0
-```
-
-`Rejected = 0` ＋ `No Packet Reception = 100%` ＝ **不是收到後拒收，是根本沒有封包到**。
-node 的 consumer 也在 underflow（85 次），符合預期。
-
-Codec 側查過沒問題：`max98091_init` 在 `record_enabled` 下會選 LINE A/B、開兩個 ADC，
-而且把 codec 設成 **I2S master**（`master_mode.bit.mas = 0b1`），
-配上 SAI 的 `SLAVE_MODE_MCLK` 是正確的時鐘安排。SAI 啟動鏈路也完整
-（`sac_pipeline_start` → endpoint `start` → `quasar_audio_sai_start_read_non_blocking`）。
-
-**但 node 的統計露出另一個 bug：`Mode: [1] 48kHz 16-bit`** —— 階梯停在 fallback 階而不是 mode 0。
-原因在 `sac_fallback_add_mode` 的結尾：
-
-```c
-/* Fallback starts on last mode. */
-instance->_internal.current_mode = mode;
-```
-
-每次 add 都把 current 指向剛加的那個，所以加完兩階就停在最後一階。
-w240 版的同一支範例後面有一行明確的 `sac_fallback_set_current_mode(..., 0, ...)`，
-**我補階層註冊時漏了它**。已加上 `sac_fallback_set_fallback_mode(&inst, 0, &status)`。
-
-> 這是否就是零音訊的原因還不知道 —— 兩端都在同一階，理論上仍該通。
-> 要分辨還缺一個數字：**coordinator 的 `<<< TX Audio Connection >>>`**。
-> 它是 0 就是 coordinator 沒在產生／送出（SAI RX 側）；
-> 它在送而 node 收 0，就是兩個角色的音訊連線在無線層不對盤 —— 那會是更有意思的發現。
-
-#### 找到了：SAI 停在 master mode，codec 沒有時鐘
-
-追蹤一次就定位：`[STAGE] 1 2 3 4` 然後白燈 —— `app_init()` 走到
-`facade_audio_coord_init()` 就沒再出來。`quasar_sai_config_t` 有**三個欄位從來沒被填**，
-而其中一個決定 codec 會不會運轉：
-
-| 欄位 | 原本 | 後果 |
-|---|---|---|
-| **`sai_mode`** | 0 ＝ `QUASAR_SAI_MASTER_MODE` | **master SAI 自己產生時鐘、不輸出 MCLK** → MAX98091 沒有時鐘 → `max98091_init()` 的阻塞式 I2C 等一顆無法回應的晶片 |
-| `sai_protocol` | 0 | 未指定 |
-| `sai_audio_frequency` | 0 | 未指定 |
-| `tx`／`rx_sai_mono_stereo` | 各只填一半 | 那個 enum 沒有合法的 0，所以沒填的那半是非法值而不只是「沒用到」 |
-
-修法照能跑的參考（`backend/quasar/app/app_analog_backend.c`）：
-`SLAVE_MODE_MCLK`、`I2S_LSBJUSTIFIED`、`48K`，並把兩個 mono/stereo 欄位都填齊。
-參考裡那行註解說得很清楚：**「先啟動 codec 需要的 MCLK，它才能寫自己的時鐘設定」**。
-
-> **沒有「舊函式會補齊」這回事。** 範例呼叫的統一版 `quasar_audio_init()`
-> 在這棵樹裡不存在，連 git 歷史裡都沒有 —— 它就是最初那 15 個編譯錯誤的第一個。
-> 所以這個結構是照參考**補齊**的，不是**還原**的。
-
-#### 追蹤方式：兩個角色都印 `[STAGE] n`
-
-CDC 是會動的（它印出過 `SWC core init failed, err 3`），所以純靠 printf 是可行的 ——
-先前四輪「CDC 無輸出」的意思是**當時沒有任何東西被印**，不是通道壞掉。
-
-`app_init()` 現在每完成一步就印一次，同時把步號放到四顆 user LED 上、RGB 轉白：
-
-| stage | 完成了什麼 | 失敗時的顏色 |
-|---|---|---|
-| 1 | 進入 `app_init()` | — |
-| 2 | `app_swc_core_init()` | **紅** ＋ 錯誤碼 |
-| 3 | `swc_connect()` | **黃** ＋ 錯誤碼 |
-| 4 | `app_audio_core_init()` | **青** ＋ `sac_status` |
-| 5 | `facade_audio_*_init()`（codec ／ SAI） | **無** —— 這一段完全不檢查狀態 |
-| 6 | `sac_pipeline_start()`（僅 coordinator） | **青** |
-| 7 | timer 啟動、`app_init()` 即將返回 | — |
-
-**stage 4 印出來但沒有 5，就代表卡在 `facade_audio_*_init()` 裡面**，
-而那裡唯一能無限期阻塞的東西是 codec 的阻塞式 I2C。這是燒之前先寫下的預測。
-
-> 同一版也修掉前一版的一個 bug：兩個 fault 標記都落在第一個失敗區塊裡，
-> `swc_connect` 失敗會顯示紅色而不是黃色。
-
-#### 根因：`presets` 陣列變成必填，而範例沒跟上
-
-插樁後板子回報 **`SWC core init failed, err 3`**。
-v1.4.0 的 `swc_error_t` 是從 `SWC_ERR_NONE = 0` 開始的純序數，所以 3 ＝ **`SWC_ERR_NULL_PTR`**，
-來源是 `swc_connection_set_fallback_cfg()`：
-
-```c
-CHECK_ERROR(cfg->presets == NULL, err, SWC_ERR_NULL_PTR, return);
-```
-
-範例填了 `.enabled`、`.fallback_mode_count`、`.thresholds`、`.cca_try_count`，
-**就是沒填 `.presets`**。這個欄位在範例最後一次更新之後才變成必填 ——
-跟 audio core 那些呼叫是同一種脫節，只是這個發生在**無線層**，
-所以這支範例在它旁邊那顆 core 上從來就連不起來。
-
-> **卡住這件事的偏偏就是 `presets[]`，值得停一下。**
-> 那正是讓 SPARK audio demo 底兩階跑 `SWC_ISI_MITIG_2` 的陣列，
-> 也是 v2.4.0 從這個結構裡**刪掉**的欄位 —— §2.2.3 項目 P，新版 API 唯一表達不出來的那一格。
-
-修法是給一個單元素陣列 `{0}`，也就是 base PHY preset：
-preset 0 ＝ 連線的 modulation ＋ FEC ＋ `node_cfg.isi_mitig`，而**兩邊範例都沒設 `isi_mitig`**，
-所以兩邊都是 ISI 等級 0。
-
-**這裡填 0 而不是 1 才是對的**：v2.4.0 根本沒有 `presets[]`，
-它的 fallback 階只能跑 base PHY，兩邊對齊才能讓 wireless core 成為唯一變數。
-填 `{1}` 是「demo 式」的實驗臂，屬於另一個實驗。
-
-#### 之前的症狀，以及為什麼看起來像三個故障
-
-我先前說紫燈代表 `app_init()` 跑完了 —— **那是錯的**。看配對成功那段的順序：
-
-```c
-facade_notify_pairing_successful();   /* 紫燈在這裡設 */
-app_init();                            /* 卡在這 */
-device_pairing_state = DEVICE_PAIRED;  /* 沒跑到 */
-```
-
-後續回報「USER_1 沒作用、紫燈長亮、CDC 無輸出」—— **三個症狀是同一個原因**：
-`device_pairing_state` 從沒變成 `DEVICE_PAIRED`，所以主迴圈走 unpaired 分支
-（USER_1 綁的是 `enter_pairing_mode()` 而不是 `unpair_device()`，按了看起來沒反應），
-`print_stats()` 也不會跑，CDC 因此沒有輸出。
-
-`app_init()` 開頭有兩個**裸的 `while(1)`**，不設燈也不印訊息：
-
-```c
-app_swc_core_init(&addr, &swc_err);  if (swc_err != SWC_ERR_NONE) { while (1) {}; }
-swc_connect(&swc_err);               if (swc_err != SWC_ERR_NONE) { while (1) {}; }
-```
-
-兩處都改成先印出**是哪個呼叫失敗、`swc_error_t` 是多少**，再卡住。
-`facade_print_error_string()` 會把 RGB 轉紅 —— 所以**紅燈取代紫燈**就代表失敗在這兩處，
-不需要接 USB 也判斷得出來。TinyUSB 是中斷驅動的（IRQ 裡 `tud_int_handler`、
-timer callback 呼叫 `tud_task`），所以卡在 `while(1)` 裡訊息仍然送得出去，前提是主機端開著那個埠。
-
-> **注意這是 SWC 的失敗路徑，而讓這支範例能編譯的過程中我一行 SWC 都沒改。**
-> 如果真的是這裡，那是原廠範例自己的無線設定在 v1.4.0 的 core 上失敗。
-
-#### 前一個判讀（保留，因為那個修正是真的）：這支範例不自己產生音源
-
-實測回報「紫燈、沒有輸出」。**紫燈是 `facade_notify_pairing_successful()`** ——
-配對成功的正常指示，不是錯誤。而且它在 `app_init()` **之後**才維持著：
-SAC assert 會先 `facade_led_all_off()` 再轉紅，紫燈代表整段初始化跑完了。
-
-沒聲音是這支範例的設計：
-
-| 角色 | codec 設定 | 意思 |
-|---|---|---|
-| coordinator | `record_enabled = true`、`playback_enabled = false` | 從 line-in **錄**進來送上空中 |
-| node | `record_enabled = false`、`playback_enabled = true` | 收下來**播**出去 |
-
-**它是「line-in → 無線 → 耳機」的串流範例，內部不產生任何音訊。**
-coordinator 的 line-in 沒接訊號源，送出去的就是無聲。
-這跟 puretone 的測法不同 —— 那支自己會產生音源，插上就有聲音。
-
-> **所以 §6.1 的量測程序跟前面幾階不一樣**：要在 coordinator 的 line-in 餵一個訊號
-> （手機、訊號產生器、1 kHz 音檔都行），node 接耳機或喇叭，才聽得到掉音。
-> 或者不靠耳朵，開 USB CDC 看連線統計 —— 這支範例的 console 是 CDC 不是 UART。
->
-> **附帶一提，前兩次回報的「當了」可能也是同一回事**（沒聲音而非當機）。
-> `sample_count` 那個修正本身是真的 bug —— `add_mode` 失敗會讓 assert 觸發並轉**紅**燈 ——
-> 但既然現在是紫燈，無從分辨它是被修好的還是一直都沒觸發。下次先報燈色再報症狀。
+> 其中 `presets` 那一個值得記住：它是給 demo 底兩階 `SWC_ISI_MITIG_2` 的那個陣列，
+> 也是 v2.4.0 從這個結構裡刪掉的欄位（§2.2.3 項目 P）——
+> **本 SDK 構不到、而 demo 的 SDK 有**。這正是 §6.4 第 3 點要問 SPARK 的東西之一。
 
 ---
 
-## 7. §6.1 的結果：core 被排除，而 8 m 是離群值
+## 7. 第一次 core A/B：v1.4.0 範例 ≈ v2.4.0 範例
 
-> **標題已作廢，2026-09-03。** 這一節的結論 —— core 被排除 —— 在 §10.3 撤回。
-> A/B 的兩側都沒有呼叫 `swc_connection_set_modulation()` 或 `swc_connection_set_fec_ratio()`，
-> 兩邊都跑函式庫預設，實驗把它該變動的東西固定住了。
-> 修正後的 A/B 記在 §11：兩顆 core 對同一個改動的反應幅度一致，嫌疑**紮實地降低**，但仍不是排除。
+**2026-09-03。同一支原廠範例、同一份空中組態、同一塊板子，換掉底下的 wireless core，距離沒變。**
 
-
-**2026-09-03 實測：SDK 自帶的 `audio_unidirectional` 範例修好之後聲音正常，
-斷音距離與 v240 側接近。**
-
-同一支 app、同一份空中組態、同一塊 Quasar u5a5、單 radio ——
-換掉底下的 wireless core（v1.4.0 對 v2.4.0）**距離沒有變**。
-
-這正是 `bin/demo-align/core-ab/MANIFEST.txt` 事前寫下的第二種結果：
-**core 被洗清，差異回到應用層或其組態。**
-
-### 7.1 四份韌體，三份都在 5 m
-
-| 韌體 | wireless core | 距離 |
+| 韌體 | core | 距離 |
 |---|---|---|
 | `puretone_unidirectional` | v2.4.0 | ~5 m |
 | SDK `audio_unidirectional` | v2.4.0 | ~5 m |
 | SDK `audio_unidirectional` | **v1.4.0** | **~5 m** |
-| `SPARK_AUDIO_DEMO`（`APP_MODE_HEADPHONE`，釘底階） | v1.4.0 | **8 m 以上** |
+| `SPARK_AUDIO_DEMO`（釘底階） | v1.4.0 | **8 m 以上** |
 
-**問題的形狀變了。** 原本是「為什麼 W240 比 demo 差 4–6 dB」，
-現在是「**為什麼 audio demo 比其他三個都好 4–6 dB**」——
-包含比跑在同一顆 v1.4.0 core 上的原廠範例好。
+**兩個關鍵讀法（都在後面被修正過，這裡是最終版）：**
 
-那三份互相之間差異很大（排程 21 vs 50 槽、payload 44–242 B、階數 2 vs 5、
-功率表完全不同），卻都落在同一個距離。**一組差異很大的組態收斂到同一個數字，
-通常表示限制它們的東西不在那些組態裡。**
+1. **demo 比原廠範例好 4–6 dB，而兩者跑同一顆 v1.4.0 core** → 差異在 app 層，不在 core。
+2. §7.1 當時寫下：「一組差異很大的組態收斂到同一個數字，通常表示限制它們的東西**不在那些組態裡**」——
+   **這句話是對的，而答案是「那個位置」**（§33）。
 
-### 7.2 因此最該先驗的是硬體，而它從來沒被驗過
+> §10.3 曾以「兩側都沒設編碼」為由撤回本節。**該理由不成立** ——
+> v1.4.0／v2.1.1／v2.4.0 三版的編碼預設完全相同（皆 IOOK ＋ `SWC_FEC_1_5_0_0`），
+> 跑預設本身就是對齊。**本節結論恢復**（詳 §32.1、§33.5）。
 
-這整份 ledger 到目前為止假設「同一塊板子」，但**沒有一處記錄那件事被確認過**。
-如果 demo 是在 A 對板子上量的、其他三個在 B 對板子上量的，
-4–6 dB 完全可以是天線焊接、連接器、屏蔽或某顆 SR1120 的個體差異。
+> §7.2 曾提出硬體假說（不同對板子）。**已排除** —— 8 m／5 m 是同一套板子測出來的（§33.5）。
 
-**這個假說解釋了每一個既有觀測**：為什麼六格功率對齊無效、
-為什麼 CCA 無效、為什麼 ISI 2 只改善近端、
-為什麼換 core 沒動、為什麼三份組態迥異的韌體都停在同一個距離。
-沒有其他候選能同時解釋這五件事。
-
-**驗法：把板子對調。** 用同一對板子跑 demo 和 puretone 各一次；
-再用另一對跑同樣兩次。半小時，不用寫程式。
-
-- 8 m 跟著**韌體**走 → 硬體排除，回到應用層找那個還沒被發現的差異
-- 8 m 跟著**板子**走 → 我們追了一整輪的是硬體差異，前面所有 NG 都合理了
-
-> 在這之前，繼續搬設定沒有意義 —— §2.2 的第 1 類已經全部對齊並量測過，
-> 第 2、3 類的量級（acc 5%、mono 0 dB）撐不起 4–6 dB，而 core 剛剛被排除。
-> **參數空間是空的，這是 §5.3 早就寫下的話，只是當時還留著 core 這條路。**
-
-### 7.3 `arm-lock24k-phy` 實測：近端修好，遠端仍 5 m
-
-**2026-09-03。** `[PHY] chip_rate=0 isi=2` 確認 ISI 2 生效、`fb=4` 確認釘階生效。
-
-- **近端：修好了。** ISI 2 ＋ 釘底階把 arms ledger §3 第 6 條那個失效關掉了。
-  **這一臂把兩個失效分開了** —— 這是整個調查第一次做到。
-- **遠端：還是 5 m**，對上 demo 釘 rung 4 的 8 m。
-
-#### 一個沒預期到的數字
-
-```
-[HS] fb=4 24kHz ADPCM   rx=598/s rej=43/s miss=2925/s fill=16% lm=115
-```
-
-`rx=598/s` 對上 coordinator 的 600 pkt/s，音訊完整到達；`miss=2925/s` 是空閒時槽（3810 − 600），正常。
-
-**但 `rej=43/s` —— 到達卻解不出來的佔 6.7%。** demo 的統計是 `4 / 10997` ＝ **0.04%**。
-**差 170 倍，而且兩邊同 PHY、同 ISI 2、payload 幾乎同大小。**
-
-`rej` 爬升正是總帳認定的解碼失敗特徵。這是目前唯一一個「有數字、有量級、且兩邊差很多」的指標。
-
-#### 我先前判斷錯的一格：連線保留的 payload
-
-| | 音訊連線 `max_payload_size` |
-|---|---|
-| puretone（`SHRINK=0`） | **242 B** |
-| demo mode 1 | **218 B** |
-| puretone（`SHRINK=1`） | 48 B |
-
-`arm-lock24k-phy` 用 `SHRINK=0` 的理由是「demo 也不縮」—— **但 demo 保留的是 218 不是 242**，
-所以 `SHRINK=0` 並沒有對上 demo，而是比 demo 多保留 11%，還疊在 ISI 2 更長的 preamble 上。
-
-preamble 是照這個保留值算的、必須連同最大 payload 一起塞進 250 µs slot ——
-**過度保留的連線在 ISI 2 下是唯一能用單一原因同時解釋兩個症狀的候選**：
-訊框卡在 slot 邊緣就會近距離表現為拒收、遠距離表現為距離損失。
-清單上其他項目都解釋不了那個拒收率（acc 差 5%、mono 依構造是 0 dB）。
-
-下一臂 `arm-lock24k-phy-shrink` 只動這一格。
-
-- `rej/s` 掉向 0 → 保留值就是問題，再量距離；有動就是它，mono 不用做
-- `rej/s` 維持 43/s → 不是它，下一個要測的是**兩顆 core 在 ISI 2 下有沒有差異** ——
-  那正是 core A/B 看不到的缺口，因為它刻意讓兩邊都跑 preset 0
-
-### 7.4 `arm-lock24k-phy-shrink` 實測：聲音正常，仍然 5 m
-
-保留值 242 → 206 B（對稱套用到兩個角色）之後聲音正常，**距離沒有動**。
-過度保留的假說被排除。
+> §7.3／§7.4（`arm-lock24k-phy`、`-shrink`）：近端修好，遠端仍 5 m。
+> 併入 §8 的清單。
 
 ---
 
@@ -1238,243 +831,19 @@ demo 用**兩倍位元率、更大的包、更少的重傳**，距離不變。�
 
 ---
 
-## 10. 飢餓假說死了，但它拆出 §7 的 core A/B 是無效的
+## 10–13. FEC 這條線：全部走完，結論是「補償這條路不通」
 
-### 10.1 量測
+> 原為四節，2026-09-17 收斂。四節的共同主題是編碼與功率補償。
 
-`arm-lock24k-phy`，走到掉音距離，headset 端 `[HS]` 行：
-
-```
-rx/s = 11    lm = 0
-```
-
-正常是 `rx=598/s`、`lm=115`。**鏈路是真的斷了**，不是消費端餓死。
-
-我在 §9 提的假說 —— 「`miss=2925/s` / `fill=16%` 代表管線長期飢餓，5 m 只是可聽門檻而不是無線極限」
-—— **錯了，作廢**。如果是那樣，掉音時 `rx/s` 應該還在 600 附近而 `lm` 還健康；實際兩個數字一起崩。
-
-`miss=2925/s` 和 `fill=16%` 仍然是真的、仍然是個獨立的缺陷，但它不是距離的限制者。
-
-### 10.2 這一輪把配置面掃完了，兩層都掃完
-
-radio / MAC 層，w240 對 demo mode 1，逐格：
-
-| | w240 | demo mode 1 |
+| 節 | 內容 | 最終狀態 |
 |---|---|---|
-| timeslot | 21 × 250 µs，coord 0–19、node 20 | 同 |
-| channel frequency | 164 / 174 / 184 / 194 | 同 |
-| channel sequence | 0, 1, 2, 3 | 同 |
-| chip rate | 20.48 MHz | 同 |
-| concurrency mode | HIGH_PERFORMANCE | 同 |
-| modulation | `SWC_MOD_IOOK`，每條連線 | 同 |
-| FEC | `SWC_FEC_1_2_5_0`，每條連線 | 同 |
-| outimped | 沒呼叫 → v2.4.0 預設 `OUTIMPED_2` | 明寫 `OUTIMPED_2` |
-| SPI mode | 沒呼叫 → 預設 `SPI_FAST` | 明寫 `SPI_FAST` |
-| sleep level | 沒呼叫 → 預設 `SLEEP_IDLE` | `SLEEP_IDLE` |
-| ANTENNA_TYPE | 0 MONOPOLE | 0 MONOPOLE |
-
-功率表也回頭驗過我自己：stage 03 抄的確實是 **MONOPOLE 分支**（main `{1,4}{1,4}{1,4}{2,2}`、
-ACK `{5,0}×4`、fallback L1 `{3,5}`），沒抄成 VIVALDI。channel 功率的 plumbing
-（`swc_channel_list_init` → `set_channels` / `set_fallback_channels`，逐 level 一次）形狀也與 demo 相同。
-
-加上 §9.1 mode 3 殺掉的音訊格式那一族，**配置面已經走完**。
-
-### 10.3 §7 的 core A/B 不能用來免除 core 的嫌疑
-
-diff demo 對**原廠範例**（同一顆 v1.4.0 core，一個 8 m 一個 5 m），範例少呼叫的裡面有兩個是功能性的：
-
-```
-swc_connection_set_modulation(
-swc_connection_set_fec_ratio(
-```
-
-`app/example/audio_unidirectional`（v2.4.0 側）也一樣沒有。**core A/B 的兩側都沒設 FEC 和調變，
-兩邊都跑函式庫預設值。**
-
-所以那個實驗不是「兩顆 core 的比較」，是「兩支都沒開編碼的 app 互相同意」。兩邊都 5 m 是意料中的事，
-**它不構成 core 的無罪證明**。§7 據此寫下的結論要收回；§9.3 那道縫比我當時寫的寬得多。
-
-（這也順帶解釋了原廠範例為什麼在一顆做得到 8 m 的 core 上只有 5 m —— 它自己把編碼關著。）
-
-### 10.4 修正後的 core A/B
-
-兩側各補兩行，重編重量：
-
-```c
-swc_connection_set_modulation(conn, SWC_MOD_IOOK, err);
-swc_connection_set_fec_ratio(conn, SWC_FEC_1_2_5_0, err);
-```
-
-- **兩側都上到 8 m** → core 沒問題，w240 的病在別處，而配置面已排除，下一步要往 runtime 行為找
-- **只有 v1.4.0 側上去** → core 有差，且差在 v2.4.0，這是整個調查第一個指向 core 的正面證據
-- **兩側都還是 5 m** → FEC 不是範例的病因，範例這條探針本身要放棄
-
-### 10.5 一個工具上的更正
-
-`arm-lock24k-phy` 的 MANIFEST 寫「boot 時的 `[PHY]` 行兩個角色都會印」。**coordinator 不會。**
-`print_diagnostics()` 在 coord 這側被包在 `#if STATS_VERBOSE` 的分支裡，而該 arm 是用預設
-`STATS_VERBOSE=0` 編的；node 這側的呼叫點在 guard 外面，所以只有 headset 印得出來。
-
-要讀的兩個數字（`rx/s`、`lm`）本來就只在 headset 的 `[HS]` 行上 —— dongle 的 `[DG]` 行是
-`tx=/s idle=/s cca_fail=/s tx_drop=/s`，沒有 rx 也沒有 lm。量測時 CDC 要接 headset。
-
----
-
-## 11. 修正後的 core A/B：兩側都變差 —— 因為我把 FEC 調弱了
-
-### 11.1 量測
-
-`core-ab-coded`，兩側都燒：**三米內就開始斷，五米也斷。** 改動前是兩側 5 m。
-
-### 11.2 我把 §10.4 的方向搞反了
-
-`swc_api.h` 白紙黑字寫著兩個預設值：
-
-```
-@note By default, SWC_MOD_IOOK    is used if this function is not called.
-@note By default, SWC_FEC_1_5_0_0 is used if this function is not called.
-```
-
-- **modulation** —— 我強加的 `SWC_MOD_IOOK` 就是預設值本身，等於沒改。
-- **FEC** —— 預設是 `SWC_FEC_1_5_0_0`（比率 **1.50**）。我強加的 `SWC_FEC_1_2_5_0` 是 **1.25**，
-  **冗餘更少、編碼更弱**。範例原本享有 1.50，被我降到 1.25。
-
-所以「範例沒設編碼所以吃虧」是錯的 —— 範例不設，拿到的是**比較強**的預設。§10.3 的推論作廢。
-
-### 11.3 但這個錯誤產出了整個調查第一個硬體證實的旋鈕
-
-FEC 1.50 → 1.25，在這塊板、這個房間、同一條路線：**5 m → 3 m 內。大約兩公尺。**
-
-而 **w240 每一條連線都明寫 `SWC_FEC_1_2_5_0`**，從它從 SDK 範例衍生出來的那天起就是。樹裡沒有任何
-地方記載這是個決定 —— 它比函式庫自己的預設弱一級，而且沒人選過。
-
-**這不是 demo 與 w240 的差異**：demo 也跑 1.25，照樣 8 m。所以 1.25 本身不致命。能主張的比較窄，
-但仍然有用 —— w240 餘裕不夠，而這是目前唯一已知能生出餘裕的方向。
-
-### 11.4 core 的嫌疑這次是紮實地降低了
-
-§7 那次兩側相同是「兩支都沒動的 app 互相同意」，不構成證據。這次不同：**變數真的被動了，兩顆 core
-的反應幅度一致**。同一個改動、同一個退化量。這是第一次有對稱結果是來自真的變動過的實驗。
-
-（並不等於完全排除 —— 這支範例跑 ISI 0、每包只有 1.33 次嘗試，本來就不是好探針。但它比 §7 強。）
-
-### 11.5 新的旋鈕與兩個 arm
-
-`MAIN_CHANNEL_AUDIO_FEC_RATIO` 加在 `swc_cfg.h`，預設維持 `SWC_FEC_1_2_5_0`，只作用在**音訊連線**
-（coord 的 tx_audio 兩處、node 的 rx_audio 一處）；資料連線保持 1.25，維持單變數。
-
-| arm | 比率 | sha256 (coord / node) |
-|---|---|---|
-| `arm-lock24k-phy-fec150` | 1.50，函式庫預設 | `680b1756…` / `960639c5…` |
-| `arm-lock24k-phy-fec1875` | 1.875，範圍頂端，用來定上界 | `2e692604…` / `906c305d…` |
-
-底座都是 `arm-lock24k-phy`（釘第四階 + ISI 2），對照組就是它的 5 m。**兩個角色都要燒** —— FEC 是
-收發兩端一起編解的，配不上根本不會連，看起來會像配對失敗。
-
-代價：冗餘變多，空中訊框變長，前導碼在 250 µs timeslot 裡剩的空間變少。那個預算跟著連線的
-`max_payload_size` 走，不是跟著釘住那階實際送的量 —— 這兩個 arm 都繼承
-`FALLBACK_PIN_SHRINK_PAYLOAD=0`，所以仍然預留 242 B 而第四階只送 48 B。撐爆的表現會是**可聽的破音**
-而不是 init 報錯（跟 ISI level 3 同一個形狀）。真的破音，下一組就是同比率配
-`FALLBACK_PIN_SHRINK_PAYLOAD=1`。
-
----
-
-## 12. demo 跑的是 1.25，不是 1.50 —— 以及 fec150 起不來
-
-### 12.1 查證：8 米那顆用的是弱編碼
-
-問題是「v140 是不是跑 1.50，改成 1.25 會不會掉到 5 m」。**沒得做，它本來就是 1.25。**
-
-逐層確認過：
-
-- demo 的音訊連線確實走 `wireless_common_init_connection()`，該函式呼叫
-  `swc_connection_set_fec_ratio(connection, network.fec_ratio, err)`
-- `app_mode.c` 四個 mode 全部 `.fec_ratio = SWC_FEC_1_2_5_0`（1568 / 2173 / 2972 / 3576 行）
-- v1.4.0 的 `swc_fec_ratio_t` 列舉順序與 v2.4.0 逐項相同，同名同義
-- v1.4.0 的預設值註記也一樣：`Default SWC_FEC_1_5_0_0` / `Default SWC_MOD_IOOK`
-
-**所以 8 米那顆跑的是比較弱的那一級。** 這不推翻 §11.3，但把它收窄：FEC 是真的旋鈕
-（範例 1.50 → 1.25 掉了兩米），但**它不是 demo 拿到 8 m 的原因**。對 w240 仍然值得拿，
-拿到的是餘裕，不是那三米。
-
-順帶：demo 若把自己拉到 1.50 應該還能更遠。沒必要測，但那個方向是通的。
-
-### 12.2 `arm-lock24k-phy-fec150` 起不來
-
-manifest 裡預期過的失敗：1.50 的冗餘讓空中訊框變長，而那顆仍預留頂階的 **242 B**
-（`FALLBACK_PIN_SHRINK_PAYLOAD=0`），前導碼在 250 µs timeslot 裡擠不下。預留量跟著連線的
-`max_payload_size` 走，不是跟著釘住那階實際送的 48 B。
-
-**症狀還沒回報**，兩種形狀要分開：init 就報錯（紅燈／CDC 有 err）是訊框裝不下，
-連得上但破音是勉強擠下去了。
-
-### 12.3 兩條繞路
-
-| arm | FEC | 預留 | sha256 (coord / node) |
-|---|---|---|---|
-| `arm-lock24k-phy-fec150-shrink` | 1.50 | **206 B** | `c21c3dcd…` / `47096152…` |
-| `arm-lock24k-phy-fec1375` | **1.375** | 242 B | `f0dae914…` / `62174e5b…` |
-
-- **shrink** 把預留從 242 降到 206（`MAIN_CHANNEL_FBK_1_PAYLOAD_SIZE`），把 slot 還給前導碼。
-  206 是階梯註冊的門檻允許的最小值 —— 再低會是 `SWC_ERR_PAYLOAD_TOO_BIG`（§7.4 踩過）。
-- **fec1375** 只上一級而不是兩級，訊框比 1.50 短，預留維持 242 不動，對
-  `arm-lock24k-phy` 是單變數。1.50 根本擠不進去時這條還在。
-
-兩顆都要兩個角色一起燒。
-
----
-
-## 13. -44：同一 timeslot 的連線欄位必須一致；以及這組 arm 到底能回答什麼
-
-### 13.1 `SWC Error Code: -44`
-
-`SWC_ERR_NON_MATCHING_SAME_TIMESLOT_CONN_FIELD`（`swc_error.h` 列舉第 44 項）。
-
-不是訊框裝不下。是我為了「維持單變數」只改音訊連線的 FEC —— 而 audio 和 data 連線被交付**同一批
-timeslot**（兩條都拿該角色的整個 timeslot 陣列），core 要求共用時槽的連線在訊框欄位上一致，FEC 是其中之一。
-
-demo 從來不會踩到，因為它透過 `wireless_common_init_connection()` 把 `network.fec_ratio`
-一次套到它建立的**每一條**連線。
-
-所以「只改音訊」在這裡不存在。旋鈕改名 `MAIN_CHANNEL_AUDIO_FEC_RATIO` → **`CONN_FEC_RATIO`**，
-作用於兩個角色的全部連線（coord 5 處、node 3 處）。四顆 arm 全部重編。
-
-### 13.2 「為什麼 demo 用 1.25 就有 8 m，w240 卻要升？」
-
-**這個問題我沒有答案，而且這組 arm 也答不了。**
-
-demo 在 1.25 走到 8 m，用的是 w240 一直以來的同一級。所以**編碼不是 demo 的距離來源**。
-在 w240 上調高比率不會找到 demo 的餘裕 —— 它是**從另一個預算（空中時間）買餘裕**，去補一個
-成因仍然未知的赤字。
-
-**就算 fec150 走到 8 m，那也是繞過去，不是診斷**，而且付的是 demo 根本不用付的訊框長度。
-原本的問題原封不動還在。
-
-### 13.3 但它能量出赤字有多大 —— 這是目前沒有任何量測給過的數字
-
-把四個比率當一把尺：
-
-| 結果 | 赤字 |
-|---|---|
-| 1.375 就夠 | 小，大約一級編碼增益 |
-| 要 1.50 | 中等 |
-| 要 1.875 | 大 |
-| **1.875 也不夠** | 缺的餘裕比整個 FEC 範圍還大 —— 補償這條路整條作廢。**這反而是最有用的結果** |
-
-最後那一列值得先講：它會一次排除「靠設定補回來」的**整個策略**，把問題明確推到 w240 與 demo
-之間某個還沒被看見的結構差異上，而 §10 已經記錄配置面在音訊層和 radio/MAC 層都掃完了。
-
-### 13.4 四顆（全部重編，兩個角色一起燒）
-
-| arm | FEC | 預留 | coord / node |
-|---|---|---|---|
-| `arm-lock24k-phy-fec1375` | 1.375 | 242 B | `ba119ca0…` / `af67c84a…` |
-| `arm-lock24k-phy-fec150` | 1.50 | 242 B | `74f75a6d…` / `21574b75…` |
-| `arm-lock24k-phy-fec150-shrink` | 1.50 | 206 B | `f50feac6…` / `4679e68a…` |
-| `arm-lock24k-phy-fec1875` | 1.875 | 242 B | `b916f5d0…` / `ac6b6833…` |
-
-建議順序：**1375 → 150 → 1875**，遇到第一個不再進步的就停。`150-shrink` 只在 `150` 出現
-可聽破音（而不是 init 報錯）時才需要 —— 破音才是訊框擠不進 250 µs 的形狀。
+| §10 | 飢餓假說死亡；提出「兩側都補 FEC 再做一次 core A/B」 | 假說確實死了。但 §10.3 撤回 §7 的理由**不成立**（三版編碼預設相同，§33.5） |
+| §11 | 補 FEC `1_2_5_0` 後**兩側都變差** | 因為 `1_2_5_0` 比預設的 `1_5_0_0` **弱**。方向搞反了 |
+| §12 | 查證 demo 跑的是 **1.25**，不是 1.50；`fec150` 起不來 | demo 用的是弱編碼卻走得遠 —— 編碼不是它的優勢來源 |
+| §13 | `SWC Error Code: -44`：同一 timeslot 的連線欄位必須一致 | 工具性知識，仍然有效 |
+
+**這一串最有用的結果（§12.3）：`1.875` 也不夠 —— 缺的餘裕比整個 FEC 範圍還大，
+補償這條路整條作廢。** 而 §26.3 後來說明了為什麼：失效與平均餘裕無關。
 
 ---
 
@@ -1522,388 +891,38 @@ headset 主迴圈 `APP_STATE_PAIRED` 分支，每秒一次，來源 `swc_connect
 
 ---
 
-## 15. timeslot 300 µs
+## 15–17. timeslot 300 µs：空結果，但換到了正確的儀器
 
-`TIMESLOT_US` 加進 `swc_cfg.h`，預設 **250**（＝原本的值，未設的 build 行為不變），套用到 21 格全部、兩個角色。
+> 原為三節，2026-09-17 收斂。
 
-`bin/demo-align/arm-lock24k-phy-slot300/`
-coord `5b69725b…` / node `6fdd4cce…`，**兩顆都要燒** —— schedule 是兩端數格子的依據，配不上根本不會連，
-看起來會像配對問題而不是時序問題。
+把 timeslot 從 250 µs 放寬到 300 µs（前導碼空間變多，但每包嘗試次數變少 —— 一顆裡有兩個
+方向相反的東西）。**結果：schedule 確實生效，封包一個都沒少，但照斷。**
 
-底座 `arm-lock24k-phy`（釘第四階 + ISI 2），對照就是它的 5 m / `rx/s 11` / `lm 0`。
-
-### 15.1 不是對齊項
-
-demo 也是 21 格 × 250 µs（§10.2 逐格驗過）。所以這不往 demo 靠，它是**診斷**：目前少數幾個
-「不動任何 demo 也設的值」還能改變實體鏈路的旋鈕之一。
-
-### 15.2 買到什麼
-
-前導碼跟訊框共用同一格，而訊框大小跟著連線的 `max_payload_size` 走，不是跟著釘住那階實際送的量
-—— 這顆預留 242 B、實送 48 B。那個預算就是 ISI level 3 在階梯頂端表現為**可聽破音**而不是 init
-報錯的原因，也是 1.50 FEC 那顆訊框可能塞不下的原因。300 µs 是多 20 % 的空間。
-
-### 15.3 代價，以及這顆為什麼不乾淨
-
-週期從 21 × 250 = 5250 µs 變成 21 × 300 = 6300 µs。coordinator 的 20 格從每秒 3810 次發射機會
-降到 3175 —— 那正是 `[DG]` 行的 `idle/s`，**可以讀回來驗，不用假設**。音訊封包率由 SAC 生產端決定
-而不是 schedule，第四階 600 pkt/s 仍然綽綽有餘；縮的是每包重傳嘗試，約 6.35 → 5.29。
-
-**所以一顆裡有兩個方向相反的東西**：前導碼空間變多、每包嘗試變少。**空結果不代表兩個都沒用，
-也可能是互相抵消。** 有進步或有退步才可讀，打平不可讀。
-
-量測時順便看 `[DG]` 的 `idle/s` 是不是約 3175 —— 那是新 schedule 真的生效的檢查。
+**真正的收穫是 §16.6：找到了正確的儀器。** `swc_statistics_t` 有真正的 dB，
+在那之前所有判讀都靠「斷或不斷」。從 §18 起改用 dB 量。
 
 ---
 
-## 16. 300 µs 的量測：封包沒掉，但還是斷音
+## 18–21. 第一次用 dB 量：數字兩度修正，最後被 §26 整批作廢
 
-### 16.1 schedule 確實生效
+> 原為四節，2026-09-17 收斂。這一串的數字**不要引用**，理由在最後一行。
 
-```
-[DG] v240 ... fb=4 24kHz ADPCM  tx=0/s idle=3175/s cca_fail=0/s tx_drop=0/s
-```
-
-`idle=3175/s`，正是 21 × 300 µs 週期下 20 格的預測值（250 µs 時是 3810）。改動有進去。
-
-### 16.2 HS 在斷音當下：封包一個都沒少
-
-```
-[HS] v240 169208 fb=4 24kHz ADPCM  rx=599/s rej=1727/s miss=2446/s fill=19% lm=0
-[HS] v240 172208 fb=4 24kHz ADPCM  rx=600/s rej=272/s  miss=2414/s fill=19% lm=0
-```
-
-**`rx=599/s` 就是協調器產生的全速 600 pkt/s。斷音當下一個封包都沒掉。**
-
-對比 §10.1 在 250 µs 量到的：斷音時 `rx/s = 11`。**這是真的變化，而且方向是好的** ——
-但這一份 log 沒有距離，所以還不知道它是「同距離下鏈路變好」還是「在更近的地方就斷了」。
-
-### 16.3 `miss` 和 `fill` 一直都是正常的
-
-node 的程式碼註解本身就寫了：`rx + miss` 是排給這條連線的接收時槽數。
-599 + 2446 = 3045 ≈ 3175，對得上。而第四階協調器每秒閒置約 2575 格 —— **`miss` 絕大部分是協調器
-的空槽，不是餓死**。
-
-所以 §9 的飢餓假說有兩個死因，不只 §10.1 那一個：那個數字**從來就不異常**。之前把
-`miss=2925/s fill=16%` 當成病徵是誤讀。
-
-### 16.4 `rej` 是重傳，不是損壞
-
-228 → 1947 /s 之間大幅擺盪，遠大於 600 的到達率。那是同一個封包的重複接收被丟棄，
-高 `rej` ＝ 鏈路在硬撐。
-
-### 16.5 `[DG] tx=0/s` 是正常的
-
-那份 log 是在 HS 已經關機時錄的 —— 沒有對端就沒有東西要送，`idle` 吃掉全部時槽，
-`cca_fail` 和 `tx_drop` 自然都是 0。不是矛盾，也不是儀器壞掉。
-
-（`device_pairing_state` 仍是 `DEVICE_PAIRED`，那是儲存的配對關係，跟對端有沒有在線無關，
-所以統計照印。）
-
-### 16.6 找到正確的儀器了：`swc_statistics_t` 有真正的 dB
-
-一直在用的 `fallback_info.link_margin` 是 0–255 的粗略位元組（健康 115、斷音 0）。
-`swc_statistics_t` 裡有的是完全不同等級的東西：
-
-```c
-uint32_t rssi_avg;                        /* 十分之一 dB */
-uint32_t rnsi_avg;                        /* 十分之一 dB */
-uint32_t link_margin_avg;                 /* 十分之一 dB */
-uint32_t rssi_block_avg_tenth_db;
-uint32_t rnsi_block_avg_tenth_db;
-uint32_t link_margin_block_avg_tenth_db;
-```
-
-**這才是 §14 要的量測**，而且它做得到 lm 做不到的事 —— **把「訊號比較弱」和「雜訊比較大」分開**：
-
-| 相同距離下 w240 對 demo | 意義 |
-|---|---|
-| **rssi 較低**、rnsi 相同 | 到達的能量比較少 —— 發射功率沒送出去、天線路徑、或接收增益 |
-| rssi 相同、**rnsi 較高** | 雜訊或干擾比較大，或接收機本身比較吵 |
-| 兩者都相同 | 鏈路預算一樣，差異不在 PHY |
-
-而且是**十分之一 dB 的絕對值**，不是 0–255 的代理值，也不用兩台主機互相對時。
-兩支韌體都拿得到。下一版兩邊都印這三個數。
-
----
-
-## 17. slot300 是空結果；改用 dB 量
-
-### 17.1 結果
-
-**還是五到六米就斷，跟 250 µs 一樣。**
-
-`arm-lock24k-phy-slot300` 的 manifest 事先寫過這顆不乾淨：前導碼空間多 20 %、每包重傳嘗試從
-6.35 掉到 5.29，兩件事方向相反。**打平是不可讀的** —— 可能兩個都沒用，也可能互相抵消。所以這顆
-既不能把 timeslot 排除，也不能證明它有用。它進「已測為 5 m」的清單，不進任何結論。
-
-`TIMESLOT_US` 保留在樹裡，預設 250。
-
-### 17.2 §16.2 的解讀要收窄
-
-當時看到斷音當下 `rx=599/s`（250 µs 那次是 11）而寫「方向是好的」。距離既然沒動，那個對比就
-不是同一件事的兩次量測 —— 兩份 log 的擷取時機不同（一份在鏈路已經崩掉之後，一份在剛開始斷的
-瞬間），不足以支持任何結論。**收回。**
-
-### 17.3 儀器換成 dB，兩支韌體都有
-
-`swc_statistics_t` 的 `rssi_avg` / `rnsi_avg` / `link_margin_avg` 都是**十分之一 dB**，
-v1.4.0 與 v2.4.0 欄位同名、註解同單位。三個數都加進 log 了：
-
-```
-[HS] ... lm=115 rssi=<x.x> rnsi=<x.x> lma=<x.x>      w240 node
-[DG] ... tx_drop=0/s rssi=<x.x> rnsi=<x.x> lma=<x.x> w240 coord（TX 連線，讀的是 ACK 回程）
-[LM] ... cca_fail=0 rssi=<x.x> rnsi=<x.x> lma=<x.x>  demo headset
-```
-
-| 檔 | 內容 | coord / node |
+| 節 | 當時的結論 | 狀態 |
 |---|---|---|
-| `bin/demo-align/arm-lock24k-phy-db/` | w240，250 µs，釘第四階 + ISI 2 | `6da6b434…` / `a72da3b0…` |
-| `D:\w_audio_demo_v140\bin_local\db-trace-headphone-bottom\` | demo，8 m 組態 | `3edc8787…` / `d9b89943…` |
-
-### 17.4 量法
-
-**同一距離、兩支韌體各讀一次。** 1 m 起，然後 3 m、5 m。要比的是 **node/headset 那一行**
-—— 那是音訊實際走的方向。
-
-| 相同距離下 w240 對 demo | 意義 |
-|---|---|
-| **rssi 較低**、rnsi 相同 | 到達的能量比較少 → 發射功率、天線路徑、或接收增益 |
-| rssi 相同、**rnsi 較高** | 雜訊或干擾比較大，或接收機比較吵 |
-| **兩者都相同** | 鏈路預算一樣，差異不在 PHY —— 那 §10 說「配置面走完」就必須重讀，因為它假設了差異在 PHY |
-
-第三種是目前最沒被準備的結果，也最該先排除。
-
----
-
-## 18. 第一次有 dB：w240 斷掉時，平均餘裕還剩十幾 dB
-
-### 18.1 量到的（w240，`[DG]`＝ACK 回程，slot300 版）
-
-| 距離 | rssi | rnsi | lma |
-|---|---|---|---|
-| 30 cm | 49.6 | 13.5 | **36.1** |
-| 4 m | 34.0 | 13.5 | **20.5** |
-
-`lma = rssi − rnsi`，三個數自洽。
-
-### 18.2 rnsi 是平的
-
-13.5 在兩個距離上完全不動。**雜訊底噪是常數**，所有變化都在訊號側。
-這一格的意義是：之後如果 demo 的 rnsi 不是 13.5，那就是**接收機的性質差異**，不是環境。
-
-### 18.3 斜率比自由空間還平 —— 30 cm 那點可能是壓縮的
-
-30 cm → 4 m，距離 13.3 倍，訊號只掉 **15.6 dB**。自由空間應該掉 22.5 dB。
-等效路徑指數 **n = 1.39**，比自由空間還低。
-
-兩種解釋：走廊型的波導環境，或者**近端讀數被接收機 AGC 壓縮**了。後者較可能，
-而且有實務後果 —— **近端讀數不能拿來當基準點，比較要在 4 m 做。**
-
-### 18.4 這是本節的重點：它斷掉的時候，餘裕還很多
-
-從 4 m 的 20.5 dB 往外推：
-
-| 假設斜率 | 5.5 m（它斷的地方） | 8 m（demo 到得了的地方） |
-|---|---|---|
-| 實測 n=1.39 | lma **18.6** | lma 16.3 |
-| 自由空間 n=2 | lma **17.7** | lma 14.5 |
-| 室內 n=3 | lma **16.4** | lma 11.5 |
-
-**w240 是在還有 16–19 dB 平均餘裕的情況下斷掉的。而且就算走到 8 m，平均餘裕仍有 11–16 dB。**
-
-所以 —— 在 DG 這個方向、在這兩點所能支持的範圍內 —— **殺死鏈路的不是平均訊號強度。**
-一個平均餘裕十幾 dB 的鏈路不該斷。剩下的形狀是**衰落、突發、或時序**，不是預算。
-
-保留：不知道解調器實際需要多少餘裕。如果門檻真的在 16–18 dB，那它就還是預算問題 ——
-但那會是異常高的門檻。這一格要靠 demo 的數字來釘。
-
-### 18.5 這對「鏈路預算」假設不利，也給出可證偽的預測
-
-如果 8 m 是靠多 5–8 dB 換來的，demo 在 4 m 應該讀到 lma ≈ 26–28。
-
-- **demo 明顯更高** → 是預算差距，`rssi` 對 `rnsi` 直接說是哪一邊
-- **demo 也是 ~20** → 兩支的預算一樣，8 m 不是餘裕換來的。那 §10 之後整條 PHY 路線的前提要重讀，
-  問題移到「同樣的餘裕下，兩支韌體對衰落與重傳的處理不同」
-
-### 18.6 還缺的兩個數
-
-1. **w240 的 `[HS]` 行**，同樣 30 cm 和 4 m。`[DG]` 讀的是 node→coord 的 ACK 回程，
-   而 ACK 功率是**整條梯子共用的單一值**，不隨階層變。音訊走的是 coord→node，
-   **如果病在音訊方向，DG 這一行永遠看不到。**
-2. **demo 在同樣兩個距離的 `[LM]` 行**。
-
----
-
-## 19. 三個距離、遠場斜率，以及一個必須修的量測缺陷
-
-### 19.1 量到的（w240 `[DG]`，300 µs 版）
-
-| 距離 | rssi | rnsi | lma |
-|---|---|---|---|
-| 30 cm | 49.6 | 13.5 | 36.1 |
-| 4 m（剛開機） | 34.0 | 13.5 | 20.5 |
-| 6 m 無遮擋 | 29.5 | 13.5 | 16.0 |
-
-### 19.2 遠場斜率 n = 2.56，而 30 cm 那點確實是壓縮的
-
-4 m → 6 m：訊號掉 4.5 dB，距離 1.5 倍 → **n = 2.56**，正常的室內值。
-用 0.3 m → 4 m 算出來的 1.39 因此是假的 —— **近端讀數被 AGC 壓縮，不能當基準。**
-
-外推：8 m → lma **12.8**；10 m → 10.3。
-
-### 19.3 6 m 無遮擋是活的
-
-`tx≈950–1020/s`、`cca_fail=0`、`tx_drop=0`，穩定十七秒。**所以「5–6 m 斷」不是無遮擋的直視極限**
-—— 之前那個數字含了身體遮擋或姿勢。這一格改變了要問的問題：不是「為什麼 6 m 就不行」，
-而是「為什麼一擋就垮」。
-
-### 19.4 我選錯欄位了，已修
-
-`rssi_avg` 的註解是「Average of **ALL** RSSI values」—— **從開機起的累積平均**，不是窗口平均。
-
-證據就在 6 m 那份 log 裡：**靜止不動十七秒，rssi 從 29.8 一路飄到 28.5。** 那是累積平均還在
-往下收斂，不是訊號在變。也就是說走出去之後的讀數會被近端樣本污染，真值比顯示的**更低**。
-
-三份 log 的歷史也不一致：4 m 那份時間戳從 3460 ms 開始（剛開機，最乾淨），
-30 cm 和 6 m 兩份都是 97–115 s（帶著先前位置的歷史）。
-
-`swc_statistics_t` 同時有 `rssi_block_avg_tenth_db` / `rnsi_block_avg_tenth_db` /
-`link_margin_block_avg_tenth_db`，是**分塊平均**。三支韌體全部改用這組，重編。
-
-| 檔 | coord / node |
-|---|---|
-| `bin/demo-align/arm-lock24k-phy-db/`（250 µs） | `2adc3af4…` / `e661adb5…` |
-| `bin/demo-align/arm-lock24k-phy-slot300-db/`（300 µs） | `e27be923…` / `ef3ea3f9…` |
-| `D:\w_audio_demo_v140\bin_local\db-trace-headphone-bottom\` | `3edc8787…` / `7226846b…` |
-
-§18 的數字先當作**趨勢正確、絕對值偏高**看待。斜率是兩個遠場點相減得到的，
-兩點被同方向污染，所以 n=2.56 比單點數值可信。
-
-### 19.5 §18.4 的結論站得更穩
-
-6 m 實測 lma 16.0（真值更低），8 m 外推 12.8。**在無遮擋、平均餘裕十幾 dB 的情況下鏈路是活的，
-而一遮擋就斷。** 這正是「殺死它的不是平均訊號強度」的直接證據 —— 是**衰落的深度與持續時間**，
-不是預算。
-
----
-
-## 20. 6 m 遮擋：損耗只有 3.5 dB，但協調器整個安靜下來
-
-### 20.1 量到的（w240 `[DG]`，300 µs，與 §19 的 6 m 同一次開機）
-
-| | tx | idle | lma |
-|---|---|---|---|
-| 無遮擋 | ~1000/s | ~2050/s | 16.0 |
-| **遮擋瞬間（一秒）** | **3233/s** | **303/s** | 12.5 |
-| **遮擋持續（14 秒）** | **77–404/s** | **3400–3730/s** | 12.5 |
-| 解除 | 2257 → 2116 | 1086 → 1090 | 12.4 |
-| 回穩 | ~1000/s | ~2000/s | 12.2 |
-
-`cca_fail=0`、`tx_drop=0` 全程。
-
-### 20.2 `idle` 的定義讓這件事變得明確
-
-`swc_api.h`：`no_packet_tranmission_count` —— **"Increments when there is nothing to send at
-the start of a TX timeslot."**
-
-所以遮擋期間，協調器在**絕大多數時槽裡沒有東西可送**。不是被 CCA 擋（`cca_fail=0`），
-不是佇列滿了丟掉（`tx_drop=0`）。**它連試都沒在試。**
-
-### 20.3 遮擋只值 3.5 dB
-
-lma 16.0 → 12.5。**3.5 dB。** 那是很小的損耗，而 §19 的外推說 8 m 無遮擋還有 12.8 dB ——
-也就是說**遮擋後的 6 m 大約等於無遮擋的 8 m，而 demo 在無遮擋 8 m 是好的。**
-
-一條還有 12.5 dB 平均餘裕的鏈路不該垮。
-
-### 20.4 形狀是斷線重連，不是漸進劣化
-
-遮擋瞬間**全速重傳**（3233/s，吃掉幾乎全部時槽）→ **整段安靜** → 解除後**灌出積壓**
-（2257、2116）→ 回穩。中間沒有任何「降階、變差、再變差」的過程，而且梯子被釘住也無處可降。
-
-### 20.5 `tx` 是加總的，分不出兩種故障 —— 已拆開
-
-`tx = packet_sent_and_acked_count + packet_sent_and_not_acked_count`，兩者相加就看不出
-「試了但沒人回」和「根本沒試」的差別，而那正是這裡要問的。加了三個欄位：
-
-```
-txok=<acked>/s  txna=<not acked>/s  to=<packet_dropped_count>/s
-```
-
-| 讀到 | 意義 |
-|---|---|
-| **txna 高、txok 低** | 有在發、沒人回。無線層在努力而失敗，idle 是佇列排空得比補充快所剩下的 |
-| **兩個都趨近 0** | 根本沒在發。故障在無線層**之上** —— 連線斷了，或管線停了 —— 3.5 dB 不是終結鏈路的原因 |
-
-`to` 是 `packet_dropped_count`（核心自己的逾時丟棄），跟已經在印的 `tx_drop`
-（fallback info 的 `tx_pkt_dropped`）是不同的計數器。
-
-| 檔 | coord / node |
-|---|---|
-| `bin/demo-align/arm-lock24k-phy-db/`（250 µs） | `e5062997…` / `e661adb5…` |
-| `bin/demo-align/arm-lock24k-phy-slot300-db/`（300 µs） | `87eddaa1…` / `ef3ea3f9…` |
-
-### 20.6 現在最該做的一次量測
-
-**6 m 遮擋，兩支韌體各做一次。** 這是實際會斷的條件，而且 §19 已經確立無遮擋的 6 m 兩邊
-都不是問題。demo 在同樣 3.5 dB 的遮擋下如果 tx 穩住，那就把差異釘在「同樣的餘裕下對衰落的
-處理」，而不是任何一張設定表。
-
----
-
-## 21. 拆開之後：無線層在拚命發而收不到 ACK，而且我前兩節的數字是錯的
-
-### 21.1 量到的（w240 `[DG]`，300 µs，**block average**）
-
-| 6 m | txok | txna | rssi | rnsi | **lma** |
-|---|---|---|---|---|---|
-| 無遮擋 | **600/s（分毫不差）** | 242–479/s | 20.0 | 11.6 | **8.4** |
-| 遮擋 | 14–124/s | **815–2701/s** | 11.4 | 11.5 | **0.0** |
-
-`to=0`、`cca_fail=0`、`tx_drop=0` 全程。
-
-### 21.2 §20.2 作廢：它有在發，而且發得很兇
-
-`txna` 衝到每秒 2701 次未被確認的發射，`txok` 掉到每秒 14–124。**是「試了但沒人回」，
-不是「根本沒試」。** §20 猜的兩種讀法裡是第一種。
-
-`idle` 高不是因為沒東西可送，是因為**佇列被重傳排空得比補充快**。
-
-### 21.3 §18.4、§19、§20.3 的數字全部作廢 —— 累積平均灌水 7.6 dB
-
-同樣 6 m 無遮擋：**累積平均說 lma 16.0，分塊平均說 8.4。灌水 7.6 dB。**
-我在 §19.4 已經指出 `rssi_avg` 是「Average of **ALL** values」會被近端樣本污染，
-但當時仍用那些數字做了推論。那些推論全部收回：
-
-- §18.4「斷掉時還有 16–19 dB 平均餘裕」→ **錯**
-- §20.3「遮擋只值 3.5 dB」→ **錯，是 8.6 dB**
-- §19.2 的 n=2.56 是兩個被污染的點相減，同方向誤差會部分抵消，但不再可信 ——
-  要用分塊平均重量
-
-### 21.4 修正後的圖像是乾淨的物理，而且鏈路預算假設回來了
-
-| | |
-|---|---|
-| 6 m 無遮擋 | 餘裕 **8.4 dB**，`txok=600/s` 分毫不差，每包 1.4–1.7 次嘗試 |
-| 身體遮擋 | **−8.6 dB → 餘裕 0.0**，訊號等於雜訊 |
-| 8 m 外推 | 餘裕約 **5.2 dB** |
-
-**w240 在 6 m 只有 8.4 dB，一擋就歸零。** 這不是什麼詭異的機制 —— 就是餘裕不夠。
-§18 到 §20 之所以看起來「斷得莫名其妙」，純粹是因為我用了灌水 7.6 dB 的數字。
-
-順帶：無遮擋時每包就已經要 1.4–1.7 次嘗試，`txna` 佔三到四成。那是一條**已經在硬撐**的鏈路。
-
-### 21.5 所以問題回到最初，但這次有數字
-
-**demo 在 6 m 無遮擋讀到多少？** 這是整條線現在唯一需要的數字。
-
-| demo 的 lma | 意義 |
-|---|---|
-| **明顯高於 8.4**（例如 14–16） | 就是鏈路預算差距，差額直接可讀。`rssi` 高 → 能量差；`rnsi` 低 → 接收機差 |
-| **也是 ~8.4** | 兩支預算相同，8 m 另有來源 |
-
-w240 的 rnsi 是 11.5–11.6，非常穩。demo 若不是這個數，差異就在接收端。
+| §18 | w240 斷掉時平均餘裕還剩十幾 dB | **作廢**（§21.3：累積平均灌水 7.6 dB） |
+| §19 | 遠場斜率 **n = 2.56**；30 cm 那點是壓縮的 | **斜率仍可用**，其餘作廢 |
+| §20 | 6 m 遮擋損耗只有 3.5 dB | **作廢**（同上） |
+| §21 | 改用 block average 後：6 m 無遮擋餘裕 8.4 dB、身體遮擋 −8.6 dB → **0.0** | 數字正確，**但解釋作廢** |
+
+**§21 還留下一個有效的觀察**：無遮擋時每包就已經要 1.4–1.7 次嘗試，`txna` 佔三到四成 ——
+**那是一條已經在硬撐的鏈路。**
+
+> **為什麼整批作廢**：§26.3 證明失效與平均餘裕無關（書架路徑與空曠路徑的**平均**一樣差，
+> 差別在**結構**）。§21 的「8.4 dB 不夠」與 §24 的「崖邊 2–3 dB」都是把平均值當成原因。
+
+**方法上的教訓，這是這一串真正留下來的東西：**
+§21.3 累積平均灌水、§22.3 拿不可比的東西相減 —— 兩次同類錯誤。
+規則寫在 §22.4：**只比同一支韌體內部的差值。**
 
 ---
 
@@ -1959,108 +978,13 @@ w240 已知（DG）：20.0 → 11.4，**遮擋 −8.6 dB，且 txna 衝到 2701/
 
 ---
 
-## 23. 350 µs arm
+## 23–24. 350 µs arm 與「崖邊」
 
-`bin/demo-align/arm-lock24k-phy-slot350-db/`
-coord `49d550c0…` / node `d460ddbb…`，**兩顆都要燒**。
+> 原為兩節，2026-09-17 收斂。
 
-底座是 `arm-lock24k-phy-slot300-db`，帶同一套儀器（分塊平均 rssi/rnsi/lma、txok/txna/to 拆開），
-所以跟 300 µs 那顆可以直接對比。
+350 µs 沒有帶來改善。§24.1 量到「崖邊在 `lma` ≈ 2–3 dB」，**已被 §26.2 作廢**（同樣是把平均當因）。
 
-| slot | 週期 | 協調器每秒發射機會 | 600 pkt/s 下每包嘗試 |
-|---|---|---|---|
-| 250 µs | 5250 µs | 3810 | 6.35 |
-| 300 µs | 6300 µs | 3175 | 5.29 |
-| **350 µs** | 7350 µs | **2721** | **4.53** |
-
-### 23.1 用你自己量到的數字說為什麼機會不大
-
-§21 的 6 m 遮擋 log 裡，協調器**幾乎吃光所有時槽**：`tx=3130`、`idle=38`，
-`txna` 衝到每秒 2701 次未確認發射而 `txok` 掉到 14。**重傳引擎在 3175 格下就已經飽和了。**
-350 µs 再抽掉 14 % 的格子，抽的正是失效那個條件所需要的容量。
-
-對面是：350 µs 比 250 µs 多 40 % 的槽內空間給前導碼，而那個預算跟著 `max_payload_size` 走
-—— 這顆仍預留 242 B 而釘住的第四階只送 48 B。
-
-### 23.2 但它比 300 µs 那顆有價值，因為它更可能動
-
-300 µs 打平，而打平是不可讀的（§17.1）。350 µs 把兩個相反效應拉得更開。
-**如果它變差，那本身就是結果** —— 會說重傳容量比前導碼空間重要，
-也會說 250 µs 這個預設是站在權衡的正確一側，而不只是繼承來的。
-
-### 23.3 量法
-
-先確認 `tx + idle ≈ 2721/s`，那是 schedule 生效的檢查。
-
-然後量 6 m 的**兩點一組**（這現在才是重點）：
-
-| | 讀什麼 |
-|---|---|
-| 6 m 無遮擋 | 基準 rssi/rnsi/lma，`txok` 應該正好 600/s |
-| 6 m 身體遮擋 | 相對基準的**落差**，以及 `txok`／`txna` 的走向 |
-
-同一組也在 300 µs 那顆量一次。**跨韌體的絕對 dB 不可比（§22），但同一支韌體的兩個 build 之間可比。**
-
----
-
-## 24. 崖邊在 lma ≈ 2–3 dB，而 demo 就活在崖下
-
-### 24.1 350 µs、走出去再走回來（w240 `[DG]`）
-
-`tx + idle ≈ 2520/s`（預測 2721，取樣誤差內），schedule 生效。
-
-| lma | txok | txna | 每包嘗試 | 狀態 |
-|---|---|---|---|---|
-| 35.6 | **600** | 329 | 1.55 | OK |
-| 29.1 | **599** | 338 | 1.56 | OK |
-| 13.3 | **601** | 313 | 1.52 | OK |
-| 5.8 | **600** | 312 | 1.52 | OK |
-| **3.2** | **600** | 336 | 1.56 | **OK** |
-| **2.8** | **599** | 672 | 2.12 | **OK** |
-| **2.0** | **316** | 1281 | 5.05 | **崩** |
-| 2.0 | 23 | 356 | — | 崩 |
-| 2.0 | 0 | 111 | — | 崩 |
-| 0.9 | 32 | 624 | — | 崩 |
-
-**`txok` 一路維持在正好 600/s 直到 lma 2.8，然後在 2.0 崩掉。**
-崖邊很利，落在 **lma 2.8 與 2.0 之間**。從 35.6 到 3.2 這 32 dB 的範圍裡，
-封包一個都沒少 —— 餘裕大小在崖上完全無關。
-
-### 24.2 §22 那組 demo 讀數落在哪裡
-
-demo 的 `[LM]`：**lma 0.0 – 2.2，多數 0.0。**
-
-**demo 的工作點就在 w240 崖下。** 若兩支的 dB 尺度可比，那差異就一句話：
-**demo 能在比 w240 低 2–3 dB 的餘裕下正常收音。** 那是接收端解調靈敏度的差異，
-不是發射功率的差異 —— 也解釋了為什麼 §8 那十七顆改功率、改 ISI、改 FEC、改 timeslot 的 arm 全部打平：
-**它們都在移動餘裕，而 w240 缺的是崖邊的位置。**
-
-保留：§22 記過跨 SDK 版本的絕對 dB 不保證可比。但這個巧合太準，值得當主要假設追。
-
-### 24.3 新的異常：點對點也有 35 % 的封包要重傳
-
-看崖上任何一列：`txok=600`、`txna≈330`。**600 個封包用掉 930 次發射。**
-
-lma **35.6** —— 幾乎貼著的距離、32 dB 以上的餘裕 —— 仍然有三分之一的發射沒有被確認。
-那不該發生。`cca_fail=0`、`to=0`，所以不是被擋也不是核心逾時。
-
-而且這個 ~330/s 的底線**跟餘裕無關**：lma 35.6 是 329，lma 3.2 是 336。
-一條與訊號強度無關的固定失敗率。
-
-**ACK 是 node→coord 方向**，而它的功率是整條梯子共用的**單一值**，不隨階層變 ——
-`swc_cfg_node.h` 裡的 `TX_ACK_PULSE_WIDTH` / `TX_ACK_PULSE_GAIN`。
-分支在 stage 03 把 `TX_PULSE_WIDTH_MAX` 從 1 改成 0，**ACK 寬度因此從 7 降到 5**（§附錄，主線對比）。
-
-arms ledger 記過「ACK 拉到天花板」量測 NG —— 但那是量**距離**，當時 `txna` 這個計數器還不存在。
-**距離沒動不等於 txna 沒動。**
-
-### 24.4 接下來兩件事
-
-1. **350 µs 的掉音距離有沒有變？** log 只有走出走回，沒有記錄距離。
-   §23 說了：變差本身也是結果。
-2. **`ACK_TX_POWER_MAX=1` 跑一次，只看 `txna` 那條底線會不會掉。**
-   這是診斷不是補償 —— 問的是「那 330/s 是不是 ACK 太弱造成的」。
-   如果底線掉了而崖邊沒動，那 §24.2 的假設更強；如果崖邊跟著動，那就是另一回事。
+**§24.3 留下一個仍然有效的異常**：點對點無遮擋時也有約 **35%** 的封包要重傳。
 
 ---
 
@@ -2184,321 +1108,632 @@ ISI 等級（兩邊都是 2）、chip rate（都是 20.48 MHz）、調變、FEC�
 
 ---
 
-## 27. 實驗重新設計：在雙遮擋點做變數隔離
+## 27–31. 定點實驗系列（E1／E3）：方法規則活著，實驗本身被 §32／§33 接手
 
-### 27.0 為什麼要重設計
+> 原為五節 321 行，2026-09-17 收斂。
 
-§26 之後，「掉音距離」這個量測本身已經作廢：失效是一個定點的多重路徑幾何，
-不是距離，也不是平均餘裕。之前的 arm 都是「改一個參數 → 走一次距離」，
-在一個跟失效機制無關的軸上量，所以十七次打平。
+### 量到的
 
-新設計把量測固定在**那個點**，把「demo 為什麼活」拆成四個互斥的假說，
-每個實驗只回答一個二元問題。
+| 節 | 結果 |
+|---|---|
+| §28（E1） | **那個定點本身就是駐波凹洞** —— 使用者的觀察被數字證實。前向鏈路在儀表歸零以下還在工作 |
+| §29 | 兩側同一次開機涵蓋崩潰全程：**前向鏈路自己垮**，不是 ACK 回程先死（§28.3 的「ACK 先死」據此修正） |
+| §30 | 原廠範例只有整段 stat，加了 `[EX]` 每秒率行 —— 儀器化，非結論 |
 
-### 27.1 先固定量測條件（protocol）
+### 留下來的方法規則（這才是這五節的價值）
 
-- DG、HS、身體站位**用膠帶標死**，書架路徑一組、繞開路徑一組
-- 每次讀數：站定 **60 秒**，取整段 log
-- 指標：coord 的 `txok/s`、node 的 `rx/s`（＝計數器，不是耳朵），lma 順帶記
-- **耳朵只當旁證** —— 理由見 H4
-- 每顆 bin 先在近距離確認 `txok=600` 再上點
+1. **固定點、漸進逼近**：用**物理條件**當自變數（凹洞深度／遮擋程度），比的是條件本身，不是公尺。
+2. **不可以拿兩個核心的 `rssi` 相減**（§31.3）。`rssi` 是核心算出來的數字，跨版本比絕對值，
+   量到的「差 1–2 dB」可能整個是刻度差 —— 而那正好是待證命題的大小。
+   **能跨核心比的只有不經過任何核心的量**：位置、遮擋程度、姿勢。
+3. **「兩側表現相同」要讀成「這支探針不夠利」，不是「兩者一樣」**（§31.5）。
+   原廠範例跑 ISI 0、每包約 1.33 次嘗試，崩得比任何真實組態都早。
 
-### 27.2 四個假說
+### 為什麼判決表換過一次（§31）
 
-| # | 假說 | 一句話 |
+E3 原本的判決表有一列是「範例缺 demo 有的東西 → 差異在 app 層」——
+**那是恆真句**，範例缺東西從來就不是待證命題。真正要換的是「量什麼」：
+不是**有沒有崩**，是**在什麼條件下崩**。
+
+> §32 用這套規則在 2.x 內部做完了 core A/B；§33 改掉了整個實驗的前提。
+> 這五節的實驗序列本身已經走完，規則繼續適用。
+
+---
+
+## 32. 新的一軸：v2.1.1 vs v2.4.0，兩棵原廠樹、同一支原廠範例
+
+> 2026-09-17。使用者提的新問題：**同一支 audio app，換 SDK v2.1 與 v2.4，LOS 距離有沒有差？**
+> 目的是驗 wireless core 本身。前面 §6–§31 全部在比 v1.4.0 對 v2.4.0；這是第一次在
+> **2.x 內部**比，而且兩側都不改任何一行。
+>
+> **結論（§32.8.8）：沒有差。** 室外 LOS 斷在 50 步 ≈ 35 m、NLOS 5 步 ≈ 3.5 m，
+> v2.1.1 與 v2.4.0 相同。**場地有 100 步，所以 35 m 是鏈路給的極限，不是場地給的**
+> —— 這是本文件第一個不受量測上限污染的距離讀數。
+> 另有 §32.8.7 的定點複驗獨立佐證：在已知會斷的位置上兩版壞得一模一樣。
+> 室內那一輪（§32.6）三臂也全平，但那次沒有資訊 —— 8 m 是房間上限。
+
+### 32.0 這次用的是原廠樹，不是 w240
+
+| | 路徑 | core |
 |---|---|---|
-| **H1** | 前向解調 | v2.4.0 解調器對延遲擴散的耐受度比 v1.4.0 差 |
-| **H2** | ACK 回程 | w240 貼著就有 ~330/s 的 ACK 損失（§24.3）；深衰落下重傳預算被已送達的封包燒光 |
-| **H3** | 頻率分集 | 書架把四個通道全滅（帶內等化才救得了）或只滅一兩個（通道跳躍該救卻沒救） |
-| **H4** | **聽感掩蓋** | demo 的 radio 在那個點**一樣爛**，只是它的音訊管線（mute_packet / mute_on_underflow / 隱藏）把洞蓋住了 —— 「不斷」是耳朵的判斷，從來沒用計數器驗過 |
+| v2.1.1 | `D:/SDK_old/SDK_v2xx/SDK_v211/spark_sdk_sr1100_v2.1.1` | **51 個 `.c`，全原始碼（35,037 行）** |
+| v2.4.0 | `D:/_SDK_v240/spark_sdk_sr1100_v2.4.0` | prebuilt `swc_api_sr1100_single_m33_lib.a` |
 
-H4 特別要放進來：整條調查建立在「demo 的無線比較強」上，但這件事**從未被計數器證實過**。
+w240 那份 `audio_unidirectional` 已經被 `COREAB_CODING` 與 `[EX]` 改過（`02c0228`、
+`60214f3`、`2b48847`），不能當一側。**但原廠 v2.4.0 樹的那支範例與 w240 的 vendor
+commit `445c3b7`（v2.4.0-rc2）逐位元組相同** —— `coord.c` 與四個 config header
+全部 identical，已驗。所以 rc2 與正式版在這支 app 上沒有差別。
 
-### 27.3 實驗序列（便宜的先做）
+兩邊 configure 都報 `WPS_RADIO_COUNT = 1` 與 `STM32U5A5xx`。
+v2.4.0 用 `audio-unidirectional-quasar`，**不是** `-usb_audio`（v2.1.1 沒有 USB audio，
+走 I2S 才對得起來）。
 
-**E1 — 分方向。** 0 個新 build。w240（350 µs 那顆）站上書架點，
-**兩條 CDC 同時錄** `[DG]` 和 `[HS]`。
-- HS 的 `rx` 跟著 DG 的 `txok` 一起崩 → 前向路徑死 → H1/H3 活，H2 降權
-- HS 的 `rx` 維持 ~600 而 DG 的 `txok` 崩 → **ACK 路徑死** → H2 當選，
-  修正候選完全不同（ACK 功率／時序），且 §24.3 的 330/s 底線就是同一件事
+### 32.1 §10.3 的編碼陷阱在這一軸不存在 —— 而且不該去補
 
-**E2 — demo 上同樣的儀器，量同樣的點。** 一個小改（demo dongle 加 txok/txna，
-v1.4.0 的 `swc_statistics_t` 同欄位）。三個問題一次回答：
-- demo 貼著的 txna 底線是多少？**~330 → 那是平台常態，§24.3 銷案；~0 → w240 特有，H2 加權**
-- demo 在書架點 `rx/s` 有沒有掉？**有掉但聽起來沒斷 → H4 當選** —— 修的是音訊層不是無線層
-- demo 靠「重傳成功」活（txna 暴增但 txok 撐住）還是「根本不太需要重傳」（txna 平靜）？
-  後者指向 H1/H3 的實質差異
+§10.3 撤回 §7 的理由是「A/B 兩側都沒設 modulation/FEC，跑的是函式庫預設」。
+**對這一軸，那不是缺陷。** 查了兩邊的 header：
 
-**E3 — core A/B，這次在對的條件。** 0 個新 build（`core-ab-coded` 就是）。
-同一支原廠範例、兩個核心，站上書架點：
-- v1.4.0 側活、v2.4.0 側死 → **H1 當選**，升級 SPARK 的證據拿到了
-- 兩側都死 → 範例缺 demo 有的東西 → H1 降權，回頭看 app 層（配合 E2 結果）
-- 兩側都活 → 失效需要 pinned 組態參與 → 交互作用，另開分支
+```
+v2.1.1  core/wireless/swc_api.h:840   @note Default SWC_FEC_1_5_0_0 is used if this function is not called.
+v2.4.0  core/wireless/swc_api.h:967   @note By default, SWC_FEC_1_5_0_0 is used if this function is not called.
+```
 
-**E4 — per-channel 能見度。** 一個小改：w240 node 加
-`swc_connection_update_stats_per_channel()`，四個通道各印 rssi/rej。站上書架點：
-- 只有一兩個通道崩 → 衰落是窄帶的，通道分集**本該救**，去看重傳的通道分佈 → H3
-- 四個全崩 → 衰落比通道間距寬，只有解調器等化救得了 → H1 加權
+**兩版的預設值相同（IOOK ＋ `SWC_FEC_1_5_0_0`），而兩支範例都不呼叫。**
+所以編碼本來就是對齊的，兩顆 core 跑在同一個工作點上。
 
-**E5 — 已編好的崖邊 arm，改在點上量。** `arm-lock24k-phy-calib`（saved calib，demo 傳 true
-我們傳 false）和 `arm-lock24k-phy-fec150-db`（編碼增益）。指標不是距離，
-是**在點上 `txok` 撐不撐得住**。E1–E3 出結果前這兩顆是順手插隊用。
+§10.3 當時撤回 §7，理由是「那不是 demo 的工作點」—— 那是在問「為什麼 demo 比較遠」。
+**這一節問的是「兩顆 core 有沒有差」，原廠預設就是正確的工作點。**
+§10.4 去補 FEC 那一手的結果是 §11 兩側一起變差（`1_2_5_0` 比預設的 `1_5_0_0` 弱），
+那是為了另一個問題才做的，不要在這裡重複。
 
-### 27.4 判決表
+留下的限制：這只測**一個**工作點（FEC 1.5）。若兩側同分，不能外推到 demo 跑的 1.25。
 
-| E1 | E2 | E3 | 結論 |
+### 32.2 逐值比對
+
+**已驗證相同，不必再查：**
+
+| | |
+|---|---|
+| 音訊鏈 | 48 kHz / 2ch / 24-bit / 13 samples → 78 B SWC payload、104 B I2S |
+| latency queue | 兩邊都是 11（v2.4.0 由 `(48000×(5−1))/(13×1000) − 3` 算出） |
+| fallback | 1 階 16-bit |
+| TX audio 功率 | 1 / 5 / 4 |
+| TX audio fallback 功率 | 1 / 6 / 4 |
+| channels | `{163,171,179,187,195}`、sequence `{0,1,2,3,4}` |
+| CCA | 204 / 4 / 6 / 6 |
+| queue size | 2 |
+| modulation / FEC | 都不設 → 都是 IOOK ＋ `SWC_FEC_1_5_0_0`（見 §32.1） |
+| `isi_mitig` | 都不設 → 都是 `SWC_ISI_MITIG_0` |
+| BSP | quasar / STM32U5A5xx / 單 radio |
+
+**仍然不同的：**
+
+| 項目 | v2.1.1 | v2.4.0 | 能否用功率對齊 |
 |---|---|---|---|
-| 前向死 | demo rx 也掉 | — | **H4：掩蓋差異**，修音訊層（w240 補 concealment） |
-| 前向死 | demo rx 不掉 | v140 活 v240 死 | **H1：核心解調**，證據包給 SPARK |
-| 前向死 | demo rx 不掉 | 兩側都死 | app 層還有沒找到的東西，E4 接手 |
-| ACK 死 | demo txna 底線 ~0 | — | **H2：w240 的 ACK 路徑**，查 ACK 功率／時序 |
-| ACK 死 | demo txna 底線 ~330 | — | 平台常態＋前向邊際，回 H1/H3 |
+| **node TX ACK 功率** | **1 / 7 / 1** | **1 / 6 / 0** | 能 —— 見 §32.3 第 03 臂 |
+| coord TX data 功率 | 1 / 5 / 4 | 1 / 6 / 3 | 能，但這次不動 |
+| node 上行機制 | `TX Auto-Reply Connection`，搭 ACK 便車 → 吃 `TX_ACK` | `TX Data Connection`，自己的 timeslot 48，功率 1/5/4 | **不能，架構差異** |
+| schedule | 200 µs × 50（49 audio ＋ 1 data） | 200 µs × 48（47 audio ＋ 1 node） | **不能，架構差異** |
 
-### 27.5 這個設計修掉舊方法的三個毛病
+ACK 那格是唯一危險的：**v2.1.1 明顯比較強**，而 §28–29 量到失效時先死的就是 ACK 回程。
+不處理它，v2.1.1 會贏，而贏的是功率不是 core。
 
-1. 距離 → 定點（量失效機制本身，不是走到它的路程）
-2. 每 arm 一個變數但**指標錯了** → 指標改成計數器在點上的行為
-3. 「demo 比較好」從耳朵來 → **E2 用計數器驗 demo**，H4 第一次被放上檯面
+> **事後補記**：室內量不出這一格的影響（§32.6.4），所以它在室內不是混淆項。
+> 但那是因為該探針對韌體沒有解析度，不是因為 ACK 不重要 —— 室外要重新看（§32.8）。
 
----
+### 32.3 三個臂（`bin/core-ab-v211-v240/`）
 
-## 28. E1 的收穫：那個點是駐波死角，而先死的是 ACK 回程
+| 臂 | core | node `TX_ACK` | 說明 |
+|---|---|---|---|
+| `01-v211-stock` | v2.1.1 | 1 / 7 / 1 | 原封不動 |
+| `02-v240-stock` | v2.4.0 | 1 / 6 / 0 | 原封不動 |
+| `03-v211-ackmatched` | v2.1.1 | **1 / 6 / 0** | 只改 `swc_cfg_node.h` 兩行 |
 
-### 28.1 使用者的觀察被數字證實：定點本身就是凹洞
+第 03 臂的 coordinator 與 01 是**同一顆 bin**（`TX_ACK` 只在 node 側），所以 01 與 03
+只差一顆 node。改完已把 v2.1.1 樹還原成原廠狀態，與備份逐位元組比對過。
 
-6 m 那個掉音點**不用任何遮擋**就已經 lma=0.0。HS 在該點讀 rssi **7.7–10.8**，
-而同距離別處讀 20–29 —— 一個 10 dB 以上的反射相消凹洞（駐波死角）。
-書架與人體只是把本來就在洞底的訊號再往下壓。
+SHA256 與建置細節記在 `bin/core-ab-v211-v240/MANIFEST.txt`。
 
-### 28.2 前向鏈路在儀表歸零以下還在工作
+### 32.4 判決表
 
-HS 在 lma=0.0、rssi 低於 rnsi 的整段時間裡，**`rx=600/s` 一行都沒掉**。
-v2.4.0 的解調器在死角裡仍然收下每一個封包 —— 前向路徑不是先斷的那個。
-
-### 28.3 rej 與 lma 完全反相 —— ACK 回程先死
-
-| HS 狀態 | rej |
+| 比較 | 讀什麼 |
 |---|---|
-| lma 3–6 | 24–41/s |
-| **lma 0.0** | **102–367/s** |
+| `01` vs `02` | 出廠整包誰遠。**v2.4.0 贏或平 → core 沒問題，結論乾淨**（它 ACK 吃虧還不輸）；v2.1.1 贏 → 還不能歸給 core，看下一列 |
+| `03` vs `02` | **ACK 對齊後的純 core 比較 —— 這一格直接回答本節的問題** |
+| `01` vs `03` | ACK 那格自己值多少。**在同一顆 core 內部量**，符合 §22.4／§31.3 不跨 core 相減的規則 |
 
-`rej` 是**重複封包**被丟棄：HS 收到了、ACK 沒能回去、DG 白白重傳。DG 側同一時間 txna 拉高
-（536、714/s）。§24.3 那條貼著也有 ~330/s 的 txna 底線是同一個現象的常態版本。
+三種出廠結果有兩種當場定案，這是三顆一起測而不是先猜 ACK 值多少的理由。
 
-方向的不對稱有物理理由：**音訊前向有階梯功率（L4 寬度 6），ACK 回程是單一固定值** ——
-而 stage 03 關掉 `TX_PULSE_WIDTH_MAX` 時把 ACK 寬度從 7 降到 5。
-**每一顆 demo-align arm 的 ACK 都比主線原始狀態弱一格。**
+> **室內這一輪已經用掉這張表，三列全部打平（§32.6.4）** —— 包括第三列，
+> 中途一度以為 ACK 那格量得出來，已作廢（§32.6.2）。
+> 室內三臂無遮擋全是「> 8 m」，那是房間上限，所以這張表在室內沒有解析度。
+> **它要在室外重跑一次（§32.8.2）。**
 
-### 28.4 E1 還沒完全結案
+### 32.5 量法與限制
 
-DG 與 HS 兩份 log 是不同次開機（時間戳 115k 對 35k），**崩潰瞬間的兩側對照還沒拿到**。
-現有證據指向 H2 但不排除「人體加上去之後前向也跟著死」—— §10.1 在舊 build 上量過 rx 崩到 11/s。
-補一次同時錄影即可結案。
+沿用 §27.1 與 §31.4：同一對板子全程不換（§7.2 的硬體假說至今未驗）、固定點漸進逼近、
+不要用「公尺」當唯一儀器（§14.1、§26.2）、`swc_statistics_t` 用 block average 不要累積平均
+（§21.3 灌水 7.6 dB）、只比同一支韌體內部的差值（§31.3）。
 
-### 28.5 H2 的直接檢驗：`arm-lock24k-phy-ackmax`
+兩個限制先寫下來：
 
-node 音訊 ACK 拉到滿軌（寬 7、gain 0、四個 band），其餘與 `arm-lock24k-phy` 完全相同。
+1. **v2.4.0 連的是非 `stats_band` 版函式庫**，逐頻帶統計不可用。
+2. §31.5 對這支宿主的評語同樣適用：ISI 0、每包約 1.33 次嘗試，崩得比任何真實組態都早，
+   **解析度可能粗到看不出 1–2 dB**。若三臂同分，要讀成「這支探針不夠利」，
+   不是「兩顆 core 一樣」。
 
-`bin/demo-align/arm-lock24k-phy-ackmax/`
-coord `ca904179…` / node `0efcaa3e…`，兩顆都燒。
+### 32.6 量測結果（室內）
 
-arms ledger 記過「ACK 拉滿 NG」——但那是量**掉音距離**。這次的指標：
+> 2026-09-17 室內，使用者實測。**最終版：三臂沒有分別。**
+> 中途曾記錄「`01` 最差」，那是擺放差異造成的，已作廢 —— 見下方與 §32.6.2。
+> 室外 LOS／NLOS 見 §32.8。
 
-| 讀什麼 | H2 成立時應該看到 |
+| 臂 | core | node `TX_ACK` | 無遮擋 | 8 m 牆角＋遮擋 |
+|---|---|---|---|---|
+| `01-v211-stock` | v2.1.1 | 1 / 7 / 1 | > 8 m | 同下 |
+| `02-v240-stock` | v2.4.0 | 1 / 6 / 0 | > 8 m | 同下 |
+| `03-v211-ackmatched` | v2.1.1 | 1 / 6 / 0 | > 8 m | 同下 |
+
+**三臂在室內完全一致**，共同的行為是：
+
+| 8 m 牆角的擺放 | 結果 |
 |---|---|
-| 貼著的 txna 底線 | 從 ~330/s 明顯下降 |
-| 死角（不遮擋）的 rej | 從 102–367/s 回到 ~30/s |
-| 死角＋人體 | `txok` 撐住，斷音消失或明顯減輕 |
+| **壓牆**（貼著） | **三臂都斷** |
+| **離牆約 20 cm** | **三臂都能靠反射播放** |
 
-三個一起動 → H2 定案，而且 w240 與 demo 的差就要去 demo 的 ACK 路徑上找對應物。
-底線不動 → ACK 功率不是那 330/s 的成因，H2 剩時序類解釋。
+無遮擋三臂都過 8 m（房間上限）；多數位置 7 m 以內遮擋就斷。
 
-### 28.6 一個必答的問題（H4 還活著）
+> **真正的分辨變數是「離牆 20 cm」，不是韌體。**
+> 先前記為「`01` 最差」的那一次，是把壓牆的 `01` 和留了間隙的 `03` 拿來比。
+> §32.6.2 整節據此作廢。
 
-**HS 在死角 lma=0.0、rx=600/s 那一段時間，音有沒有斷？**
-- 沒斷 → 一致：不遮擋時凹洞還不夠深
-- **有斷** → 封包全到卻斷音 → 故障在音訊層，H4 直接升為領先
+### 32.6.1 一句結論
 
----
-
-## 29. 崩潰瞬間的兩側對照：前向自己垮，H2 退位
-
-### 29.1 這次兩側同一次開機、涵蓋崩潰全程
-
-| | 深凹洞（遮擋）崩潰段 |
-|---|---|
-| HS `rx` | **600 → 42–441/s**（前向自己崩） |
-| HS rssi | **6.3–7.3**（比雜訊底 11.6 低約 5 dB） |
-| HS lma | 0.0 |
-| DG `txok` | 600 → 100–500/s |
-| DG `txna` | → **3000+/s**（重傳打滿，idle 一度歸零） |
-
-### 29.2 §28.3「ACK 先死」修正
-
-§28 那份是**淺凹洞**：不遮擋、HS rssi 7.7–10.8，前向 `rx` 撐在 600、只有 `rej` 上升 ——
-在那個深度，確實是 ACK 回程先受影響。
-
-但這份**深凹洞**（加遮擋、HS rssi 6.3）顯示：**前向 `rx` 自己崩到 42–441**。
-不是 ACK 拖垮前向，是前向解調在 rssi 低於雜訊底 5 dB 時直接失敗。
-`txna` 3000+ 是重傳把整個 slot 打滿的結果，不是 ACK 單獨的問題。
-
-**所以主要故障是前向解調的靈敏度下限，H2 從領先退為次要**（ACK 較弱在淺凹洞仍有影響，
-但不是深凹洞斷音的主因）。這把問題乾淨地推回 H1：demo 在同一個深凹洞下不斷。
-
-### 29.3 唯一還沒被否證的假說：demo 的接收機在更低訊號下還能解
-
-- H2（ACK）：淺凹洞成立、深凹洞不是主因 → 次要
-- H3（頻率分集）：待 E4 per-channel 資料，但四通道 rssi 齊步下降不像窄帶
-- H4（掩蓋）：使用者已確認淺凹洞「沒斷」＝一致；深凹洞是真斷（rx 真的掉），不是掩蓋 → 降權
-- **H1（前向解調 / 接收靈敏度）：唯一與全部現象一致的** ——
-  w240 在 rssi≈7（lma 0）保 600，rssi≈6.3 崩；demo 工作在 lma 0.0 的讀數（§22）。
-  問題變成：**demo 的解調器地板是不是比 v2.4.0 低那 1–2 dB？**
-
-### 29.4 E3 現在是決定性實驗
-
-`core-ab-coded`（同一支原廠範例、v1.4.0 對 v2.4.0），站上這個深凹洞點，兩側各錄崩潰段。
-
-| 結果 | 結論 |
-|---|---|
-| v1.4.0 側 `rx` 保 600，v2.4.0 側崩 | **H1 定案**：v2.4.0 核心解調地板較高，證據可交 SPARK |
-| ~~兩側都崩~~ | ~~範例本身缺 demo 有的東西 → 不是純核心，回 app 層（E2 的 demo 儀器接手）~~ **作廢，見 §31** |
-| ~~兩側都保~~ | ~~需要 pinned 組態才觸發 → 交互作用~~ **作廢，見 §31** |
-
-E3 不需要新 build（bin 已存在），只需要在這個點量。這是目前信息量最大的一步。
-
-### 29.5 附帶：ackmax 仍值得一測，但只為淺凹洞與 txna 底線
-
-深凹洞主因既是前向，ackmax 不會救深凹洞的斷音。但它仍能回答 §24.3 的
-330/s txna 底線是不是 ACK 太弱 —— 那是獨立的一格，且關係到整體重傳效率。
-
----
-
-## 30. E3 儀器化：原廠範例只有整段 stat，改成每秒率
-
-### 30.1 為什麼那份 stat block 不能用
-
-`core-ab-coded` 是原廠 audio_unidirectional 範例，沒有 puretone 的 `[DG]`/`[HS]` 精簡行，
-只有內建的完整 stat block。三個問題：
-
-- **累積值，不是每秒率** —— 深凹洞的崩潰是動態的，累積百分比看不出來
-- **手動按鍵才印一次** —— 對不上崩潰的時間點
-- **兩個 SDK 版本格式不同**（v1.4.0 走 `sac_pipeline_format_stats`），不能直接並排
-
-（附帶：那份 v2.4.0 的 stat `Link Margin Block Average: 343` = 34.3 dB，是近距離讀數，正常。）
-
-### 30.2 加了跟 puretone 一致的 `[EX]` 行
-
-兩側 node 的 `print_stats()` 開頭各插一段，每秒印：
-
-```
-[EX] <sdk> rx=<n>/s rej=<n>/s miss=<n>/s rssi=x.x rnsi=x.x lma=x.x
-```
-
-`rx/rej/miss` 是 `swc_connection_update_stats(rx_audio_conn)` 的每秒差分，
-`rssi/rnsi/lma` 是 block average（十分之一 dB）。v2.4.0 用 `facade_get_tick_ms` 算窗口，
-v1.4.0 的 `print_stats` 本來就每秒觸發，用固定 1000 ms 窗口。**兩側欄位與尺度相同，可並排。**
-
-### 30.3 E3 的 bin（node 都重編，coord 未變）
-
-| | coord / node |
-|---|---|
-| `bin/demo-align/core-ab-coded/v240/` | `72cd2100…` / `064da381…` |
-| `bin/demo-align/core-ab-coded/v140/` | `ad9085df…` / `25b95bf9…` |
-
-> **node 的 hash 於 2026-09-07 更正。** 本節寫於 09-04 11:36，而 `b3b8686`（11:47）修掉
-> 「v2.4.0 範例的 `[EX]` 插在錯的函式裡」之後兩顆 node 重編過，原本記的
-> `0d667c5d…` / `e4e911bd…` 是**修正前**的。coord 未受影響，兩個仍相符。
-> 燒錄前對 hash 的話，以這一版為準。
-
-**一個目錄裡的兩顆一起燒；兩個 SDK 版本不互通。**
-
-### 30.4 量法與判決（同 §29.4）
-
-站上那個深凹洞點（不用遮擋就已 lma=0，加人體到崩），各錄 node 的 `[EX]` 崩潰段：
-
-| 結果 | 結論 |
-|---|---|
-| v1.4.0 `rx` 保 600、v2.4.0 崩 | **H1 定案**：v2.4.0 解調地板較高 |
-| ~~兩側都崩~~ | ~~範例缺 demo app 有的東西 → 回 app 層~~ **作廢，見 §31** |
-| ~~兩側都保 600~~ | ~~需 pinned 組態才觸發 → 交互作用~~ **作廢，見 §31** |
-
-注意：範例是 ISI 0、每包約 1.33 次嘗試（§8 附記），不是 pinned 組態。
-
-> **本節的判決表已被 §31 取代。** 上面兩列標作廢的理由：這支範例只有兩階、
-> 缺 ADPCM／accumulator／resampler／mono，「它缺 demo app 有的東西」是恆真句，
-> 不是量測結果。同時「保／崩」的二元讀法也不適用 —— 以這支宿主的體質，
-> **兩側都崩才是最可能的結果**，而那恰好是原表裡唯一沒有資訊的一格。
-
----
-
-## 31. E3 的判決表要改：範例不是 demo app，「差異在 app 層」是恆真句
-
-> 2026-09-08。起因是使用者指出：拿 demo 的 unidir **範例**去對 demo 的 24-bit
-> **headphone**，兩者本來就不是同一支 app，所以「差異在 app 層」這個結論沒有用。
-> 這個反對成立，而且事實比印象更極端。
-
-### 31.1 那支範例到底有多不像
-
-`lib/sdk/app/example/audio_unidirectional` 的整條階梯只有兩階：
-
-| | 範例 | demo mode 1（24-bit headphone） |
+| 比較 | 變數 | 結果 |
 |---|---|---|
-| 階數 | **2**（`fallback_mode_full` 24-bit、`fallback_mode_packed` 16-bit 打包） | **5** |
-| ADPCM 壓縮 | 無 | rung 3、4 |
-| accumulator | 無 | 每階都有 |
-| resampler | 無 | 1:2、1:4 |
-| stereo→mono | 無 | rung 4 |
-| fallback CCA | 單一格 `SWC_CCA_AUDIO_FBK_TRY_COUNT 6` | 四格 8/11/13/15 |
-| ISI | 0 | 1 |
-| 每包嘗試次數 | 約 1.33（§8 附記） | 隨階梯 |
+| `03` vs `02` | **只有 core**（ACK 已對齊） | 打平 |
+| `01` vs `03` | **只有 node `TX_ACK`** | 打平 —— ACK 那格量不出來 |
+| `01` vs `02` | core ＋ ACK | 打平 |
 
-§9 的表早就記過「幾乎整條管線」都缺，也記過它「本來就是個爛宿主」。
-**§30.4 第二列因此不是判決，是套套邏輯** —— 範例缺東西從來就不是待證命題。
-第三列（兩側都保）同理：保或不保都不能反推 pinned 組態的作用。
+**室內這一輪三臂全平，而且它分辨不出任何韌體差異** —— 它唯一分辨得出的是
+天線離牆 20 cm。所以它對 core 問題**沒有解析度**（§32.6.4），要等室外（§32.8）。
 
-### 31.2 但 E3 沒死，死的是讀法
+### 32.6.2 ~~ACK 功率調低鏈路變好~~ —— **作廢**
 
-E3 的設計 —— **同一支 app、兩個核心** —— 仍然是唯一能把核心單獨拉出來的做法，
-這一點沒有被上面的反對動搖。範例爛只影響**靈敏度**，不影響**隔離性**。
+曾記錄 `01`（ACK 1/7/1）在 8 m 牆角帶遮擋全斷、`03`（1/6/0）可播，並替它配了 ISI 假說。
+**那個差異不存在** —— 三臂在該點行為相同：壓牆都斷，離牆約 20 cm 都能靠反射播放。
+先前那次比較分辨出來的是**擺放**，不是 `TX_ACK`。
 
-真正的毛病是判決是二元的。以這支宿主的體質，**兩側都崩是最可能的結果**，
-而那恰好是原表裡唯一沒有資訊的一格 —— 等於這個實驗最可能什麼都不回答。
+> **留下的教訓**：這支室內探針對「天線離牆 20 cm」比對任何韌體差異都敏感。
+> **一個輸出由未受控擺放變數決定的量測，不可能解析 1–2 dB。**
+> 操作規則：換臂時只換 bin，人和器材站位不要動。
 
-所以要換的是「量什麼」：不是**有沒有崩**，是**在什麼條件下崩**。
+### 32.6.3 8 m 是牆角反射點 —— 所以它是離群點，不是距離上限
 
-### 31.3 陷阱：不可以拿兩個核心的 rssi 相減
+使用者指出那個 8 m 斜對角可用點是**牆角**，帶遮擋還能播是反射造成的。這個判斷與資料一致，
+而且解釋了 §32.6 那張表為什麼不單調：8 m 活著、7 m 以內大多遮擋就斷。
 
-直覺會說 `[EX]` 每秒都印 `rssi/rnsi/lma`，比兩側崩潰當下的 rssi 就好了。
+**這和 §28.1 的「駐波死角」是同一個物理的兩面** —— 那次找到的是相消的凹洞，
+這次是相長的角落。§7 把 8 m 稱為離群值時講的也是同一件事。
 
-**不行，而且這正是本文件已經犯過兩次的同一類錯**（§21.3 累積平均灌水 7.6 dB、
-§22.3 拿不可比的東西相減）。§22.4 訂下的方法規則就是為了這個：
-**只比同一支韌體內部的差值。**
+**對量測的意涵有兩個，都要照做：**
 
-rssi 是核心算出來的數字。跨 v1.4.0 與 v2.4.0 比絕對值，量到的「解調地板差 1–2 dB」
-可能整個是刻度差，而這正好是待證命題的大小 —— 誤差和訊號同量級，等於沒量。
+- `> 8 m` **不可以當成這支韌體的距離** —— 它是一個特定幾何位置的讀數。
+  §25.1 已經定調過：失效是定點深衰落，不是距離極限。
+- 因此 `02` 必須測**同樣那幾個點**：那個牆角，以及 7 m 以內那些會斷的位置。
+  只報一個「幾公尺」等於沒量。真正要比的是**同一組點上，哪些活著哪些死掉**。
 
-**能跨核心比的只有不經過任何一個核心的量**：位置、遮擋程度、姿勢。
+### 32.6.4 三臂同分：這支室內探針對韌體沒有解析度
 
-### 31.4 新的判決表（固定點、漸進逼近）
+`01`、`02`、`03` **三臂一致**：無遮擋都過 8 m（房間上限），
+8 m 牆角壓牆都斷、離牆 20 cm 都能靠反射播放。
 
-量法：站在那個深凹洞定點，用**物理條件**當自變數（逼近凹洞的深度／人體遮擋的程度），
-兩側各自找出「開始崩」的那個條件，比的是條件本身。
+**這要照 §31.5 的規則讀：「這支探針不夠利」，不是「兩顆 core 一樣」。**
+而這一輪還給了比 §31.5 更強的理由：§32.6.2 記錄的那個「差異」，
+最後查明是**天線離牆 20 cm** 造成的。**一個輸出由未受控擺放變數決定的量測，
+不可能解析 1–2 dB。**
 
-| 結果 | 結論 |
+能寫下的結論只有這句：
+
+> 在原廠預設工作點（IOOK ＋ `SWC_FEC_1_5_0_0`、ISI 0）、室內、這條路線上，
+> **v2.1.1 與 v2.4.0 的 wireless core 沒有這支探針分辨得出的差異；
+> node `TX_ACK` 1/7/1 對 1/6/0 同樣分辨不出來。**
+
+而「室內」這個限定詞在這裡特別重要 —— 三臂無遮擋全是「> 8 m」，
+**那是房間的上限，不是鏈路的上限**。在一個頂到天花板的量測上打平，本來就沒有資訊。
+§32.8 的室外 LOS 才是第一次真的把兩顆 core 分開比。
+
+這是**第二次** core A/B 打平了：§7 是 v1.4.0 對 v2.4.0，這次是 v2.1.1 對 v2.4.0。
+§10.3 撤回過第一次，理由是編碼沒對齊；**這一次沒有那個瑕疵**（§32.1 已查證兩版預設相同）。
+但兩次都有同一個毛病：**用的量具不夠利**。
+
+### 32.6.5 一個附帶觀察：§7.1 的「5 m」很可能是場地，不是韌體
+
+§7.1 記的是「SDK `audio_unidirectional` ＠ v2.4.0 ≈ 5 m」。這次同一支範例、
+同一份空中組態，**走得過 8 m**。
+
+**但不能直接說「同一顆韌體，換個場地多 3 m」** —— 已查證兩顆 bin 的 SHA256 不同：
+
+```
+§7.1    v240/audio_unidirectional_coordinator.bin   0bac6f2982015d96...
+§32     02-v240-stock/..._coordinator.bin           aa6e2676557b4bc2...
+```
+
+§7.1 那顆是從 **w240 工作樹**建的（preset `core-ab-v240-audio-unidir`），
+這顆是從**原廠發行樹**建的。範例原始碼相同（已驗 `445c3b7` ≡ 原廠樹），
+但底下的 BSP、backend 與音訊核心不同，所以 bin 不同是預期的。
+
+即使如此，**空中組態兩者逐值相同**，而距離差了 3 m 以上。最合理的解釋仍是場地與幾何，
+不是韌體 —— 這正是 §14.1「到目前為止的比較全部是用公尺做的」與 §25.1
+「那是定點深衰落，不是距離極限」在講的事。
+
+**操作上的意涵**：這份文件裡所有以「公尺」記錄的舊數字，跨場地都不可比。
+要引用其中任何一個之前，先確認它是不是同一次量測。
+
+### 32.7 v2.1.1 的 core 是全開源的（存查）
+
+前提未成立（§32.8.8 三臂同分），保留一個事實：**v2.1.1 的 core 同樣全開源**
+（35,037 行，規模與 v1.4.0 的 35,110 行相當），API 介於 v1.4.0 與 v2.4.0 之間。
+w240 的 git history 另有兩份全開源 core：`3cf3c41`（v2.0.0）、`b4e7d76`（v2.3.0）；
+`445c3b7`（v2.4.0-rc2）起改為 prebuilt。**關源的刀口在 2.3 → 2.4。**
+
+### 32.8 室外 LOS／NLOS —— 判準先寫，再量
+
+> 2026-09-17。同樣那三顆 bin，換到室外。**判準在量測之前寫下**，
+> 照 §18.5、§24.4 與 core-ab MANIFEST 的慣例。
+> 寫的是「看到什麼算什麼」，不是機制假說 —— §32.6.2 的教訓。
+
+#### 32.8.0–3 設計與量法（摘要）
+
+室內三臂無遮擋全是「> 8 m」= 房間上限，所以室內沒有解析度；室外才是利探針。
+判準在量測前寫下（不預設機制 —— §32.6.2 的教訓）。
+
+**量法**：同一對板子全程不換；**擺放逐臂固定並記錄**（離地高度、天線朝向、與反射面距離）；
+LOS／NLOS 各自定義固定；記「在哪裡斷」而非只記公尺；
+coordinator 餵 line-in、node 接耳機（此範例不自產音源），走遠了 CDC 讀不到，以斷音為判準。
+
+#### 32.8.4 量測結果（室外）
+
+> 2026-09-17 室外，使用者實測。步距換算 **1 步 = 70 cm**。
+
+| 臂 | core | node `TX_ACK` | LOS（不遮擋） | NLOS（遮擋） |
+|---|---|---|---|---|
+| `02-v240-stock` | v2.4.0 | 1 / 6 / 0 | **50 步 ≈ 35 m** | **5 步 ≈ 3.5 m** |
+| `01` / `03`（v2.1.1） | v2.1.1 | 1/7/1、1/6/0 | **同上，幾乎無差別** | **同上，幾乎無差別** |
+
+> 使用者回報 v2.1.1 側結果相同；`01` 與 `03` 未分別記錄 ——
+> 室內已證實這兩臂在該環境下無法分辨（§32.6.4），與此一致。
+
+**兩個數字都是真的斷點，不是量測上限。**
+場地全長 **100 步**，斷音發生在 **50 步** —— **還剩一倍的餘裕沒用到**。
+
+這一格很重要，因為本文件先前每一次「平手」都壞在同一件事上：
+上限來自量測而不是鏈路（室內的 8 m 是房間，§7.1 的 5 m 是場地）。
+**這是第一次距離讀數不受這個毛病影響** —— §32.8.0 的前提確實兌現了。
+
+#### 32.8.5 結論：天花板拿掉之後，兩顆 core 仍然一致
+
+**這是本節要的那個量測，而且它是乾淨的。** 室內三臂全是「> 8 m」，
+而 8 m 是房間上限，所以 §32.6.4 的平手沒有資訊。
+室外在 **50 步 ≈ 35 m** 斷音，**而場地有 100 步** —— 斷點是鏈路給的，不是場地給的。
+**兩顆 core 在這個真實的極限上仍然一致。**
+
+於是可以寫下這一節開頭那個問題的答案：
+
+> **在原廠預設工作點（IOOK ＋ `SWC_FEC_1_5_0_0`、ISI 0）、同一支原廠
+> `audio_unidirectional`、同一對 Quasar u5a5 單 radio 上，
+> SDK v2.1.1 與 v2.4.0 的 wireless core 在 LOS 與 NLOS 距離上沒有可量到的差異。**
+>
+> LOS ≈ 35 m（場地 70 m，餘裕一倍），NLOS ≈ 3.5 m，兩版相同。
+
+這比室內那次平手紮實得多，理由有四個：
+
+1. **天花板拿掉了，而且證明得出來** —— 場地 100 步、斷在 50 步。
+   這是本文件第一次有一個不受量測上限污染的距離讀數。
+2. **編碼本來就對齊** —— 兩版預設相同，不是「兩支都沒開編碼的 app 互相同意」
+   （§32.1；這正是 §10.3 撤回 §7 的理由，這次不成立）。
+3. **擺放變數這次被控制了** —— 室內那次的分辨點其實是離牆 20 cm（§32.6.2），
+   室外沒有牆可以製造那個效應。
+4. **另外還在失效點上獨立複驗過**（§32.8.7），結論不只靠距離這一個量具。
+
+**§6.4 第 3 點因此更該做，而不是更不該做。** core 被排除得越乾淨，
+「同一顆 SR1120、同樣空中組態，接收餘裕少 4–6 dB」就越是要拿去問 SPARK 的問題。
+
+#### 32.8.6 順帶量到的：遮擋值大約 20 dB
+
+LOS 35 m 對 NLOS 3.5 m 是**十倍距離**，而且兩端都是真的斷點（§32.8.4）。
+換成路徑損耗：
+
+| 假設的路徑損耗指數 | 十倍距離相當於 |
 |---|---|
-| v1.4.0 要**更深／更多遮擋**才崩 | **H1 成立**，差距用物理條件表達，不引用 rssi |
-| 兩側在**同一條件**崩 | **這支探針解析不出核心差異** —— 不是「差異在 app 層」 |
-| 兩側都不崩 | 該點對這支範例太淺，換更深的點 |
+| n = 2（自由空間） | **20 dB** |
+| n = 2.56（§19.2 實測的遠場斜率） | **≈ 25.6 dB** |
 
-`rssi/rnsi/lma` 仍然要錄，但只當**同一支韌體內部**的趨勢用
-（確認崩潰確實發生在凹洞底、而不是別的原因），不跨核心相減。
+所以**這個遮擋值 20 dB 以上**。這是個與韌體無關的環境量，
+但它把「遮擋」這件事的量級釘住了，而本文件先前唯一一個遮擋數字 ——
+§20.3 的「遮擋只值 3.5 dB」—— 已經被 §21.3 判定為累積平均灌水 7.6 dB 的產物。
+**這次的十倍距離是直接觀測，不經過任何核心算出來的數字，可以跨韌體引用**
+（§31.3 的規則：能跨核心比的只有不經過核心的量）。
 
-### 31.5 先講清楚的限制
+需要注意兩者量的不是同一件事：§20.3 是特定定點的書架遮擋，
+這次是室外的遮擋條件（遮擋物定義見 §32.8.3 的記錄欄，量測時應補上）。
 
-範例跑 ISI 0、每包約 1.33 次嘗試，崩得比任何一個真實組態都早。
-**解析度可能粗到看不出 1–2 dB。**
+#### 32.8.7 定點複驗：在失效點上做 A/B，仍然一樣
 
-所以「兩側在同一條件崩」要讀成「這支探針不夠利」，**不是 H1 被否證**。
-把它讀成否證，就會是第三次拿不可比的東西下結論。
+換位置之後，使用者又做了一輪 —— **而這一輪的方法比走距離強**，
+因為它正是 §26.5 要求的「**在那個會斷的點上**做 core A/B」，而不是比公尺。
 
-若真的落在這一格，下一步是換更利的探針 —— E2（demo 自己的儀器）而不是 app 層溯源。
+| 觀察 | 內容 |
+|---|---|
+| 換一個位置後的 v2.1.1 | **一步以內就斷** |
+| 同一次的遠端距離 | **不變** |
+| 找到的 v2.4.0 失效點 | 一個**遠端位置斷音明顯** |
+| 在**同一個點**複驗 `03-v211-ackmatched` | **行為相同** |
+
+**兩件事同時被確認：**
+
+1. **失效是位置結構的，不是距離的。** 同一次量測裡，近到「一步以內」就能找到斷點，
+   而遠端距離卻沒有變 —— 距離與斷不斷不是同一件事。
+   這是 §25.1「定點深衰落不是距離極限」與 §26.3「殺手是路徑結構，不是訊噪比」
+   第一次在**室外**被重現，先前所有證據都來自室內。
+
+2. **在失效點上，兩顆 core 的行為相同。** 這比 §32.8.5 的距離平手更有力 ——
+   距離平手可能是兩邊都還沒到極限，**但在一個已知會斷的點上同樣會斷，
+   量的就是極限本身**。
+
+**所以 §32.8.5 的結論升級了**：不只是「兩版走得一樣遠」，而是
+**「兩版在同一個位置、同一個失效點上，壞得一模一樣」**。
+
+> §32.8.4 那格待確認已經有答案：**50 步是真的斷點，場地有 100 步。**
+> 所以距離讀數本身就有效，這一節是**第二條獨立的證據**，不是唯一的支柱。
+> 兩條證據用的是不同的量具 —— 一個量「走多遠會斷」，一個量「在會斷的地方怎麼壞」——
+> 而且指向同一個結論。
+
+#### 32.8.8 這一節的最終狀態
+
+| 問題 | 答案 | 根據 |
+|---|---|---|
+| v2.1.1 與 v2.4.0 的 wireless core，LOS 距離有差嗎？ | **沒有** | §32.8.5，室外斷在 50 步 ≈ 35 m（場地 100 步），兩版相同 |
+| NLOS 呢？ | **沒有** | §32.8.5，5 步 ≈ 3.5 m，兩版相同 |
+| 在已知的失效點上呢？ | **沒有，壞得一樣** | §32.8.7，定點複驗 |
+| node `TX_ACK` 1/7/1 對 1/6/0 有差嗎？ | **沒有** | §32.6.4 室內、§32.8.7 室外定點 |
+| 室內那次「`01` 最差」呢？ | **作廢**，那是離牆 20 cm 的擺放差異 | §32.6.2 |
+
+**core 這條路走完了。** §6.1 提出「零移植的 core 對 core 測試」時，寫的是
+「它決定 6.2、6.3 值不值得評估」。現在兩次都給了同一個答案：
+**6.2（把 v1.4.0 的 core 搬進 W240）與 6.3（把 app 搬進 v1.4.0 那棵樹）都不值得做**，
+因為沒有證據指出換 core 會改善距離。
+
+剩下的是 §6.4 第 3 點，而它現在是唯一還站著的一條：
+**同一顆 SR1120、同樣的空中組態，接收餘裕少 4–6 dB —— 拿去問 SPARK。**
+
+---
+
+## 33. 前提修正：「5 m」不是距離極限，是 5 m 處的一個特定點
+
+> 2026-09-17，使用者澄清。這一節改掉的是整個調查的**前提**，不是某一個結論。
+
+### 33.1 兩句話的差別
+
+| 說法 | 意思 |
+|---|---|
+| ~~「w240 只到 5 m」~~ | 距離極限。5 m 以外都不行 |
+| **「5 m 處有一個特定點，w240 會斷」** | **定點深衰落。其他 5 m 的位置沒事** |
+
+**整份 ledger 是建立在第一句上的，而正確的是第二句。**
+
+### 33.2 所以「4–6 dB」從一開始就不是一個鏈路預算數字
+
+那個數字的來源是 §5.0：距離比 8/5 = 1.6 → 自由空間 4.1 dB、室內指數 2.5–3 則 5.1–6.1 dB。
+
+**這個換算的前提是兩個數字都是距離極限。** 既然不是，**這個 dB 值就沒有意義** ——
+它是把兩個點觀測當成距離極限相除得到的。
+
+追了一整輪的「4–6 dB 赤字」因此不是一個需要用功率、編碼或 core 去補的缺口。
+
+### 33.3 這一次解釋了每一個 NG，而且是同時
+
+| 既有觀測 | 在新前提下 |
+|---|---|
+| 六格功率全部對齊 → 無效 | 深衰落不是靠功率補的 |
+| CCA 各種設定 → 無效 | `cca_fail` 一直是 0，本來就不是這條路 |
+| 全域 ISI 2 → 只救近端 | ISI 修 `rx_rej`，那個點的病不是 `rx_rej` |
+| preset 底階套到 v240 → 無效 | 同上 |
+| core A/B 兩次 → 打平（§7、§32） | **core 本來就沒差** |
+| 三份組態迥異的韌體都停在 5 m（§7.1） | **它們停在同一個「點」，不是同一個「距離」** |
+
+§7.1 自己就寫下了答案，只是當時解讀成硬體：
+
+> 一組差異很大的組態收斂到同一個數字，通常表示限制它們的東西**不在那些組態裡**。
+
+**限制它們的是那個位置。**
+
+而 §32.6.5 是直接證據：**同一支 v2.4.0 範例，先前記 5 m，今天室內過 8 m、室外 35 m。**
+「5 m」從來就不是那支韌體的性質。§32.6.2 更極端 —— **離牆 20 cm 就足以翻轉結果**。
+
+### 33.4 但仍然有一件真的事，而問題要重新問
+
+**在那個點上，demo 活著而 w240 斷掉 —— 這個觀測本身沒有被推翻。**
+
+改掉的是它的解釋。問題不再是：
+
+> ~~為什麼 w240 的鏈路預算比 demo 少 4–6 dB？~~
+
+而是：
+
+> **為什麼 demo 能通過一個 w240 通不過的多路徑凹洞？**
+
+這正是 §26.3（殺手是路徑結構，不是訊噪比）與 §26.4（嫌疑推回解調器）已經指出的方向，
+只是當時「4–6 dB 鏈路預算」還掛在旁邊，兩個假說一直混在一起。**現在只剩後者。**
+
+### 33.5 哪些結論存活
+
+**存活（與 demo 的比較無關，是 w240 自己量到的）：**
+
+- 近端遮擋掉音的機制與解法：`rx_rej` 爬升、`cca_fail` = 0 → ISI ＋ accumulator ＋ 40 ms buffer。**已解，有效。**
+- §21.4 的餘裕數字：6 m 無遮擋 8.4 dB、身體遮擋 −8.6 dB → 0.0。
+  這是 w240 自己的量測，**不依賴 demo 的對照**。那條鏈路確實在硬撐。
+- §32 的 core A/B：v2.1.1 ≡ v2.4.0。**成立，而且現在與新前提一致。**
+- 硬體已排除：8 m／5 m 是同一套板子測出來的（使用者確認），
+  **§7.2 的硬體假說可以劃掉。**
+
+**要改寫：**
+
+- **§5.0 的結論**「4–6 dB 不可能來自 5% 的差異，剩下的是 core」——
+  前半段仍對，後半段落空（core 已排除兩次），而且整個 dB 值本身作廢。
+- **§10.3 撤回 §7 的理由不成立** —— 今天查證 v1.4.0／v2.1.1／v2.4.0
+  三版的編碼預設完全相同（皆 IOOK ＋ `SWC_FEC_1_5_0_0`），
+  「兩側都跑預設」本身就是對齊。**§7 的 core 排除結論恢復。**
+- **§7.2 硬體假說** —— 已排除，見上。
+
+### 33.6 一個 §32 沒有覆蓋到的縫：1.4 → 2.0
+
+§32 測的是 **v2.1.1 對 v2.4.0**，結論是「2.x 內部沒有差異」。**它沒有測 v1.4.0。**
+
+所以若解調器對延遲擴散的耐受度真的變過，**那一刀在 1.4 → 2.0**，而不是 2.x 內部。
+`presets[]` 正好也是在那個邊界消失的（v1.4.0 有，v2.0.0 起沒有），
+這不構成證據，但說明那一版是個大改版。
+
+§7 確實做過 v1.4.0 對 v2.4.0（兩側都是原廠範例），兩側都 5 m。今天查證 §10.3 撤回它的
+理由不成立（三版編碼預設相同），所以那個結果恢復了。**但它是一個「走距離」的實驗，
+不是 §26.5 要求的「在那個定點上」的實驗** —— 而 §26.3 的整個結論就是失效與距離無關、
+與平均餘裕無關，只與那個點的路徑結構有關。**走距離的實驗量不到那件事。**
+
+兩種讀法都還活著：
+
+| 讀法 | 依據 |
+|---|---|
+| 解調器沒差 | §7 兩側同為 5 m，§32 在 2.x 內部也同分 |
+| 解調器有差，只是沒被量到 | §7 是走距離量的，§26.3 說那個量具看不見延遲擴散 |
+
+**分辨它們不需要新韌體** —— `bin/demo-align/core-ab/` 裡 `v140/` 與 `v240/` 兩對 bin 都還在。
+
+### 33.7 延遲擴散**有**儀表，而且兩個 SDK 都有 —— 只是沒開
+
+§26.3 的結論是「`lma` 是個區塊平均，它看不到延遲擴散」。**那句話對，但不完整** ——
+SDK 裡有另一個欄位看得到，從來沒被用過。
+
+`swc_connection_t` 裡（`swc_api.h`）：
+
+```c
+#if WPS_ENABLE_PHY_STATS_PER_BANDS
+    swc_statistics_t     *stats_per_bands;
+    swc_qos_indicators_t *qos_indicators_per_bands;   /* <-- 這裡 */
+#endif
+```
+
+`swc_qos_indicators_t` 的三個相關欄位：
+
+| 欄位 | 說明 |
+|---|---|
+| `isi_indicator` | **ISI indicator, from 0 to 300 %** |
+| `total_isi_indicator` | 同上，未平均 |
+| `phase_offset_data[16]` | 相位偏移原始資料 |
+
+**它是從 CIR 算出來的。** v1.4.0 的 core 原始碼看得到實作
+（`core/wireless/api/swc/swc_stats.c:256`）：
+
+```c
+conn->qos_indicators_per_bands[channel_number].isi_indicator = cir_sum / received_count;
+```
+
+`cir` ＝ channel impulse response。**這就是延遲擴散的直接量測**，而且是**逐頻帶**的。
+
+**兩個 SDK 都有這個結構與欄位**（v1.4.0 `swc_api.h:186`、v2.4.0 `swc_api.h:183`），
+所以它可以跨版本比 —— 而且它比 `rssi`／`lma` 適合跨版本比，因為它是個百分比指標，
+不是經過各自刻度的 dB 值。
+
+**為什麼從來沒讀到過：** 它被 `WPS_ENABLE_PHY_STATS_PER_BANDS` 關著（預設 OFF，
+且相依於 `WPS_ENABLE_PHY_STATS`）。v2.4.0 這邊還要改連 `stats_band` 版的 prebuilt
+函式庫 —— §32 的 bin 連的是 `swc_api_sr1100_single_m33_lib.a`，
+要換成 `swc_api_sr1100_single_m33_stats_band_lib.a`（prebuilt 目錄裡有）。
+v1.4.0 那側另外有 `wps_node_cfg.isi_indicator_enabled` 要設 true。
+
+**這把 §33.7 的實驗從「二元存活判定」升級成「量得出耐受度曲線」：**
+在那個定點上，同樣的位置、同樣的擺放，讀兩個 core 的 `isi_indicator`。
+
+| 觀察 | 意義 |
+|---|---|
+| 兩個 core 的 `isi_indicator` 相近，但一個斷一個不斷 | **解調器耐受度不同** —— 面對同樣的延遲擴散，一個扛得住 |
+| `isi_indicator` 本身就不同 | 那不是解調器，是通道／天線／擺放沒對齊，先修量測 |
+| 都低而且都不斷 | 這個點在那一刻不夠深，換點或加深遮擋 |
+
+**這是整份 ledger 第一次有可能直接量到 §26.3 指認的那個物理量**，
+而不是用「斷或不斷」去推。
+
+### 33.8 下一步
+
+**在那個定點上量，不要走距離。** 用 §31.4 的協定：固定擺放、漸進逼近、
+記「在什麼條件下崩」。今天已經證明擺放差 20 cm 就能翻盤（§32.6.2），
+所以三顆要在同一次、同一個擺放下連續測完。
+
+三顆，優先序如下（bin 全部現成）：
+
+| 順序 | 韌體 | 回答什麼 |
+|---|---|---|
+| 1 | **demo**（`APP_MODE_HEADPHONE`，釘底階） | 它通得過那個點嗎？—— 先確認前提本身在受控擺放下成立 |
+| 2 | **w240 / puretone** 現行 | 它在同一個擺放下真的通不過嗎？ |
+| 3 | `bin/demo-align/core-ab/v140/` 與 `v240/` | §26.5 要的那個 core A/B，**在那個點上**做（§33.6） |
+
+1 和 2 若在受控擺放下差距消失 → **整個「demo 比較好」的前提就沒了**，調查結束。
+1 和 2 差距還在，而 3 打平 → 差異在 app 層，回去逐行 diff（此時 §26.4 的解調器假說也死了）。
+3 分得出來 → **解調器，而且刀口在 1.4 → 2.0**。
+
+**在這之前不要再動任何設定。** 參數空間、core（2.x 內）、preset、功率、CCA、硬體 ——
+六條線今天全部關完了。
+
+---
+
+## 34. demo 的 SDK 是 v2.1.1 的兄弟版，不是另一個世代
+
+> 2026-09-17，使用者提問後查證。**這修正了整份 ledger 一個從頭錯到尾的假設。**
+
+### 34.1 `v1.4.0` 是 demo **app** 的版號，不是 SDK 版號
+
+`d:/w_audio_demo_v140/CHANGELOG.md` 的 `# v1.4.0 - 2025-12-15` 講的是
+EVK Audio Demo 這個**應用程式**的發行版本。**底下 `lib/sdk` 的 SDK 是 2.1.x 世代。**
+
+| 比對項 | 結果 |
+|---|---|
+| `core/wireless/swc_api.h`（去註解後） | **只差一行**：`uint8_t *presets;` |
+| `core/wireless/` 整棵樹 | 檔案結構一致（145 vs 144 個檔，多的是 `.clang-format`） |
+| `link/link_fallback.c` | 差 **9** 行 |
+| `link/sr1100/link_tdma_sync.c` | 差 **8** 行 |
+| `link/sr1100/link_cca.c` | 差 **28** 行 |
+| `link/link_multi_radio.c` | 差 **28** 行 |
+| `api/swc/sr1100/swc_api.c` | 差 211 行（多半是 `presets` 的 plumbing） |
+
+**結論：`lib/sdk` ≈ v2.1.1 ＋ `presets[]`。**
+
+### 34.2 三個後果
+
+**一、§6.2 作廢。** 它估計「把 v1.4.0 的 core 搬進 W240」要改 12,000 行、
+「實質是整個 SDK 降版」，依據是「33 個 SWC API 只有 3 個簽章相同」。
+**那個依據錯了** —— 兩邊 API 幾乎相同。§6.3（方向 B）的成本估計同樣失效。
+
+**二、core 這次排除得乾淨，不需要推論鏈。**
+§32 直接量到 **v2.1.1 ≡ v2.4.0**，而 demo 的 core ≈ v2.1.1，
+所以 **demo 的 core ≈ v2.4.0 的 core**。先前要靠「§7 的 A/B ＋ §10.3 是否成立」
+繞一圈才能講的話，現在是一個等式。
+
+**三、`presets[]` 是 demo 的 SDK 對整個 2.x 唯一的能力差異** —— 一個欄位、一行。
+v1.4.0 的 core 原始碼裡（`swc_api.c:2074`）preset 1 與 preset 0 的唯一差別是
+`isi_mitig = SWC_ISI_MITIG_2`，其餘（FEC、chip code、chip repetition）全部照抄。
+demo 用 `{0,0,1,1}` 給**底兩階** ISI 2，上兩階用 node 的設定。
+
+### 34.3 這個機制從來沒有在 2.x 上被測過
+
+曾經套過「底階 preset」到 v240 —— **但 v2.4.0 沒有 `presets[]` 這個欄位**，
+所以那次實際套的是**全域 ISI 2**，不是 per-rung preset。
+「上階 ISI 1、底階 ISI 2」這個組合在 2.x 裡表達不出來，因此沒被測過。
+
+**而現在它可測了，而且是小 patch 不是移植：**
+`lib/sdk` 與 v2.1.1 **兩邊都是完整原始碼**，差異只有 `link_fallback.c` 9 行
+加 `swc_api.c` 的 plumbing。做法二選一：
+
+1. 把 `presets[]` 補回 v2.1.1，得到一組「有／無 per-rung preset」的對照；
+2. 或直接拿 `lib/sdk` 當一側 —— 它本來就是 v2.1.1 ＋ 這個欄位。
+
+配合 §33.7 的 `isi_indicator`（CIR 導出的延遲擴散指標，兩邊都有），
+這是目前唯一同時**可執行**且**可量**的實驗。
+

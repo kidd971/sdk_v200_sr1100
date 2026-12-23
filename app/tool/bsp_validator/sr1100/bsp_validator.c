@@ -225,6 +225,17 @@ int main(void)
     //     read_sfd(RADIO_ID_2, rx2);
     // }
 
+#if VALIDATOR_LOOP
+    /* Bench variant: run the whole suite again every second, forever. */
+    while (1) {
+        run_radio_1_bsp_validator_tests();
+        if (SWC_RADIO_COUNT == 2) {
+            run_radio_2_bsp_validator_tests();
+        }
+        facade_time_delay(1000);
+    }
+#endif
+
     run_radio_1_bsp_validator_tests();
 
     if (SWC_RADIO_COUNT == 2) {

@@ -12,6 +12,10 @@
 #include "quasar.h"
 #include "quasar_def.h"
 #include "quasar_gpio.h"
+#if VALIDATOR_LOG_CDC
+#include "tinyusb_baremetal.h"
+#include "tusb.h"
+#endif
 
 /* PUBLIC FUNCTIONS ***********************************************************/
 void facade_bsp_init(void)
@@ -30,6 +34,10 @@ void facade_bsp_init(void)
 
     quasar_init(quasar_cfg, &quasar_err);
     ASSERT_QUASAR_BSP_STATUS(quasar_err);
+
+#if VALIDATOR_LOG_CDC
+    tinyusb_baremetal_setup();
+#endif
 }
 
 void facade_debug_led_blink(facade_debug_led_t led, uint32_t count, uint32_t delay_loops)
@@ -83,12 +91,17 @@ void facade_debug_led_blink(facade_debug_led_t led, uint32_t count, uint32_t del
     gpio->ODR &= ~(1UL << pin);
 }
 
+/* Same expansion UART the AT command console uses: USART2 on u5a5, which needs AF7.
+ * u5a5 only. The u535's LPUART1 would need AF8, and that BSP has no common symbol to key off. */
+#define VALIDATOR_UART_GPIO_AF QUASAR_GPIO_ALTERNATE_AF7
+
 void facade_uart_init(void)
 {
     /*
-     * Log over LPUART1 (PA3=TX, PA2=RX, AF8) - the serial port routed on this
-     * board. Note the swapped TX/RX pins. The default STLINK UART4 (PC10/PC11)
-     * is not wired on the dual-radio board, so logging there produces nothing.
+     * Log over the expansion UART, i.e. the AT command port (u5a5: USART2,
+     * PA2=TX, PA3=RX). The default STLINK UART4
+     * (PC10/PC11) is not wired on the dual-radio board, so logging there
+     * produces nothing.
      */
     quasar_gpio_config_t gpio_config_uart_tx = {
         .port = QUASAR_DEF_EXPANSION_UART_TX_PORT,
@@ -97,7 +110,7 @@ void facade_uart_init(void)
         .type = QUASAR_GPIO_TYPE_PP,
         .pull = QUASAR_GPIO_PULL_UP,
         .speed = QUASAR_GPIO_SPEED_LOW,
-        .alternate = QUASAR_GPIO_ALTERNATE_AF8,
+        .alternate = VALIDATOR_UART_GPIO_AF,
     };
     quasar_gpio_config_t gpio_config_uart_rx = {
         .port = QUASAR_DEF_EXPANSION_UART_RX_PORT,
@@ -106,7 +119,7 @@ void facade_uart_init(void)
         .type = QUASAR_GPIO_TYPE_OD,
         .pull = QUASAR_GPIO_PULL_UP,
         .speed = QUASAR_GPIO_SPEED_LOW,
-        .alternate = QUASAR_GPIO_ALTERNATE_AF8,
+        .alternate = VALIDATOR_UART_GPIO_AF,
     };
 
     quasar_uart_config_t uart_config = {
@@ -138,6 +151,31 @@ void facade_radio_cs_drive(uint8_t radio_index, bool level)
     }
 }
 
+#if VALIDATOR_LOG_CDC
+void facade_log_io(char *string)
+{
+    /* USB CDC. Lines are dropped while no host has the port open; the suite repeats every second,
+     * so the next pass is what the host sees. Bounded so a host that stops reading cannot hang it. */
+    uint32_t len = strlen(string);
+    uint32_t sent = 0;
+    uint32_t spins = 0;
+
+    if (!tud_cdc_connected()) {
+        return;
+    }
+    while (sent < len && spins < 200000) {
+        uint32_t n = tud_cdc_write(string + sent, len - sent);
+
+        if (n == 0) {
+            spins++;
+        } else {
+            sent += n;
+            spins = 0;
+        }
+        tud_cdc_write_flush();
+    }
+}
+#else
 void facade_log_io(char *string)
 {
     /*
@@ -150,3 +188,4 @@ void facade_log_io(char *string)
     quasar_uart_transmit_blocking(QUASAR_DEF_UART_SELECTION_EXPANSION, (uint8_t *)string, (uint16_t)strlen(string), 1000,
                                   &err);
 }
+#endif
