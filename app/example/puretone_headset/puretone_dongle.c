@@ -1486,6 +1486,15 @@ static void app_audio_core_init(void)
     ASSERT_SAC_STATUS(sac_status);
     sac_fallback_set_current_mode(&main_channel_fallback_instance, 1, &sac_status);
     ASSERT_SAC_STATUS(sac_status);
+
+#ifdef TX_PA_LOCK_FB_MODE
+    /* Ported from rel/v231-oneodio-pa for the fb3-locked A/B: boot on this rung with automatic fallback off. */
+    sac_fallback_set_current_mode(&main_channel_fallback_instance, TX_PA_LOCK_FB_MODE, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    sac_fallback_set_manual_mode(&main_channel_fallback_instance, true, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    fallback_state = (fallback_states_t)(FALLBACK_AUTO + 1 + TX_PA_LOCK_FB_MODE);
+#endif
 #endif
 
     /*

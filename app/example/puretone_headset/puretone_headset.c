@@ -1764,6 +1764,15 @@ static void app_audio_core_init(void)
         sac_fallback_set_current_mode(&back_channel_fallback_instance, 0, &sac_status);
         ASSERT_SAC_STATUS(sac_status);
     }
+
+#ifdef TX_PA_LOCK_FB_MODE
+    /* Ported from rel/v231-oneodio-pa: lock the HS->DG back channel (0 = 16-bit, 1 = ADPCM) like the DG locks the main channel. */
+    sac_fallback_set_current_mode(&back_channel_fallback_instance, TX_PA_LOCK_FB_BACK_MODE, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    sac_fallback_set_manual_mode(&back_channel_fallback_instance, true, &sac_status);
+    ASSERT_SAC_STATUS(sac_status);
+    fallback_state = (fallback_states_t)(FALLBACK_AUTO + 1 + TX_PA_LOCK_FB_BACK_MODE);
+#endif
 }
 
 /** @brief Initialize the audio fallback processing stage interface.

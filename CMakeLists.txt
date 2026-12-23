@@ -98,6 +98,16 @@ if (NOT BUILD_TESTS)
 
     # Bottom rung of the audio fallback ladder: 1 = 24 kHz (1:4 SRC), 0 = 48 kHz (1:2 SRC).
     # Takes a value rather than being a presence flag, so both arms of the A/B are explicit.
+    if (DEFINED FBK_LOCK_MODE)
+        if (FBK_LOCK_MODE EQUAL 3)
+            set(_fb_lock_back 1)
+        else()
+            set(_fb_lock_back 0)
+        endif()
+        message("FBK_LOCK_MODE = ${FBK_LOCK_MODE} (back channel ${_fb_lock_back})")
+        add_compile_definitions(TX_PA_LOCK_FB_MODE=${FBK_LOCK_MODE} TX_PA_LOCK_FB_BACK_MODE=${_fb_lock_back})
+    endif()
+
     if (DEFINED FBK3_RUNG_24K)
         add_compile_definitions(FBK3_RUNG_24K=${FBK3_RUNG_24K})
     endif()
