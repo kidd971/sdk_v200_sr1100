@@ -5,7 +5,7 @@
 > 目的:定義 module 用什麼量測、什麼狀態機回報連線品質,以及 SoC 該怎麼解讀。
 > 對應 code:`app/common/at_cmd_core/at_cmd_core.c`、`puretone_unidirectional_node.c`、
 > `puretone_unidirectional_coord.c`、`config/sac_cfg.h`。
-> PRD:`D:\_Puretone_Gen2\SPARK_Puretone_HS_Gen 2_PRD_v1.3_draft2.docx`(833295 bytes,2026-08-20,
+> PRD:`D:\50_ref\puretone_gen2\SPARK_Puretone_HS_Gen 2_PRD_v1.3_draft2.docx`(833295 bytes,2026-08-20,
 > 即 `at_cmd_prd_reconciliation.md` 認證的那一份)。品質事件在 §STM32 to BLE SoC 事件表;
 > 本文件 §8 列出要改的段落。
 > 背景見 `uwb_disconnect_decision_spec.md`、`link_dropout_arms_ledger.md`、`u535_ldo_rx_deficit.md`;

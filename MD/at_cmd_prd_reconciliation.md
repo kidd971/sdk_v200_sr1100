@@ -10,7 +10,7 @@
 **唯一一份**：
 
 ```
-D:\_Puretone_Gen2\SPARK_Puretone_HS_Gen 2_PRD_v1.3_draft.docx
+D:\50_ref\puretone_gen2\SPARK_Puretone_HS_Gen 2_PRD_v1.3_draft2.docx
 sha256 40d26fa4…   833295 bytes   2026-08-20
 ```
 

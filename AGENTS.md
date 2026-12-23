@@ -360,10 +360,15 @@ later replaced. Where a doc and the code disagree, the code is the fact; fix the
 - `spark_sdk_overview.md` → `bes_mcu_port_analysis.md` — read in that order; the SDK's shape as
   background, then the six-step plan for porting it onto a third-party MCU (Airoha AB1595).
 
-Release packages are assembled under `bin/<version>_<variant>/` — role-named binaries
+Release packages are assembled **outside the repository**, under
+`D:\20_release\<customer>\<version>_<variant>_<YYYYMMDD>\` — `SET_H\`, `u5a5_evk\` and `OneOdio\` are
+the customer folders, superseded packages go to `_old\` — role-named binaries
 (`v241rc3_u535ldo_std_HS_node.bin`) plus a `MANIFEST.md` naming the git commit and what was
-verified. Keep the folder suffix equal to `FW_VERSION_RELEASE`. `bin/` is gitignored, so these are
-local artifacts; the MANIFEST's commit is what actually identifies the source a package came from.
+verified. Keep the version in the folder name equal to `FW_VERSION_RELEASE`. Until 2026-12-23 they
+lived in each worktree's gitignored `bin/`, which is why older notes cite `bin/SET_H/…`; they were
+moved because a package there was lost with its worktree and could not be found from another one.
+They are local artifacts either way; the MANIFEST's commit is what actually identifies the source a
+package came from.
 
 **Read the version string back out of every `.bin` before shipping it.** A cache variable set
 once on a build directory lives there forever: `cmake --preset` reuses `build/<preset>/`, so a

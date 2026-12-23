@@ -4,7 +4,7 @@
 
 **2026-12-16：程式退回 v2.4.2_rt03。** 下文的 `RESET_CAUSE_REPORT`、`PAIR_RETRY_MS` 與診斷版建置指令，目前的程式裡沒有；
 給了旗標也不會有作用。rt04 的程式（含未 commit 的改動）在本機分支 `backup/rt04-abandoned`。
-同日出 **v2.4.2_rt05_dbg01** = rt03 + 關掉自動重新配對（`BOOT_RECONNECT_REPAIR_MS` 0），bin 在 `bin/SET_H/Puretone_gen2_v2.4.2_rt05_dbg01/`。
+同日出 **v2.4.2_rt05_dbg01** = rt03 + 關掉自動重新配對（`BOOT_RECONNECT_REPAIR_MS` 0），bin 在 `D:\20_release\SET_H\Puretone_gen2_v2.4.2_rt05_dbg01\`。
 測試中的版本用 `rt05_dbgNN`，要燒板的改動每次加 1；測試通過的才叫 `rt05`。
 
 ## 問題
@@ -51,7 +51,7 @@ MCU 是 SPI master，線壞只會讓資料錯，SPI 傳輸本身不會因此卡�
 診斷版（`RESET_CAUSE_REPORT=1`、`BOOT_RECONNECT_ENABLE=1`、`CONSOLE_SILENT=0`），2026-12-15 建置成功、**未上機**。
 建置時程式尚未 commit（內容即本檔所在 commit 之前的診斷改動），版本字串 `v2.4.2_rt04_setH_dbg01`，**不可出貨**。
 
-bin 一律放 `bin/SET_H/`（md5 與旗標見該目錄的 `MANIFEST.md`）。
+bin 一律放 `D:\20_release\SET_H\`（2026-12-23 起；之前是 worktree 裡的 `bin/SET_H/`）（md5 與旗標見該目錄的 `MANIFEST.md`）。
 
 | 組別 | 檔案 |
 |---|---|
