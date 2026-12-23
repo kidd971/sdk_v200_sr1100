@@ -1,0 +1,66 @@
+{
+    "version": 3,
+    "configurePresets": [
+        {
+            "name": "sdk-audio-unidir-u5a5-usb",
+            "description": "SDK audio_unidirectional U5A5, USB Audio (UAC2 48k) - flash the coordinator to the USB dongle side",
+            "inherits": [
+                "audio-unidirectional-quasar-usb_audio"
+            ]
+        },
+        {
+            "name": "sdk-audio-unidir-u5a5-usb-nohid",
+            "description": "As sdk-audio-unidir-u5a5-usb, without the HID interface (CDC + audio), PID 0xFF06",
+            "inherits": [
+                "audio-unidirectional-quasar-usb_audio"
+            ],
+            "cacheVariables": {
+                "USB_ITF_HID": "0"
+            }
+        },
+        {
+            "name": "sdk-audio-unidir-u5a5-usb-audioonly",
+            "description": "As sdk-audio-unidir-u5a5-usb, audio interface only (no CDC, no HID, no console), PID 0xFF07",
+            "inherits": [
+                "audio-unidirectional-quasar-usb_audio"
+            ],
+            "cacheVariables": {
+                "USB_ITF_CDC": "0",
+                "USB_ITF_HID": "0"
+            }
+        },
+        {
+            "name": "sdk-audio-unidir-u5a5-usb-audioonly-96k24",
+            "description": "audio_unidirectional U5A5 coordinator, USB audio only, 96k/24-bit on USB (air stays 48k/24), PID 0xFF27",
+            "inherits": [
+                "audio-unidirectional-quasar-usb_audio"
+            ],
+            "cacheVariables": {
+                "USB_ITF_CDC": "0",
+                "USB_ITF_HID": "0",
+                "MAIN_CHANNEL_USB_SAMPLE_RATE_HZ": "96000",
+                "MAIN_CHANNEL_USB_BIT_DEPTH": "24"
+            }
+        },
+        {
+            "name": "sdk-audio-unidir-u5a5-usb-audioonly-48k24",
+            "description": "audio_unidirectional U5A5 coordinator, USB audio only, 48k/24-bit on USB (air stays 48k/24), PID 0xFF17",
+            "inherits": [
+                "audio-unidirectional-quasar-usb_audio"
+            ],
+            "cacheVariables": {
+                "USB_ITF_CDC": "0",
+                "USB_ITF_HID": "0",
+                "MAIN_CHANNEL_USB_SAMPLE_RATE_HZ": "48000",
+                "MAIN_CHANNEL_USB_BIT_DEPTH": "24"
+            }
+        },
+        {
+            "name": "sdk-audio-unidir-u5a5",
+            "description": "SDK audio_unidirectional U5A5, I2S/codec - flash the node to the headset side",
+            "inherits": [
+                "audio-unidirectional-quasar"
+            ]
+        }
+    ]
+}
