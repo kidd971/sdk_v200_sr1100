@@ -204,6 +204,10 @@ if (NOT BUILD_TESTS)
         add_compile_definitions(FW_VERSION_RELEASE="${FW_VERSION_RELEASE}")
     endif()
 
+    if (DEFINED TIMESLOT_SIZE)
+        add_compile_definitions(TIMESLOT_SIZE=${TIMESLOT_SIZE})
+    endif()
+
     if (DEFINED STATS_VERBOSE)
         add_compile_definitions(STATS_VERBOSE=${STATS_VERBOSE})
     endif()

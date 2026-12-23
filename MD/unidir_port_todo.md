@@ -318,6 +318,12 @@ u5a5 落到 `common_backend.c` 的 weak 版本，而那個版本要 `tud_cdc_con
 
 `MAIN_CHANNEL_ALLOW_96K=0`，**維持**。
 
+> **2026-10-07 更新：最終出貨預設是 96 kHz。** 所以這個 cap 不是「永久的對策」，是
+> **出貨前必須關掉的阻擋項**。2026-10-06 在 `investigate/u535-96k` 的實測：五組 DG/HS 配對
+> 有四組在 96k 正常，只有 **u535 LDO dual-radio HS** 會在連上後幾秒 park（250 µs）；
+> 260 µs 能跑但 DG 階梯常一路掉到 rung 4。細節與 log 見 `radio_stall_wedge_open_issue.md` 和
+> `dualradio_96k_u535_node_HQ_update.md`。下面保留 2026-08-20 當時的結論作為歷史。
+
 當初搬這個 cap 過來是為了 96k 的 dual-radio TIM4 park，而那個診斷後來證明
 **不是** dual 沒聲音的原因（是 ISI 2）。當時留下的問題是「ISI 1 之下 96 kHz
 還會不會斷」。

@@ -30,7 +30,7 @@ Follow-up runs the same day, same pairing family:
 
 | Coordinator (DG) | Node (HS) | Result at 96 kHz |
 | --- | --- | --- |
-| U5A5, 250 µs | U535 (LDO), **single radio on radio 2** (`SWC_SINGLE_RADIO_ID=2`) | no park; `rx` steady at 2400/s, `dgap` 11–13 ms, `rej` mostly 0 with bursts to 3 and 17/s, `lm` swinging 25–175; audible faint hiss |
+| U5A5, 250 µs | U535 (LDO), **single radio on radio 2** (`SWC_SINGLE_RADIO_ID=2`) | no park; `rx` steady at 2400/s, `dgap` 11–13 ms, `rej` mostly 0 with bursts to 3 and 17/s, `lm` swinging 25–175; audible faint hiss; the coordinator's ladder did **not** drop to fb4 during the run (run length not recorded) |
 | U5A5, **260 µs** | U535 (LDO), dual radio, **260 µs** | no park over the 41–57 s of uptime captured: `rx` steady at 2400/s, `rej=0`, `dgap` 14–19 ms, `lm` 225–255; then the coordinator's ladder dropped 0 → 4 within one second (no link loss: `dgap` 38 ms, no `LE_UWB_DISCONNECTED`) and climbed back one rung at a time |
 
 The single-radio-on-radio-2 node did not park at 250 µs, so the dual node's park is not simply
@@ -103,8 +103,10 @@ snapshot could be misread either way.
   watchdog would turn this into a re-sync instead of a dead link. The application side has no
   recovery for it (no reconnect state machine by design, and `swc_disconnect()` + `swc_connect()` does
   not clear the park, as reported before).
-- We are keeping the 48 kHz ceiling as the shipping configuration. It is enforced on the coordinator
-  only, because the node follows the mode in the received header, so no node image needs to differ.
+- Our final shipping default is **96 kHz**, so this is a blocker for us and not only an open defect:
+  until it is closed we ship with a 48 kHz ceiling as an interim configuration. The ceiling is enforced
+  on the coordinator only, because the node follows the mode in the received header, so no node image
+  needs to differ.
 - We do **not** yet know whether U5A5 dual nodes would park under a longer or harsher run. The earlier
   note that U5A5 ↔ U5A5 had not parked was measured at default slot width; we have not re-run it at
   exposure counted in main slots as the follow-up said we would.

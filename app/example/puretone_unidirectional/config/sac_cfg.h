@@ -208,6 +208,10 @@
  *  still open. See the ceiling itself in the coordinator's app_audio_core_init(). Set to 1
  *  only to test whether that has been fixed.
  *
+ *  2026-10-07: the FINAL shipping default is 96 kHz. This flag stays 0 until the u535 dual-radio park
+ *  below is closed; flipping it is the last step of that work, not a separate decision, and the
+ *  consequence of flipping it today is that a u535 dual-radio HS parks. Both ends must agree.
+ *
  *  2026-10-06, branch investigate/u535-96k: booting on mode 0 (this flag at 1, ISI 1, 250 us
  *  slots) was bench-tested on five DG/HS pairings. Four were fine -- u5a5 DG + u5a5 dual HS,
  *  u535 LDO DG + u5a5 single HS, u535 LDO DG + u5a5 dual HS, u5a5 DG + u535 LDO single HS --

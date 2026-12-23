@@ -31,6 +31,8 @@
 > （這組 DG 與 HS 是不同 MCU）。其餘四組只是短時間桌面測試，沒有長時間、距離、干擾，
 > 不代表那四組不會 park。預設仍是 0、cap 還在。完整資料與給 HQ 的整理見
 > `dualradio_96k_u535_node_HQ_update.md`。
+> **2026-10-07：最終出貨預設是 96 kHz，所以這一筆是出貨阻擋項，不再只是「已知問題」。**
+> `MAIN_CHANNEL_ALLOW_96K` 的預設仍是 0，是暫時的天花板，要等 u535 dual HS 這個 park 關掉才翻成 1。
 > 順帶一個容易誤判的現象：DG 顯示 `tx=0/s`、`idle≈3706/s` 而 `dtx`/`dack` 正常，
 > 是 I2S 音源沒開、slave 沒有時脈，不是 96 kHz 的問題。
 > 相關：`dualradio_resync_HQ_report.md`（含 `_brief`）、`dualradio_HQ_update_digest.md`、

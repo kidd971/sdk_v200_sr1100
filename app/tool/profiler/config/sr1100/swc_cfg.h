@@ -32,8 +32,13 @@ extern "C" {
 #define SWC_QUEUE_SIZE 2
 
 /* Schedule configuration. */
-#define TIMESLOT_SIZE     1000
-#define SCHEDULE          {TIMESLOT_SIZE}
+/* Overridable (-DTIMESLOT_SIZE=2000) so a longer-slot arm is a flag, not an edit. 2000 lets a 1 ms software packet
+ * timer keep the usual two packets per slot (PACKET_GENERATION_FEQUENCY_US = TIMESLOT_SIZE / 2) and gives the SPI
+ * load twice the time budget; DUT and Helper must be built with the same value. */
+#ifndef TIMESLOT_SIZE
+#define 1000
+#endif
+#define SCHEDULE         {TIMESLOT_SIZE}
 #define TIMESLOTS         {SWC_MAIN_TIMESLOT(0)}
 
 #define BIDIR_SCHEDULE    {TIMESLOT_SIZE, TIMESLOT_SIZE}

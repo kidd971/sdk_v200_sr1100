@@ -12,10 +12,13 @@ product: **`puretone_unidirectional`** — a 96 kHz / 24-bit stereo audio link f
 (coordinator, transmitter)** to an **HS (node, receiver)**, with a 5-rung quality fallback ladder
 and a bidirectional 10 ms data connection for control, telemetry and ODM vendor pass-through.
 
-The I2S/SAC input is 96 kHz, but **the shipping air ceiling is rung 1, 48 kHz / 24-bit**: rung 0 is
-deactivated because 96 kHz parks a dual-radio node, a fault that is still open.
-`MAIN_CHANNEL_ALLOW_96K` defaults to `0` (`config/sac_cfg.h`) and both ends must agree on it. Do not
-quote "96 kHz over the air" from the top of this file without checking that flag.
+The I2S/SAC input is 96 kHz, and **the final shipping default is 96 kHz over the air** (rung 0, booting
+on rung 0). That is a target, not today's code: `MAIN_CHANNEL_ALLOW_96K` still defaults to `0`
+(`config/sac_cfg.h`), which caps the air at rung 1, 48 kHz / 24-bit, and both ends must agree on it.
+The cap stays until one fault is closed: a **u535 LDO dual-radio HS parks within seconds at 96 kHz**
+(250 µs slots; 260 µs runs but the DG ladder keeps dropping to rung 4). Every u5a5 and u535-LDO unidir
+preset already sets the flag to 1 for the 96 kHz work; the SMPS presets do not. Do not quote "96 kHz
+over the air" as shipped without checking that flag and the preset. See `MD/radio_stall_wedge_open_issue.md`.
 
 The stock SDK examples (`audio_*`, `puretone_headset`, `hello_world`, `star_network`, …) are still
 present and still build, but they are not the deliverable. `puretone_headset` in particular is the
